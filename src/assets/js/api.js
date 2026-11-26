@@ -65,7 +65,8 @@ async function apiListContent(kind) {
   return await invoke('list_content', { kind });
 }
 
-/** Importe un fichier (chemin source absolu) dans le dossier du type. */
+/** Importe un fichier (chemin source absolu) dans le dossier du type ; renvoie
+ *  le nombre de contenus ajoutés (une archive Zefania peut contenir plusieurs Bibles). */
 async function apiImportContent(kind, source) {
   return await invoke('import_content', { kind, source });
 }

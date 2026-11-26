@@ -597,12 +597,13 @@ pub fn load_bible(app: &AppHandle, state: &AppState, bible_code: &str) -> Result
 // ─── Gestion des contenus (ajout / suppression depuis la modale) ─────────────
 
 /// Type de contenu géré par la modale Paramètres → (sous-dossier, extensions
-/// autorisées). `songbooks` et `bibles` sont des JSON ; `pdf` et `images` sont
-/// des fichiers loose.
+/// autorisées). `songbooks` et `bibles` sont des JSON (les Bibles acceptent
+/// aussi le Zefania XML, `.xml` ou `.zip`, converti à l'import) ; `pdf` et
+/// `images` sont des fichiers loose.
 fn content_kind(kind: &str) -> Option<(&'static str, &'static [&'static str])> {
     match kind {
         "songbooks" => Some(("songbooks", &[".json"])),
-        "bibles" => Some(("bibles", &[".json"])),
+        "bibles" => Some(("bibles", &[".json", ".xml", ".zip"])),
         "pdf" => Some(("pdf", &[".pdf"])),
         "images" => Some(("images", &[".jpg", ".jpeg", ".png", ".webp"])),
         _ => None,
@@ -863,13 +864,14 @@ fn bible_files_named(dir: &Path) -> Vec<ContentName> {
 /// Importe un fichier (chemin source absolu) dans le sous-dossier du type donné.
 /// L'extension doit correspondre au type. Le nom de fichier est assaini ; pour
 /// les recueils et les bibles, on génère un nom canonique `songbook-<slug>.json`
-/// ou `bible-<slug>.json` d'après le contenu du fichier.
+/// ou `bible-<slug>.json` d'après le contenu du fichier. Renvoie le nombre de
+/// contenus ajoutés (plusieurs Bibles pour une archive Zefania, sinon 1).
 pub fn import_content(
     app: &AppHandle,
     state: &AppState,
     kind: &str,
     source: &str,
-) -> Result<(), String> {
+) -> Result<usize, String> {
     let (sub, exts) = content_kind(kind).ok_or("Type de contenu invalide")?;
     let src = Path::new(source);
     let orig = src
@@ -879,6 +881,9 @@ pub fn import_content(
     let lower = orig.to_lowercase();
     if !exts.iter().any(|e| lower.ends_with(e)) {
         return Err("Extension de fichier non autorisée".into());
+    }
+    if kind == "bibles" && !lower.ends_with(".json") {
+        return import_zefania(app, state, source, lower.ends_with(".zip"));
     }
 
     let dest_name = match kind {
@@ -926,7 +931,41 @@ pub fn import_content(
         fs::copy(src, &dest).map_err(|e| format!("Copie : {e}"))?;
     }
     invalidate_caches(state, kind);
-    Ok(())
+    Ok(1)
+}
+
+/// Convertit un fichier Zefania XML, ou chaque Zefania d'une archive `.zip`,
+/// en `bible-<code>.json` (un code existant est remplacé, comme pour l'import
+/// JSON). Dans une archive, les XML qui ne sont pas des Bibles Zefania sont
+/// ignorés ; erreur si aucune Bible n'est lisible.
+fn import_zefania(app: &AppHandle, state: &AppState, source: &str, is_zip: bool) -> Result<usize, String> {
+    let imported = import_zefania_into(&bibles_dir(app), source, is_zip)?;
+    invalidate_caches(state, "bibles");
+    Ok(imported)
+}
+
+fn import_zefania_into(dir: &Path, source: &str, is_zip: bool) -> Result<usize, String> {
+    let docs = crate::openlyrics::read_sources_limited(&[source.to_string()], crate::zefania::MAX_XML_BYTES)?;
+    let mut imported = 0;
+    let mut first_err = None;
+    for doc in docs {
+        match crate::zefania::parse(&doc.bytes, &doc.name) {
+            Ok(bible) => {
+                let json = serde_json::to_vec(&bible).map_err(|e| format!("Sérialisation : {e}"))?;
+                write_atomic(&dir.join(format!("bible-{}.json", bible_slug(&bible.bible_code))), &json)?;
+                imported += 1;
+            }
+            Err(e) if is_zip => {
+                let entry = doc.name.rsplit('/').next().unwrap_or(&doc.name).to_string();
+                first_err.get_or_insert(format!("{entry} : {e}"));
+            }
+            Err(e) => return Err(e),
+        }
+    }
+    if imported == 0 {
+        return Err(first_err.unwrap_or_else(|| "Aucun fichier XML dans l'archive.".into()));
+    }
+    Ok(imported)
 }
 
 // ─── OpenLyrics ─────────────────────────────────────────────────────────────
@@ -1082,7 +1121,7 @@ mod tests {
     use std::path::PathBuf;
     use std::time::{SystemTime, UNIX_EPOCH};
 
-    use super::{bible_files_named, find_bible_path, seed_plan, SeedPlan};
+    use super::{bible_files_named, find_bible_path, import_zefania_into, seed_plan, Bible, SeedPlan};
 
     fn test_dir(name: &str) -> PathBuf {
         let nonce = SystemTime::now()
@@ -1184,5 +1223,45 @@ mod tests {
         assert_eq!(listed[0].code, "LSG");
 
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn zefania_xml_and_zip_import_to_readable_bibles() {
+        use std::io::Write;
+        let src = test_dir("zefania-src");
+        let dest = test_dir("zefania-dest");
+        let example = fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../examples/zefania-abc.xml")).unwrap();
+        let xml = src.join("zefania-abc.xml");
+        fs::write(&xml, &example).unwrap();
+        assert_eq!(import_zefania_into(&dest, xml.to_str().unwrap(), false).unwrap(), 1);
+        let bible: Bible = serde_json::from_slice(&fs::read(dest.join("bible-abc.json")).unwrap()).unwrap();
+        assert_eq!(bible.books[0].name, "Genèse");
+        assert_eq!(bible.books[1].chapters[0].len(), 1);
+
+        let zip_path = src.join("bibles.zip");
+        let mut zip = zip::ZipWriter::new(fs::File::create(&zip_path).unwrap());
+        let opts = zip::write::SimpleFileOptions::default();
+        let second = String::from_utf8(example.clone()).unwrap().replace("<identifier>ABC</identifier>", "<identifier>XYZ</identifier>");
+        for (name, body) in [
+            ("abc.xml", example.clone()),
+            ("sub/xyz.xml", second.into_bytes()),
+            ("__MACOSX/._abc.xml", b"junk".to_vec()),
+            (".hidden.xml", b"junk".to_vec()),
+            ("song.xml", b"<song/>".to_vec()),
+        ] {
+            zip.start_file(name, opts).unwrap();
+            zip.write_all(&body).unwrap();
+        }
+        zip.finish().unwrap();
+        assert_eq!(import_zefania_into(&dest, zip_path.to_str().unwrap(), true).unwrap(), 2);
+        let xyz: Bible = serde_json::from_slice(&fs::read(dest.join("bible-xyz.json")).unwrap()).unwrap();
+        assert_eq!(xyz.bible_code, "XYZ");
+
+        let song = src.join("song.xml");
+        fs::write(&song, "<song/>").unwrap();
+        let err = import_zefania_into(&dest, song.to_str().unwrap(), false).unwrap_err();
+        assert!(err.contains("Zefania"), "{err}");
+        let _ = fs::remove_dir_all(&src);
+        let _ = fs::remove_dir_all(&dest);
     }
 }

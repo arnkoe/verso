@@ -254,6 +254,27 @@ A translation is a `bible-<code>.json` file kept in `bibles`. `<code>` is the tr
   - `chapters`: an array of chapters, each one an array of verses.
   - Numbering follows the order: `chapters[0]` is chapter 1, and `chapters[0][0]` is verse 1.
 
+#### Importing a Zefania XML Bible
+
+Zefania XML is the most common Bible exchange format among free presentation programs (OpenLP, FreeShow, Quelea). Verso accepts it when adding a Bible and converts it to `bible-<code>.json`: in **Settings → Content → Bibles → Manage**, click **Add** and pick a `.json` file, a Zefania `.xml` file, or a `.zip` archive (every Zefania `.xml` inside becomes a Bible; other files are skipped). The format is recognised from the file content, not its name: some files sold as "OpenSong" are actually Zefania. A Bible whose code already exists is replaced.
+
+| Zefania | Verso |
+| --- | --- |
+| `<identifier>`, else the `biblename` attribute, else the file name | `bible_code` |
+| `<title>`, else `biblename` | `bible_name` |
+| `<rights>`, unless it states public domain | `bible_copyright` |
+| `BIBLEBOOK` / `b`, in file order | `books` |
+| `CHAPTER cnumber` / `c`, `VERS vnumber` / `v` | `chapters`, at the position given by the number |
+
+- **Numbering**: chapter `cnumber="3"` goes to `chapters[2]`, verse `vnumber="5"` to the fifth slot. Verso never renumbers (French versification, which for example counts Psalm titles as verse 1, is kept): a missing number leaves an empty chapter or verse. A range (`vnumber="5" e="7"`) puts the text on verse 5 and leaves 6 and 7 empty; two verses with the same number are joined.
+- **Text**: annotations (`GRAM`, Strong's numbers), formatting (`STYLE`) and superscripts (`SUP`) are walked through to keep their text; `BR` becomes a space; notes (`NOTE`), cross-references (`XREF`), section headings (`CAPTION`) and introductions (`PROLOG`) are removed.
+- **Book names**: reference search relies on them, while many Zefania files carry English names. For books numbered 1 to 66 (`bnumber`), Verso uses the French names of the Louis Segond ("Genèse" … "Apocalypse"), unless `<language>` starts with `en` (English names: "Genesis" … "Revelation"). For any other language, the file's `bname` is kept. Beyond 66 (deuterocanonical books), the `bname` is kept, otherwise the book is named "Livre N" ("Book N" for English).
+- **Encoding**: UTF-8 (with or without BOM), UTF-16 with BOM, otherwise Latin-1 (Windows-1252).
+
+[`examples/zefania-abc.xml`](examples/zefania-abc.xml) imports to exactly [`examples/bible-abc.json`](examples/bible-abc.json).
+
+**Rights**: many Bibles circulate as Zefania files without permission to distribute them. Only import translations that are in the public domain or whose license allows your use (including projection in church), and check the notice carried into `bible_copyright`.
+
 ### Development
 
 ```bash
@@ -287,6 +308,7 @@ src-tauri/                 Rust backend
   src/storage.rs           file storage + initial seeding
   src/bible_search.rs      Bible reference resolution
   src/openlyrics.rs        OpenLyrics import/export (XML, .zip)
+  src/zefania.rs           Zefania XML Bible import
   resources/               bundled collections + Bibles + images (seed)
   tauri.conf.json          config (windows, CSP, bundle)
 ```

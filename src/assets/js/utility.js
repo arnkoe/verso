@@ -164,7 +164,7 @@ tauriEvent.listen('language-changed', e => {
 const CONTENT_KINDS = ['songbooks', 'bibles', 'pdf', 'images'];
 const CONTENT_FILTERS = {
   songbooks: { name: 'Recueils', extensions: ['json'] },
-  bibles:    { name: 'Bibles', extensions: ['json'] },
+  bibles:    { name: 'Bibles', extensions: ['json', 'xml', 'zip'] },
   pdf:       { name: 'PDF', extensions: ['pdf'] },
   images:    { name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp'] },
 };
@@ -259,18 +259,22 @@ async function _notifyContentChanged(kind) {
 async function _importPaths(paths) {
   const kind = _contentKind;
   if (!kind || !paths?.length) return;
+  // `ok` compte les contenus ajoutés : une archive Zefania peut contenir
+  // plusieurs Bibles.
   let ok = 0;
   let lastErr = '';
   for (const path of paths) {
-    try { await apiImportContent(kind, path); ok++; }
+    try { ok += Number(await apiImportContent(kind, path)) || 1; }
     catch (err) { lastErr = String(err); }
   }
   if (ok) {
     await refreshContentList();
     await _notifyContentChanged(kind);
   }
-  if (lastErr && ok < paths.length) {
+  if (lastErr) {
     _setContentStatus(t('settings.importError', { err: lastErr }), 'error');
+  } else if (kind === 'bibles') {
+    _setContentStatus(_countMsg('settings.importedBibles', ok), 'ok');
   } else if (ok) {
     _setContentStatus(t('settings.imported', { count: String(ok) }), 'ok');
   }

@@ -2,6 +2,7 @@ mod bible_search;
 mod openlyrics;
 mod storage;
 mod sync;
+mod zefania;
 
 use std::fs;
 use std::sync::atomic::Ordering;
@@ -222,15 +223,16 @@ fn list_content(app: AppHandle, kind: String) -> Result<Vec<storage::ContentEntr
     storage::list_content(&app, &kind)
 }
 
-/// Importe un fichier (chemin source absolu) dans le dossier du type donné.
+/// Importe un fichier (chemin source absolu) dans le dossier du type donné ;
+/// renvoie le nombre de contenus ajoutés (une archive Zefania peut en donner plusieurs).
 #[tauri::command]
-fn import_content(
-    app: AppHandle,
-    state: tauri::State<AppState>,
-    kind: String,
-    source: String,
-) -> Result<(), String> {
-    storage::import_content(&app, &state, &kind, &source)
+async fn import_content(app: AppHandle, kind: String, source: String) -> Result<usize, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        storage::import_content(&app, &state, &kind, &source)
+    })
+    .await
+    .map_err(|e| format!("Import interrompu : {e}"))?
 }
 
 /// Supprime un contenu (par nom de fichier) du dossier du type donné.

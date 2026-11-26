@@ -254,6 +254,27 @@ Une traduction est un fichier `bible-<code>.json` rangé dans `bibles`. `<code>`
   - `chapters` : tableau des chapitres, chacun étant un tableau de versets.
   - La numérotation suit l'ordre : `chapters[0]` est le chapitre 1, et `chapters[0][0]` le verset 1.
 
+#### Importer une Bible au format Zefania XML
+
+Zefania XML est le format d'échange de Bibles le plus courant dans les logiciels de projection libres (OpenLP, FreeShow, Quelea). Verso l'accepte à l'ajout et le convertit en `bible-<code>.json` : dans **Réglages → Contenus → Bibles → Gérer**, cliquez sur **Ajouter** et choisissez un fichier `.json`, un fichier `.xml` Zefania, ou une archive `.zip` (chaque `.xml` Zefania qu'elle contient devient une Bible ; les autres fichiers sont ignorés). Le format est reconnu au contenu du fichier et non à son nom : certains fichiers présentés comme « OpenSong » sont en fait du Zefania. Une Bible dont le code existe déjà est remplacée.
+
+| Zefania | Verso |
+| --- | --- |
+| `<identifier>`, sinon l'attribut `biblename`, sinon le nom du fichier | `bible_code` |
+| `<title>`, sinon `biblename` | `bible_name` |
+| `<rights>`, sauf s'il indique le domaine public | `bible_copyright` |
+| `BIBLEBOOK` / `b`, dans l'ordre du fichier | `books` |
+| `CHAPTER cnumber` / `c`, `VERS vnumber` / `v` | `chapters`, à la position donnée par le numéro |
+
+- **Numérotation** : le chapitre `cnumber="3"` va à `chapters[2]`, le verset `vnumber="5"` à la cinquième case. Verso ne renumérote jamais (la versification française, qui compte par exemple les titres des Psaumes comme verset 1, est conservée) : un numéro absent laisse un chapitre ou un verset vide. Une plage (`vnumber="5" e="7"`) place le texte au verset 5 et laisse 6 et 7 vides ; deux versets portant le même numéro sont mis bout à bout.
+- **Texte** : les annotations (`GRAM`, numéros Strong), la mise en forme (`STYLE`) et les exposants (`SUP`) sont traversés pour garder le texte ; `BR` devient une espace ; les notes (`NOTE`), les renvois (`XREF`), les titres de section (`CAPTION`) et les introductions (`PROLOG`) sont retirés.
+- **Noms des livres** : la recherche par référence s'appuie sur eux, alors que beaucoup de fichiers Zefania donnent des noms anglais. Pour les livres numérotés de 1 à 66 (`bnumber`), Verso prend les noms français de la Louis Segond (« Genèse » … « Apocalypse »), sauf si `<language>` commence par `en` (noms anglais : « Genesis » … « Revelation »). Pour une autre langue, c'est le `bname` du fichier qui est gardé. Au-delà de 66 (livres deutérocanoniques), le `bname` est gardé, sinon le livre s'appelle « Livre N » (« Book N » pour l'anglais).
+- **Encodage** : UTF-8 (avec ou sans BOM), UTF-16 avec BOM, sinon Latin-1 (Windows-1252).
+
+[`examples/zefania-abc.xml`](examples/zefania-abc.xml) donne, une fois importé, exactement [`examples/bible-abc.json`](examples/bible-abc.json).
+
+**Droits** : de nombreuses Bibles circulent en Zefania sans que leur diffusion soit autorisée. N'importez que des traductions du domaine public ou dont la licence vous permet l'usage (projection en assemblée comprise), et vérifiez la mention reprise dans `bible_copyright`.
+
 ### Développement
 
 ```bash
@@ -287,6 +308,7 @@ src-tauri/                 backend Rust
   src/storage.rs           stockage fichiers + amorçage initial
   src/bible_search.rs      résolution de référence biblique
   src/openlyrics.rs        import/export OpenLyrics (XML, .zip)
+  src/zefania.rs           import de Bibles Zefania XML
   resources/               recueils + Bibles + images empaquetés (seed)
   tauri.conf.json          config (fenêtres, CSP, bundle)
 ```
