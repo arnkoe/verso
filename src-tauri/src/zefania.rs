@@ -263,13 +263,24 @@ pub fn parse(bytes: &[u8], source_name: &str) -> Result<Bible, String> {
     let biblename = attr(&root, &["biblename"]).map(normalize).and_then(non_empty);
     let lang = lang_of(field("language").as_deref());
 
-    let mut books = Vec::new();
-    for (i, b) in root.children().filter(|c| name_is(c, &["BIBLEBOOK", "B"])).enumerate() {
+    let mut raw = Vec::new();
+    for b in root.children().filter(|c| name_is(c, &["BIBLEBOOK", "B"])) {
         let chapters = parse_book(b);
         if chapters.iter().all(|c| c.iter().all(String::is_empty)) {
             continue;
         }
-        let name = book_name(number(attr(&b, &["bnumber"])), attr(&b, &["bname"]), lang, i + 1);
+        raw.push((number(attr(&b, &["bnumber"])), attr(&b, &["bname"]), chapters));
+    }
+    // Des fichiers diffusés en ligne portent des `bnumber` en double (Ostervald
+    // 1877 de Zefania-Sharp : 1 Samuel et Malachie y sont numérotés 10 et 40).
+    // Sur une Bible de 66 livres, l'ordre du document fait alors foi.
+    let mut seen = std::collections::HashSet::new();
+    let duplicated = raw.iter().filter_map(|r| r.0).any(|n| !seen.insert(n));
+    let by_position = duplicated && raw.len() == 66;
+    let mut books = Vec::new();
+    for (i, (bnumber, bname, chapters)) in raw.into_iter().enumerate() {
+        let bnumber = if by_position { Some(i + 1) } else { bnumber };
+        let name = book_name(bnumber, bname, lang, i + 1);
         books.push(BibleBook { name, chapters });
     }
     if books.is_empty() {
@@ -380,6 +391,25 @@ mod tests {
         assert_eq!(names(""), vec!["Matthieu", "Tobit", "Livre 71"]);
         assert_eq!(names("ENG"), vec!["Matthew", "Tobit", "Book 71"]);
         assert_eq!(names("GER"), vec!["Matthäus", "Tobit", "Livre 71"]);
+    }
+
+    #[test]
+    fn duplicate_bnumbers_on_66_books_follow_document_order() {
+        // Comme l'Ostervald 1877 de Zefania-Sharp : 1 Samuel numéroté 10 comme
+        // 2 Samuel, Malachie numéroté 40 comme Matthieu.
+        let books: String = (1..=66)
+            .map(|i| {
+                let n = match i { 9 => 10, 39 => 40, n => n };
+                format!(r#"<BIBLEBOOK bnumber="{n}"><CHAPTER cnumber="1"><VERS vnumber="1">t</VERS></CHAPTER></BIBLEBOOK>"#)
+            })
+            .collect();
+        let b = parse(wrap("<language>FRE</language>", &books).as_bytes(), "x.xml").unwrap();
+        let names: Vec<_> = b.books.iter().map(|x| x.name.as_str()).collect();
+        assert_eq!(names[8], "1 Samuel");
+        assert_eq!(names[9], "2 Samuel");
+        assert_eq!(names[38], "Malachie");
+        assert_eq!(names[39], "Matthieu");
+        assert_eq!(names[65], "Apocalypse");
     }
 
     #[test]
