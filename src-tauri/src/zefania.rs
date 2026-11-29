@@ -454,7 +454,7 @@ mod tests {
     fn example_file_matches_bible_example() {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples");
         let xml = std::fs::read(dir.join("zefania-abc.xml")).unwrap();
-        let json = std::fs::read(dir.join("bible-abc.json")).unwrap();
+        let json = std::fs::read(dir.join("bible-abc.vbible")).unwrap();
         let from_xml = parse(&xml, "zefania-abc.xml").unwrap();
         let expected: Bible = serde_json::from_slice(&json).unwrap();
         assert_eq!(serde_json::to_value(&from_xml).unwrap(), serde_json::to_value(&expected).unwrap());

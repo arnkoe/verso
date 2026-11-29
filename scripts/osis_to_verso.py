@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Convertit une Bible au format OSIS XML en JSON compatible Verso.
 
-Le JSON produit suit le schéma attendu par Verso (cf. examples/bible-abc.json) :
+Le JSON produit suit le schéma attendu par Verso (cf. examples/bible-abc.vbible) :
 
     {
       "bible_code": "BPC",

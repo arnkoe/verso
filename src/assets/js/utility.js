@@ -164,7 +164,8 @@ tauriEvent.listen('language-changed', e => {
 
 const CONTENT_KINDS = ['songbooks', 'bibles', 'pdf', 'images'];
 const CONTENT_FILTERS = {
-  songbooks: { name: 'Recueils', extensions: ['json'] },
+  // Format Verso ; les .json d'avant ce format restent acceptés.
+  songbooks: { name: 'Recueils', extensions: ['vsongs', 'json'] },
   // Bibles : seul le Zefania XML est proposé (le JSON déposé dans le dossier
   // reste lu, mais n'est pas annoncé).
   bibles:    { name: 'Zefania XML', extensions: ['xml', 'zip'] },
@@ -223,6 +224,13 @@ async function refreshContentList() {
     return;
   }
   const songbooks = _contentKind === 'songbooks';
+  const exportable = songbooks || _contentKind === 'bibles';
+  const exportBtn = (it, format, labelKey) => `<button class="hdr-btn content-mgr-export"
+          data-export-format="${format}" data-export-file="${esc(it.filename)}"
+          data-export-code="${esc(it.code || '')}" data-export-label="${esc(it.label)}"
+          data-label-key="${labelKey}">
+          <span>${esc(t(labelKey))}</span>
+        </button>`;
   ul.innerHTML = items.map(it => `
     <li class="content-mgr-item" data-file="${esc(it.filename)}">
       ${songbooks ? `<span class="content-mgr-book">
@@ -230,10 +238,7 @@ async function refreshContentList() {
         ${it.added_at ? `<span class="content-mgr-date">${esc(_formatAddedAt(it.added_at))}</span>` : ''}
       </span>` : `<span class="content-mgr-name">${esc(it.label)}</span>`}
       <span class="content-mgr-actions">
-        ${songbooks ? `<button class="hdr-btn content-mgr-export" data-export-file="${esc(it.filename)}"
-          data-export-code="${esc(it.code || '')}" data-export-label="${esc(it.label)}">
-          <span>${esc(t('settings.export'))}</span>
-        </button>` : ''}
+        ${exportable ? exportBtn(it, songbooks ? 'choose' : 'verso', 'settings.export') : ''}
         <button class="hdr-btn content-mgr-del" data-del-file="${esc(it.filename)}">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
           <span>${esc(t('settings.delete'))}</span>
@@ -331,6 +336,25 @@ function _askDeleteConfirm(item, filename) {
   actions.querySelector('.content-mgr-confirm-input')?.focus();
 }
 
+// Export d'un recueil : la ligne propose le format (Verso ou OpenLyrics) à la
+// place de ses actions, comme la confirmation de suppression.
+function _askExportFormat(item, btn) {
+  if (!item) return;
+  const it = { filename: btn.dataset.exportFile, code: btn.dataset.exportCode, label: btn.dataset.exportLabel };
+  const choice = (format, labelKey) => `<button class="hdr-btn content-mgr-export"
+          data-export-format="${format}" data-export-file="${esc(it.filename)}"
+          data-export-code="${esc(it.code)}" data-export-label="${esc(it.label)}"
+          data-label-key="${labelKey}">
+          <span>${esc(t(labelKey))}</span>
+        </button>`;
+  item.querySelector('.content-mgr-actions').innerHTML = `
+    <button class="hdr-btn content-mgr-cancel" data-confirm="cancel">
+      <span>${esc(t('common.cancel'))}</span>
+    </button>
+    ${choice('verso', 'settings.exportVerso')}
+    ${choice('openlyrics', 'settings.exportOpenLyrics')}`;
+}
+
 function _confirmMatches(input) {
   const expected = (input?.dataset.confirmWord || '').trim().toLowerCase();
   return expected !== '' && input.value.trim().toLowerCase() === expected;
@@ -349,22 +373,29 @@ _contentModalList?.addEventListener('click', e => {
   const del = e.target.closest('.content-mgr-del');
   if (del) { _askDeleteConfirm(del.closest('.content-mgr-item'), del.dataset.delFile); return; }
   const exp = e.target.closest('.content-mgr-export');
-  if (exp && !exp.disabled) _exportSongbook(exp);
+  if (exp && !exp.disabled) {
+    if (exp.dataset.exportFormat === 'choose') _askExportFormat(exp.closest('.content-mgr-item'), exp);
+    else _exportContent(exp);
+  }
 });
 
-// ─── OPENLYRICS ─────────────────────────────────────────────────────────────
+// ─── EXPORT (FORMAT VERSO, OPENLYRICS) ──────────────────────────────────────
 
 // Export : boîte d'enregistrement du système, puis une ligne dans le pied de
-// la modale. L'archive contient un fichier OpenLyrics par chant.
-async function _exportSongbook(btn) {
-  const { exportFile: file, exportCode: code, exportLabel: label } = btn.dataset;
+// la modale. Format Verso : un fichier .vsongs (recueil) ou .vbible (Bible).
+// OpenLyrics : une archive .zip d'un fichier OpenLyrics par chant.
+async function _exportContent(btn) {
+  const { exportFormat: format, exportFile: file, exportCode: code, exportLabel: label } = btn.dataset;
+  const kind = _contentKind;
+  const openlyrics = format === 'openlyrics';
+  const ext = openlyrics ? 'zip' : kind === 'bibles' ? 'vbible' : 'vsongs';
   const base = code && code !== label ? `${code} - ${label}` : label;
-  const defaultPath = `${base} (OpenLyrics).zip`.replace(/[\\/:*?"<>|]/g, ' ');
+  const defaultPath = `${base}${openlyrics ? ' (OpenLyrics)' : ''}.${ext}`.replace(/[\\/:*?"<>|]/g, ' ');
   let dest;
   try {
     dest = await window.__TAURI__.dialog.save({
       defaultPath,
-      filters: [{ name: 'OpenLyrics', extensions: ['zip'] }],
+      filters: [{ name: openlyrics ? 'OpenLyrics' : 'Verso', extensions: [ext] }],
     });
   } catch (_) { return; }
   if (!dest) return;
@@ -373,15 +404,24 @@ async function _exportSongbook(btn) {
   if (span) span.textContent = t('settings.exporting');
   _setContentStatus('', '');
   try {
-    const count = await apiExportOpenLyrics(file, dest);
-    _setContentStatus(_countMsg('settings.exported', count), 'ok');
+    if (openlyrics) {
+      const count = await apiExportOpenLyrics(file, dest);
+      _setContentStatus(_countMsg('settings.exported', count), 'ok');
+    } else {
+      await apiExportContent(kind, file, dest);
+      _setContentStatus(t('settings.exportedVerso'), 'ok');
+    }
   } catch (err) {
     _setContentStatus(t('settings.exportError', { err: String(err) }), 'error');
   } finally {
     btn.disabled = false;
-    if (span) span.textContent = t('settings.export');
+    if (span) span.textContent = t(btn.dataset.labelKey);
   }
+  // Fin du choix de format (recueil) : la ligne retrouve ses actions.
+  if (kind === 'songbooks') refreshContentList();
 }
+
+// ─── OPENLYRICS ─────────────────────────────────────────────────────────────
 
 // Import : une seule boîte, vide à l'ouverture. « Importer » reste inactif
 // tant qu'aucun fichier n'est choisi, que le nom ou le code manque, ou qu'un
@@ -716,7 +756,13 @@ _contentModalList?.addEventListener('keydown', e => {
   }
 });
 
+// Ne ferme une modale que si le clic a commencé ET fini sur le fond : un
+// glisser depuis l'intérieur (sélection de texte…) relâché dehors ne compte pas.
+let _backdropPressTarget = null;
+document.addEventListener('mousedown', e => { _backdropPressTarget = e.target; }, true);
+
 document.addEventListener('click', e => {
+  if (e.target !== _backdropPressTarget) return;
   if (e.target.id === 'olImportModal') closeOpenLyricsImport();
   else if (e.target.id === 'zefImportModal') closeBibleImport();
   else if (e.target.id === 'contentModal') closeContentManager();

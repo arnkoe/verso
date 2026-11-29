@@ -1,4 +1,6 @@
 {
+  "format": "verso-bible",
+  "format_version": 1,
   "bible_code": "ABC",
   "bible_name": "Nom lisible de la traduction",
   "bible_copyright": "Éditeur — Traduction, licence (par ex. CC BY-NC-ND 4.0)",
