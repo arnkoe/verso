@@ -192,9 +192,6 @@
     <div class="content-modal-foot">
       <div class="settings-update-status" id="contentStatus" aria-live="polite"></div>
       <span class="content-foot-btns">
-        <button class="hdr-btn" id="contentImportBtn" data-action="openOpenLyricsImport" hidden>
-          <span data-i18n="openlyrics.importButton">Importer OpenLyrics…</span>
-        </button>
         <button class="hdr-btn" id="contentAddBtn" data-action="addCurrentContent">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
           <span data-i18n="settings.add">Ajouter</span>
@@ -250,11 +247,13 @@
       </button>
     </div>
     <div class="content-modal-body ol-body">
-      <div class="ol-pick">
+      <div class="ol-pick zef-pick">
         <button class="hdr-btn" id="olPickBtn" data-action="pickOpenLyricsFiles"><span data-i18n="openlyrics.pick">Choisir les fichiers…</span></button>
         <span class="ol-picked" id="olPicked" data-i18n="openlyrics.nothingPicked">Aucun fichier choisi</span>
       </div>
-      <div class="ol-fields">
+      <p class="zef-formats" data-i18n="openlyrics.formats">Formats acceptés : Verso (.vsongs), OpenLyrics (.xml, ou .zip)</p>
+      <p class="zef-formats" id="olFromFile" data-i18n="openlyrics.fromFile" hidden>Le nom et le code de chaque recueil viennent de son fichier.</p>
+      <div class="ol-fields" id="olFields">
         <label><span data-i18n="openlyrics.name">Nom</span><input class="ol-input" id="olName" type="text" autocomplete="off" spellcheck="false"></label>
         <label><span data-i18n="openlyrics.code">Code</span><input class="ol-input" id="olCode" type="text" autocomplete="off" spellcheck="false" autocapitalize="characters"></label>
       </div>

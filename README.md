@@ -145,7 +145,7 @@ Menus follow the language chosen in Settings.
 
 [OpenLyrics](https://docs.openlyrics.org) is an open XML format for songs (one `.xml` file per song), used by OpenLP among others. Verso keeps its own format (see [Verso format](#verso-format)) and uses OpenLyrics only to exchange songs. Both actions are in **Settings → Content → Songbooks → Manage**.
 
-- **Import**: **Import OpenLyrics…** opens a small window. Click **Choose files…** and select the collection's `.xml` files (several at once) or a `.zip` archive containing them (subfolders included), then type the **Name** and **Code** of the new collection. **Import** stays disabled until files are chosen and both fields are filled, and while a collection already uses this name or this code. Import always creates a new collection; it never adds songs to an existing one. The result is shown at the bottom of the window ("128 songs imported."), with the number of ignored files (unreadable XML, or not an OpenLyrics song).
+- **Import**: **Add** opens the **Import a songbook** window. Click **Choose files…** (the accepted formats are listed just below it) and select the collection's `.xml` files (several at once) or a `.zip` archive containing them (subfolders included), then type the **Name** and **Code** of the new collection. **Import** stays disabled until files are chosen and both fields are filled, and while a collection already uses this name or this code. Import always creates a new collection; it never adds songs to an existing one. The result is shown at the bottom of the window ("128 songs imported."), with the number of ignored files (unreadable XML, or not an OpenLyrics song).
 - **Export**: **Export**, on a collection's row, then **OpenLyrics** opens the save dialog. Verso writes a `.zip` archive with one OpenLyrics file per song, whatever the number of songs.
 
 | OpenLyrics | Verso |
@@ -173,7 +173,7 @@ Collections and Bibles are exchanged in Verso format: one `.vsongs` file per col
 - `format`: `verso-songbook` for a collection, `verso-bible` for a Bible. Verso refuses a collection added as a Bible, and the other way around.
 - `format_version`: the format version, `1` for now. Verso refuses a file from a newer version than its own.
 
-Both fields are optional: **Add** also accepts older `.json` files without them. Once added, the content is stored in the Verso folder as a `songbook-<code>.json` or `bible-<code>.json` file, without the two fields. Export does not write `songbook_added_at`, which Verso fills in when the file is added.
+Both fields are optional: **Add** also accepts older `.json` files without them. For collections, **Add** opens the **Import a songbook** window, which accepts Verso files or OpenLyrics files, but not both at once. With Verso files, the **Name** and **Code** fields are hidden: each collection keeps the name and code from its file, and replaces an installed collection with the same code. Once added, the content is stored in the Verso folder as a `songbook-<code>.json` or `bible-<code>.json` file, without the two fields. Export does not write `songbook_added_at`, which Verso fills in when the file is added.
 
 ### Adding a song collection
 

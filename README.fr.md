@@ -145,7 +145,7 @@ Les menus suivent la langue choisie dans les Réglages.
 
 [OpenLyrics](https://docs.openlyrics.org) est un format XML ouvert pour les chants (un fichier `.xml` par chant), utilisé notamment par OpenLP. Verso garde son propre format (voir [Format Verso](#format-verso)) et ne se sert d'OpenLyrics que pour échanger des chants. Les deux actions se trouvent dans **Réglages → Contenus → Recueils → Gérer**.
 
-- **Import** : **Importer OpenLyrics…** ouvre une petite fenêtre. Cliquez sur **Choisir les fichiers…** et sélectionnez les fichiers `.xml` du recueil (plusieurs à la fois) ou une archive `.zip` qui les réunit (sous-dossiers compris), puis saisissez le **Nom** et le **Code** du nouveau recueil. **Importer** reste inactif tant que les fichiers ne sont pas choisis et les deux champs remplis, et tant qu'un recueil porte déjà ce nom ou ce code. L'import crée toujours un nouveau recueil ; il n'ajoute jamais de chants à un recueil existant. Le résultat s'affiche au bas de la fenêtre (« 128 chants importés. »), avec le nombre de fichiers ignorés (XML illisible, ou qui n'est pas un chant OpenLyrics).
+- **Import** : **Ajouter** ouvre la fenêtre **Importer un recueil**. Cliquez sur **Choisir les fichiers…** (les formats acceptés sont rappelés juste en dessous) et sélectionnez les fichiers `.xml` du recueil (plusieurs à la fois) ou une archive `.zip` qui les réunit (sous-dossiers compris), puis saisissez le **Nom** et le **Code** du nouveau recueil. **Importer** reste inactif tant que les fichiers ne sont pas choisis et les deux champs remplis, et tant qu'un recueil porte déjà ce nom ou ce code. L'import crée toujours un nouveau recueil ; il n'ajoute jamais de chants à un recueil existant. Le résultat s'affiche au bas de la fenêtre (« 128 chants importés. »), avec le nombre de fichiers ignorés (XML illisible, ou qui n'est pas un chant OpenLyrics).
 - **Export** : **Exporter**, sur la ligne d'un recueil, puis **OpenLyrics** ouvre la boîte d'enregistrement. Verso écrit une archive `.zip` contenant un fichier OpenLyrics par chant, quel que soit le nombre de chants.
 
 | OpenLyrics | Verso |
@@ -173,7 +173,7 @@ Les recueils et les Bibles s'échangent au format Verso : un fichier `.vsongs` p
 - `format` : `verso-songbook` pour un recueil, `verso-bible` pour une Bible. Verso refuse un recueil ajouté comme Bible, et inversement.
 - `format_version` : version du format, `1` pour l'instant. Verso refuse un fichier d'une version plus récente que la sienne.
 
-Ces deux champs sont facultatifs : **Ajouter** accepte aussi les anciens fichiers `.json`, sans en-tête. Une fois ajouté, le contenu est rangé dans le dossier Verso dans un fichier `songbook-<code>.json` ou `bible-<code>.json`, sans les deux champs. L'export n'écrit pas `songbook_added_at`, que Verso remplit à l'ajout.
+Ces deux champs sont facultatifs : **Ajouter** accepte aussi les anciens fichiers `.json`, sans en-tête. Pour les recueils, **Ajouter** ouvre la fenêtre **Importer un recueil**, qui accepte des fichiers Verso ou des fichiers OpenLyrics, mais pas les deux à la fois. Avec des fichiers Verso, les champs **Nom** et **Code** disparaissent : chaque recueil garde le nom et le code de son fichier, et remplace un recueil installé qui a le même code. Une fois ajouté, le contenu est rangé dans le dossier Verso dans un fichier `songbook-<code>.json` ou `bible-<code>.json`, sans les deux champs. L'export n'écrit pas `songbook_added_at`, que Verso remplit à l'ajout.
 
 ### Ajouter un recueil de chants
 

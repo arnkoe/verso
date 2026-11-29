@@ -34,6 +34,9 @@ La fixture Réglages OpenLyrics charge la vraie fenêtre Réglages
   (ajouter `&lang=en` pour l'anglais)
 
 Ouvrir Contenus > Recueils > Gérer : date d'ajout sous chaque recueil,
-boutons Exporter et Importer OpenLyrics…, boîte « Importer un recueil ».
+bouton Exporter, et « Ajouter » qui ouvre la boîte « Importer un recueil ».
+Par défaut, « Choisir les fichiers… » rend une archive OpenLyrics ;
+`window.__fixturePick` (tableau de chemins, par exemple
+`['/Users/demo/abc.vsongs']`) simule des fichiers Verso, ou un mélange.
 `window.__fixtureCalls` liste les appels simulés ; `window.__fixtureFail`
 (`import`, `export`) force les messages d'échec.

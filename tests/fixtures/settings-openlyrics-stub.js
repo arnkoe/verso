@@ -22,6 +22,8 @@
   const calls = [];
   window.__fixtureCalls = calls;
   window.__fixtureFail = { import: false, export: false, zefania: false };
+  // Chemins rendus par la boîte de choix des recueils (null : archive OpenLyrics).
+  window.__fixturePick = null;
   const wait = ms => new Promise(r => setTimeout(r, ms));
 
   const handlers = {
@@ -36,6 +38,13 @@
       await wait(300);
       if (window.__fixtureFail.import) throw 'Écriture : permission refusée';
       bibles.push({ filename: `bible-${code.toLowerCase()}.json`, label: name, code });
+      return null;
+    },
+    async import_content({ kind, source }) {
+      await wait(200);
+      if (window.__fixtureFail.import) throw 'Écriture : permission refusée';
+      const code = source.split(/[\\/]/).pop().replace(/\.[^.]+$/, '').toUpperCase();
+      if (kind === 'songbooks') books.push({ filename: `songbook-${code.toLowerCase()}.json`, label: code, code, added_at: '2026-11-29T10:00:00Z' });
       return null;
     },
     list_songbooks: () => books.map(b => ({ code: b.code, name: b.label })),
@@ -74,6 +83,7 @@
       async open(opts) {
         calls.push({ cmd: 'dialog.open', args: opts });
         const zef = opts?.filters?.[0]?.name === 'Zefania XML';
+        if (!zef && window.__fixturePick) return window.__fixturePick.slice();
         return [zef ? '/Users/demo/Bibles-FR.zip' : '/Users/demo/Cantiques-ALF.zip'];
       },
       async save(opts) { calls.push({ cmd: 'dialog.save', args: opts }); return '/Users/demo/export.zip'; },
