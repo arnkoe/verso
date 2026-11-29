@@ -97,10 +97,26 @@
   </main>
 
   <footer class="bottom">
-    <span class="copyright">© <span id="year">2026</span> AKurba</span>
-    <a href="https://github.com/arnkoe/verso">Source code</a>
-    <a href="https://github.com/arnkoe/verso/releases">Release notes</a>
-    <a href="privacy.html" aria-current="page">Privacy</a>
+    <div class="foot-main">
+      <div class="foot-brand">
+        <a class="brand" href="./">
+          <img src="icon.svg" alt="" width="28" height="28">
+          <span>Verso</span>
+        </a>
+        <p>Free software to project songs, Bible passages, PDFs and images during worship. For Windows and Mac.</p>
+      </div>
+      <nav class="foot-links" aria-label="Footer">
+        <ul>
+          <li><a href="https://github.com/arnkoe/verso/releases">Release notes</a></li>
+          <li><a href="https://github.com/arnkoe/verso">GitHub</a></li>
+          <li><a href="privacy.html" aria-current="page">Privacy</a></li>
+        </ul>
+      </nav>
+    </div>
+    <div class="foot-legal">
+      <span class="copyright">© <span id="year">2026</span> AKurba</span>
+    </div>
   </footer>
+  <script>document.getElementById("year").textContent = new Date().getFullYear();</script>
 </body>
 </html>

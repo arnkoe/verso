@@ -290,18 +290,39 @@ kbd {
 
 /* Footer */
 .bottom {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 24px;
-  padding-top: 28px;
-  padding-bottom: 48px;
+  padding-top: 56px;
+  padding-bottom: 32px;
   border-top: 1px solid var(--line);
   color: var(--muted);
   font-size: .95rem;
 }
-.bottom .copyright { margin-right: auto; }
 .bottom a { text-decoration: none; }
-.bottom a:hover { color: var(--text); }
+.bottom a:hover, .bottom a[aria-current="page"] { color: var(--text); }
+.foot-main {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 28px 64px;
+}
+.foot-brand { max-width: 30em; }
+.foot-brand .brand { font-size: 1.1rem; color: var(--text); }
+.foot-brand p { margin: 14px 0 0; line-height: 1.55; text-wrap: pretty; }
+/* Same line box as the brand (1.1rem x 1.6) so the links line up with "Verso". */
+.foot-links { display: flex; align-items: center; min-height: 1.76rem; }
+.foot-links ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 28px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.foot-legal {
+  margin-top: 40px;
+  color: var(--mute-2);
+  font-size: .875rem;
+}
 
 /* User guide (guide.html), rendered from the README */
 .guide-layout {
@@ -449,6 +470,7 @@ kbd {
   .keys th, .keys td, .keys tr:first-child th, .keys tr:first-child td { padding: 0; border: 0; }
   .keys th { font-size: .95rem; }
   .keys td { margin-left: auto; }
-  .bottom { gap: 8px 24px; padding-top: 24px; }
-  .bottom .copyright { flex-basis: 100%; }
+  .bottom { padding-top: 40px; padding-bottom: 24px; }
+  .foot-links ul { flex-direction: column; }
+  .foot-legal { margin-top: 32px; }
 }
