@@ -1,7 +1,7 @@
-//! Import de Bibles au format Zefania XML (schéma zef2005), le format d'échange
-//! le plus répandu dans les logiciels de projection libres. Le JSON de Verso
-//! reste le format interne : ce module convertit un fichier en `Bible`, sans
-//! toucher au disque (`storage` s'en charge).
+//! Import et export de Bibles au format Zefania XML (schéma zef2005), le format
+//! d'échange le plus répandu dans les logiciels de projection libres. Le JSON de
+//! Verso reste le format interne : ce module convertit un fichier en `Bible` et
+//! une `Bible` en fichier, sans toucher au disque (`storage` s'en charge).
 //!
 //! Règles :
 //! - détection par le contenu (racine `XMLBIBLE` ou `x`), pas par l'extension ;
@@ -305,6 +305,63 @@ pub fn parse_full(bytes: &[u8], source_name: &str) -> Result<(Bible, Option<Stri
     Ok((bible, identifier))
 }
 
+// ─── Écriture ───────────────────────────────────────────────────────────────
+
+/// Numéro Zefania (1 à 66) d'un livre d'après son nom dans une table.
+fn table_number(name: &str, table: &[&str; 66]) -> Option<usize> {
+    table.iter().position(|b| *b == name).map(|i| i + 1)
+}
+
+/// Écrit une Bible au format Zefania XML (zef2005), lisible par `parse_full`.
+/// - langue : `FRE` ou `ENG` seulement si tous les livres portent les noms de
+///   la table française ou anglaise (l'import renomme les livres d'après elle) ;
+/// - `bnumber` : rang du nom dans cette table, à défaut la position du livre ;
+/// - versets vides (trous) omis : l'import les recrée par position.
+pub fn to_xml(bible: &Bible) -> String {
+    let all_in = |table: &[&str; 66]| bible.books.iter().all(|b| table_number(&b.name, table).is_some());
+    let (language, table) = if all_in(&BOOKS_FR) {
+        (Some("FRE"), Some(&BOOKS_FR))
+    } else if all_in(&BOOKS_EN) {
+        (Some("ENG"), Some(&BOOKS_EN))
+    } else {
+        (None, None)
+    };
+    let esc = crate::openlyrics::esc;
+    let name = bible.bible_name.as_deref().filter(|s| !s.is_empty()).unwrap_or(&bible.bible_code);
+    let mut o = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
+    o.push_str(&format!(
+        "<XMLBIBLE xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" \
+         xsi:noNamespaceSchemaLocation=\"zef2005.xsd\" biblename=\"{}\" type=\"x-bible\" \
+         status=\"v\" version=\"1\">\n  <INFORMATION>\n",
+        esc(name)
+    ));
+    if let Some(title) = bible.bible_name.as_deref().filter(|s| !s.is_empty()) {
+        o.push_str(&format!("    <title>{}</title>\n", esc(title)));
+    }
+    o.push_str(&format!("    <identifier>{}</identifier>\n", esc(&bible.bible_code)));
+    if let Some(lang) = language {
+        o.push_str(&format!("    <language>{lang}</language>\n"));
+    }
+    if let Some(rights) = bible.bible_copyright.as_deref().filter(|s| !s.is_empty()) {
+        o.push_str(&format!("    <rights>{}</rights>\n", esc(rights)));
+    }
+    o.push_str("  </INFORMATION>\n");
+    for (i, book) in bible.books.iter().enumerate() {
+        let bnumber = table.and_then(|t| table_number(&book.name, t)).unwrap_or(i + 1);
+        o.push_str(&format!("  <BIBLEBOOK bnumber=\"{bnumber}\" bname=\"{}\">\n", esc(&book.name)));
+        for (c, verses) in book.chapters.iter().enumerate() {
+            o.push_str(&format!("    <CHAPTER cnumber=\"{}\">\n", c + 1));
+            for (v, text) in verses.iter().enumerate().filter(|(_, t)| !t.is_empty()) {
+                o.push_str(&format!("      <VERS vnumber=\"{}\">{}</VERS>\n", v + 1, esc(text)));
+            }
+            o.push_str("    </CHAPTER>\n");
+        }
+        o.push_str("  </BIBLEBOOK>\n");
+    }
+    o.push_str("</XMLBIBLE>\n");
+    o
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -458,5 +515,36 @@ mod tests {
         let from_xml = parse(&xml, "zefania-abc.xml").unwrap();
         let expected: Bible = serde_json::from_slice(&json).unwrap();
         assert_eq!(serde_json::to_value(&from_xml).unwrap(), serde_json::to_value(&expected).unwrap());
+    }
+
+    #[test]
+    fn export_round_trips_example() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples");
+        let json = std::fs::read(dir.join("bible-abc.vbible")).unwrap();
+        let bible: Bible = serde_json::from_slice(&json).unwrap();
+        let xml = to_xml(&bible);
+        assert!(xml.contains("<language>FRE</language>"), "{xml}");
+        let back = parse(xml.as_bytes(), "x.xml").unwrap();
+        assert_eq!(serde_json::to_value(&back).unwrap(), serde_json::to_value(&bible).unwrap());
+    }
+
+    #[test]
+    fn export_escapes_and_keeps_gaps() {
+        let bible = Bible {
+            bible_code: "T&C".into(),
+            bible_name: Some("Bible \"A & B\"".into()),
+            bible_copyright: None,
+            books: vec![BibleBook {
+                name: "Jean".into(),
+                chapters: vec![vec!["a < b".into(), String::new(), "c".into()]],
+            }],
+        };
+        let xml = to_xml(&bible);
+        assert!(xml.contains("bnumber=\"43\""), "{xml}");
+        assert!(!xml.contains("<rights>"), "{xml}");
+        let back = parse(xml.as_bytes(), "x.xml").unwrap();
+        assert_eq!(back.bible_code, "T&C");
+        assert_eq!(back.bible_name.as_deref(), Some("Bible \"A & B\""));
+        assert_eq!(back.books[0].chapters[0], vec!["a < b", "", "c"]);
     }
 }

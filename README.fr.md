@@ -127,7 +127,7 @@ Des raccourcis clavier permettent de changer d'onglet, de chercher et de projete
 Ouvrez les Réglages par **Verso → Réglages…** (`⌘,`) sur macOS, **Fichier → Réglages…** (`Ctrl+,`) sous Windows, ou le menu **Aide** sous Linux. Ils s'ouvrent dans une fenêtre séparée, avec quatre rubriques :
 
 - **Projection** : l'écran utilisé pour la projection, à choisir dans la liste déroulante. Ce choix est mémorisé.
-- **Contenus** : pour chaque catégorie (recueils, Bibles, PDF, images), vous pouvez **Ajouter** des fichiers, **Gérer** les éléments existants et les **Supprimer**. Chaque recueil indique sa date d'ajout. Les recueils et les Bibles s'ajoutent et s'exportent au format Verso (fichiers `.vsongs` et `.vbible`), et les recueils peuvent aussi être importés et exportés au format OpenLyrics (voir plus bas). Vous pouvez aussi ouvrir le dossier Verso.
+- **Contenus** : pour chaque catégorie (recueils, Bibles, PDF, images), vous pouvez **Ajouter** des fichiers, **Gérer** les éléments existants et les **Supprimer**. Chaque recueil indique sa date d'ajout. Les recueils et les Bibles s'ajoutent et s'exportent au format Verso (fichiers `.vsongs` et `.vbible`), les recueils peuvent aussi être importés et exportés au format OpenLyrics, et les Bibles au format Zefania XML (voir plus bas). Vous pouvez aussi ouvrir le dossier Verso.
 - **Langue** : la langue de l'interface.
 - **Mises à jour** : l'état de la mise à jour, la vérification manuelle et l'installation d'une nouvelle version.
 
@@ -146,7 +146,7 @@ Les menus suivent la langue choisie dans les Réglages.
 [OpenLyrics](https://docs.openlyrics.org) est un format XML ouvert pour les chants (un fichier `.xml` par chant), utilisé notamment par OpenLP. Verso garde son propre format (voir [Format Verso](#format-verso)) et ne se sert d'OpenLyrics que pour échanger des chants. Les deux actions se trouvent dans **Réglages → Contenus → Recueils → Gérer**.
 
 - **Import** : **Ajouter** ouvre la fenêtre **Importer un recueil**. Cliquez sur **Choisir les fichiers…** (les formats acceptés sont rappelés juste en dessous) et sélectionnez les fichiers `.xml` du recueil (plusieurs à la fois) ou une archive `.zip` qui les réunit (sous-dossiers compris), puis saisissez le **Nom** et le **Code** du nouveau recueil. **Importer** reste inactif tant que les fichiers ne sont pas choisis et les deux champs remplis, et tant qu'un recueil porte déjà ce nom ou ce code. L'import crée toujours un nouveau recueil ; il n'ajoute jamais de chants à un recueil existant. Le résultat s'affiche au bas de la fenêtre (« 128 chants importés. »), avec le nombre de fichiers ignorés (XML illisible, ou qui n'est pas un chant OpenLyrics).
-- **Export** : **Exporter**, sur la ligne d'un recueil, puis **OpenLyrics** ouvre la boîte d'enregistrement. Verso écrit une archive `.zip` contenant un fichier OpenLyrics par chant, quel que soit le nombre de chants.
+- **Export** : **Exporter**, sur la ligne d'un recueil, puis **OpenLyrics (.zip)** ouvre la boîte d'enregistrement. Verso écrit une archive `.zip` contenant un fichier OpenLyrics par chant, quel que soit le nombre de chants.
 
 | OpenLyrics | Verso |
 | --- | --- |
@@ -168,7 +168,7 @@ Cette section s'adresse aux personnes à l'aise avec les fichiers JSON ou le cod
 
 ### Format Verso
 
-Les recueils et les Bibles s'échangent au format Verso : un fichier `.vsongs` par recueil, un fichier `.vbible` par traduction. **Ajouter**, dans **Réglages → Contenus**, accepte ces fichiers, et **Exporter**, sur la ligne d'un recueil (puis **Verso**) ou d'une Bible, en écrit un. Le fichier contient le JSON décrit dans les deux sections suivantes, précédé de deux champs :
+Les recueils et les Bibles s'échangent au format Verso : un fichier `.vsongs` par recueil, un fichier `.vbible` par traduction. **Ajouter**, dans **Réglages → Contenus**, accepte ces fichiers, et **Exporter**, sur la ligne d'un recueil ou d'une Bible, puis **Verso (.vsongs)** ou **Verso (.vbible)**, en écrit un. **Exporter** ouvre un menu des deux formats possibles, chacun avec son usage ; Échap ou un clic ailleurs le referme sans rien exporter. Le fichier contient le JSON décrit dans les deux sections suivantes, précédé de deux champs :
 
 - `format` : `verso-songbook` pour un recueil, `verso-bible` pour une Bible. Verso refuse un recueil ajouté comme Bible, et inversement.
 - `format_version` : version du format, `1` pour l'instant. Verso refuse un fichier d'une version plus récente que la sienne.
@@ -286,6 +286,10 @@ Saisissez ensuite le **Nom** de la traduction et son **Code** (par exemple un tr
 
 **Droits** : de nombreuses Bibles circulent en Zefania sans que leur diffusion soit autorisée. N'importez que des traductions du domaine public ou dont la licence vous permet l'usage (projection en assemblée comprise), et vérifiez la mention reprise dans `bible_copyright`.
 
+#### Exporter une Bible au format Zefania XML
+
+Dans **Réglages → Contenus → Bibles → Gérer**, **Exporter**, sur la ligne d'une Bible, puis **Zefania XML (.xml)** ouvre la boîte d'enregistrement. Verso écrit un seul fichier `.xml` (zef2005) pour toute la Bible, lisible par les autres logiciels de projection : `<title>` reprend le nom, `<identifier>` le code et `<rights>` la mention `bible_copyright` si elle existe. Chaque livre reçoit le `bnumber` de son nom dans la liste française ou anglaise des 66 livres, à défaut sa position dans la Bible. `<language>` (`FRE` ou `ENG`) n'est écrit que si tous les livres portent les noms de l'une de ces deux listes. Les versets vides sont omis. Une Bible dont les livres portent ces noms se réimporte dans Verso à l'identique.
+
 ### Développement
 
 ```bash
@@ -319,7 +323,7 @@ src-tauri/                 backend Rust
   src/storage.rs           stockage fichiers + amorçage initial
   src/bible_search.rs      résolution de référence biblique
   src/openlyrics.rs        import/export OpenLyrics (XML, .zip)
-  src/zefania.rs           import de Bibles Zefania XML
+  src/zefania.rs           import/export de Bibles Zefania XML
   resources/               recueils + Bibles + images empaquetés (seed)
   tauri.conf.json          config (fenêtres, CSP, bundle)
 ```
