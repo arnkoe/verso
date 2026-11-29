@@ -135,6 +135,8 @@ Les fenêtres **Réglages**, **Raccourcis clavier** et **À propos de Verso** se
 
 La fenêtre **À propos de Verso** (menu **Aide**, et menu **Verso** sur macOS) indique la version, l'auteur et le contact, et permet aussi de vérifier et d'installer les mises à jour.
 
+Pour signaler un bug ou proposer une amélioration, utilisez les liens **Signaler un problème** et **Suggérer une idée** de la fenêtre **À propos de Verso**. Ils ouvrent un court formulaire : décrivez le problème ou l'idée, ajoutez si vous le souhaitez votre adresse e-mail (pour recevoir une réponse) et jusqu'à 5 fichiers, puis cliquez sur **Envoyer** (ou `Cmd/Ctrl Entrée`). Les fichiers s'ajoutent avec **Joindre des fichiers…**, en les déposant sur le formulaire ou en collant une capture d'écran copiée (`Cmd Ctrl Maj 4` sur Mac, `Win Maj S` sur Windows) ; la croix d'un fichier le retire. Sont acceptés : captures d'écran (PNG, JPEG, WebP), PDF, texte, XML, JSON, fichiers Verso (`.vsongs`, `.vbible`) et ZIP, 10 Mo par fichier et 20 Mo au total ; les grandes captures sont réduites avant l'envoi. Le message parvient à l'auteur par e-mail avec les fichiers joints, la version de Verso et le nom du système ; rien d'autre n'est transmis. Une connexion Internet est nécessaire.
+
 Les menus suivent la langue choisie dans les Réglages.
 
 <!-- website:end -->
@@ -326,4 +328,7 @@ src-tauri/                 backend Rust
   src/zefania.rs           import/export de Bibles Zefania XML
   resources/               recueils + Bibles + images empaquetés (seed)
   tauri.conf.json          config (fenêtres, CSP, bundle)
+
+website/                   site https://verso.akurba.com (sans étape de build)
+  feedback.php             relaie « Signaler un problème » / « Suggérer une idée » par e-mail
 ```

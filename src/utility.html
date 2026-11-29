@@ -60,6 +60,10 @@
           <p class="about-meta">© <span id="aboutYear"></span> Verso</p>
           <p class="about-meta" data-i18n="about.author">Auteur : AKurba</p>
           <p class="about-meta"><span data-i18n="about.contact">Contact :</span> <a href="mailto:verso@akurba.com">verso@akurba.com</a></p>
+          <p class="about-feedback">
+            <button class="about-update-link about-feedback-link" data-action="openFeedback" data-arg="bug" data-i18n="about.reportBug">Signaler un problème</button>
+            <button class="about-update-link about-feedback-link" data-action="openFeedback" data-arg="idea" data-i18n="about.suggest">Suggérer une idée</button>
+          </p>
         </div>
       </div>
 
@@ -263,6 +267,45 @@
       <span class="content-foot-btns">
         <button class="hdr-btn" data-action="closeOpenLyricsImport"><span data-i18n="common.cancel">Annuler</span></button>
         <button class="hdr-btn" id="olImportBtn" data-action="runOpenLyricsImport" disabled><span data-i18n="openlyrics.import">Importer</span></button>
+      </span>
+    </div>
+  </div>
+</div>
+
+<!-- Signaler un problème / Suggérer une idée : ouverte depuis « À propos ».
+     Le message part vers website/feedback.php, qui l'envoie par e-mail. -->
+<div class="content-modal" id="feedbackModal" role="dialog" aria-modal="true" aria-labelledby="feedbackTitle" hidden>
+  <div class="content-modal-dialog content-modal-dialog-fit">
+    <div class="content-modal-head">
+      <h2 class="content-modal-title" id="feedbackTitle" data-i18n="feedback.titleBug">Signaler un problème</h2>
+      <button class="settings-close" data-action="closeFeedback" title="Fermer" aria-label="Fermer" data-i18n-title="settings.close" data-i18n-aria-label="settings.close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
+    </div>
+    <div class="content-modal-body ol-body fb-body">
+      <textarea class="ol-input fb-message" id="fbMessage" rows="7" maxlength="5000" data-i18n-placeholder="feedback.placeholderBug"></textarea>
+      <label class="fb-label"><span data-i18n="feedback.email">Votre e-mail (facultatif, pour recevoir une réponse)</span>
+        <input class="ol-input" id="fbEmail" type="email" autocomplete="email" spellcheck="false">
+      </label>
+      <input class="fb-trap" id="fbWebsite" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <!-- Pièces jointes : bouton tant qu'il n'y en a pas, puis vignettes avec
+           une tuile « + ». Les fichiers peuvent aussi être déposés sur la boîte
+           ou collés (capture d'écran copiée). -->
+      <div class="fb-attach" id="fbAttach">
+        <div class="fb-attach-empty" id="fbAttachEmpty">
+          <button class="hdr-btn" id="fbAttachBtn" data-action="pickFeedbackFiles" data-i18n-title="feedback.attachTitle"><span data-i18n="feedback.attach">Joindre des fichiers…</span></button>
+          <span class="fb-attach-hint" data-i18n="feedback.dropHint">ou déposez-les ici</span>
+        </div>
+        <ul class="fb-tiles" id="fbTiles" hidden></ul>
+        <input id="fbFile" type="file" multiple hidden accept=".png,.jpg,.jpeg,.webp,.pdf,.txt,.log,.xml,.json,.vsongs,.vbible,.zip">
+      </div>
+      <p class="ol-line error fb-attach-error" id="fbAttachError" role="alert" hidden></p>
+    </div>
+    <div class="content-modal-foot">
+      <div class="settings-update-status" id="fbStatus" role="status" aria-live="polite"></div>
+      <span class="content-foot-btns">
+        <button class="hdr-btn" data-action="closeFeedback"><span data-i18n="common.cancel">Annuler</span></button>
+        <button class="hdr-btn" id="fbSendBtn" data-action="sendFeedback" disabled><span data-i18n="feedback.send">Envoyer</span></button>
       </span>
     </div>
   </div>

@@ -1280,6 +1280,14 @@ html[data-window-mode="about"] .main.card {
 }
 .about-meta + .about-meta { margin-top: var(--sp-1); }
 .about-meta a { color: var(--mute); }
+.about-feedback {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--sp-1) var(--sp-4);
+  margin-top: var(--sp-4);
+}
+.about-update-link.about-feedback-link { font-size: var(--fs-md); }
 
 /* En-tête de section des pages Aide et Paramètres. Les deux pages sont bâties
    pareil — des sections de rangées séparées par des filets — et partagent donc
@@ -1580,6 +1588,82 @@ html[data-window-mode="shortcuts"] .utility-section + .utility-section {
 }
 .ol-input:focus { border-color: var(--accent); }
 .ol-input.error { border-color: var(--danger); }
+
+/* Signaler un problème : la fenêtre « À propos » est petite (440 × 420), la
+   boîte en occupe toute la surface et le champ de message prend la place
+   restante. */
+#feedbackModal .content-modal-dialog {
+  width: calc(100vw - 2 * var(--sp-3));
+  height: calc(100vh - 2 * var(--sp-3));
+}
+.fb-body { display: flex; flex-direction: column; gap: var(--sp-3); }
+.ol-input.fb-message {
+  flex: 1;
+  min-height: 72px;
+  height: auto;
+  padding: var(--sp-2) var(--row-inset);
+  line-height: 1.4;
+  resize: none;
+}
+.ol-input:disabled { opacity: 0.6; }
+.fb-label { display: grid; gap: var(--sp-1); font-size: var(--fs-sm); color: var(--mute); }
+.fb-trap { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+/* Pièces jointes : bouton + indication tant qu'il n'y en a pas, puis une
+   rangée de vignettes (aperçu des images, extension pour les autres fichiers)
+   terminée par une tuile « + ». Hauteur fixe : le champ de message ne saute
+   pas quand on passe d'un état à l'autre. */
+.fb-attach { min-height: 44px; display: flex; align-items: center; }
+.fb-attach-empty { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
+.fb-attach-hint { font-size: var(--fs-sm); color: var(--mute-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fb-tiles { display: flex; align-items: center; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
+.fb-attach-empty[hidden], .fb-tiles[hidden] { display: none; }
+.fb-tile {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+}
+.fb-tile img { width: 100%; height: 100%; object-fit: cover; border-radius: calc(var(--radius-sm) - 1px); }
+.fb-tile-ext { max-width: 100%; overflow: hidden; font-size: 9px; font-weight: 600; letter-spacing: -0.02em; color: var(--mute); }
+.fb-tile-remove {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 18px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--panel);
+  border-radius: 50%;
+  background: var(--mute);
+  color: var(--panel);
+  cursor: pointer;
+}
+.fb-tile-remove svg { width: 10px; height: 10px; }
+.fb-tile-remove:hover { background: var(--danger); }
+.fb-tile-remove:disabled { display: none; }
+.fb-tile-pending { background: var(--surface-1); border-style: dashed; }
+.fb-tile.fb-tile-add {
+  border-style: dashed;
+  background: transparent;
+  color: var(--mute);
+  cursor: pointer;
+  padding: 0;
+}
+.fb-tile.fb-tile-add svg { width: 18px; height: 18px; }
+.fb-tile.fb-tile-add:hover { border-color: var(--line-strong); background: var(--hover); color: var(--ink); }
+.fb-tile.fb-tile-add:disabled { opacity: 0.5; cursor: default; }
+.ol-line.error.fb-attach-error { margin: calc(-1 * var(--sp-2)) 0 0; overflow-wrap: anywhere; }
+/* Fichiers glissés au-dessus de la boîte. */
+#feedbackModal .content-modal-dialog.fb-drop { outline: 2px dashed var(--accent); outline-offset: -6px; }
 .ol-line.error { margin: var(--sp-3) 0 0; color: var(--danger); font-size: var(--fs-sm); }
 .content-mgr-empty {
   padding: var(--sp-6) var(--sp-3);
@@ -1674,7 +1758,8 @@ html[data-window-mode="shortcuts"] .utility-section + .utility-section {
 
 /* Focus clavier commun à tous les contrôles interactifs. */
 :where(.tab, .hdr-btn, .filter-btn, .settings-close,
-  .screen-modal__item, .about-update-link, .empty-state-update):focus-visible {
+  .screen-modal__item, .about-update-link, .empty-state-update,
+  .fb-tile-add, .fb-tile-remove):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }

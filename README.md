@@ -135,6 +135,8 @@ The **Settings**, **Keyboard Shortcuts** and **About Verso** windows close with 
 
 The **About Verso** window (**Help** menu, and **Verso** menu on macOS) shows the version, author and contact details, and also lets you check for and install updates.
 
+To report a bug or suggest an improvement, use the **Report a problem** and **Suggest an idea** links in the **About Verso** window. They open a short form: describe the problem or the idea, optionally add your e-mail address (to get a reply) and up to 5 files, then click **Send** (or press `Cmd/Ctrl Enter`). Files are added with **Attach files…**, by dropping them on the form, or by pasting a screenshot you copied (`Cmd Ctrl Shift 4` on Mac, `Win Shift S` on Windows); click a file's cross to remove it. Accepted: screenshots (PNG, JPEG, WebP), PDF, text, XML, JSON, Verso files (`.vsongs`, `.vbible`) and ZIP, 10 MB per file and 20 MB in all; large screenshots are reduced before sending. The message reaches the author by e-mail with the attached files, the Verso version and the system name; nothing else is sent. An Internet connection is required.
+
 Menus follow the language chosen in Settings.
 
 <!-- website:end -->
@@ -326,4 +328,7 @@ src-tauri/                 Rust backend
   src/zefania.rs           Zefania XML Bible import/export
   resources/               bundled collections + Bibles + images (seed)
   tauri.conf.json          config (windows, CSP, bundle)
+
+website/                   site at https://verso.akurba.com (no build step)
+  feedback.php             relays "Report a problem" / "Suggest an idea" by e-mail
 ```

@@ -152,6 +152,31 @@ async function apiAppVersion() {
   return await invoke('app_version');
 }
 
+// ─── SIGNALEMENTS ET SUGGESTIONS ──────────────────────────────────────────────
+// Script du site (website/feedback.php) qui relaie le message par e-mail.
+const FEEDBACK_URL = 'https://verso.akurba.com/feedback.php';
+
+/** Envoie un signalement. `form` est un FormData (kind, message, email,
+ *  version, platform, lang, attachments[], website). Renvoie null si l'envoi
+ *  a réussi, sinon un code d'erreur : 'network', 'rate', 'email', 'attach' ou
+ *  'server'. */
+async function apiSendFeedback(form) {
+  let res;
+  try {
+    res = await fetch(FEEDBACK_URL, { method: 'POST', body: form });
+  } catch (_) {
+    return 'network';
+  }
+  let data = null;
+  try { data = await res.json(); } catch (_) {}
+  if (res.ok && data?.ok) return null;
+  const code = data?.error;
+  if (code === 'rate') return 'rate';
+  if (code === 'email') return 'email';
+  if (['too_large', 'type', 'upload', 'count'].includes(code)) return 'attach';
+  return 'server';
+}
+
 /** Traduit les commandes ajoutées au menu natif et les titres secondaires. */
 async function apiSetMenuLanguage(lang) {
   return await invoke('set_menu_language', { lang });

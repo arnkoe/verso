@@ -105,11 +105,16 @@ CSP `connect-src` of `src-tauri/tauri.conf.json`). The script e-mails it to
 domain's SPF and DKIM), `Reply-To` set to the user's address when given.
 
 Fields (multipart/form-data): `kind` (`bug` or `idea`), `message` (required,
-5000 characters max), `email`, `version`, `platform`, `lang`, `screenshot`
-(PNG, JPEG or WebP, 5 MB max; the app shrinks large captures to 1920 px JPEG)
-and `website`, a honeypot that must stay empty. The reply is
+5000 characters max), `email`, `version`, `platform`, `lang`,
+`attachments[]` (up to 5 files, 10 MB each and 20 MB in all) and `website`, a
+honeypot that must stay empty. Attachments must have one of the extensions
+`png`, `jpg`, `jpeg`, `webp`, `pdf`, `zip`, `txt`, `log`, `xml`, `json`,
+`vsongs`, `vbible`, and content that matches it (checked with `finfo`); the list
+is `ATTACHMENT_TYPES` in `feedback.php` and `_FEEDBACK_EXTS` in
+`src/assets/js/utility.js`. The app shrinks large screenshots to a 1920 px
+JPEG. The e-mail keeps each file's original name. The reply is
 `{"ok": true}` or `{"ok": false, "error": "<code>"}` with `empty`, `email`,
-`too_large`, `type`, `upload`, `rate` or `mail`.
+`count`, `too_large`, `type`, `upload`, `rate` or `mail`.
 
 Limits: 5 messages per IP and per hour, 100 per day in all, counted in
 files under the PHP temp directory (`verso-feedback/`).

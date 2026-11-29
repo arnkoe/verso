@@ -939,7 +939,7 @@ fn ensure_auxiliary_window(
 
     let french = app.state::<UiState>().french.load(Ordering::Relaxed);
     let spec = auxiliary_spec(kind, french);
-    WebviewWindowBuilder::new(
+    let builder = WebviewWindowBuilder::new(
         app,
         label,
         WebviewUrl::App(format!("utility.html?window={label}").into()),
@@ -950,8 +950,15 @@ fn ensure_auxiliary_window(
     .resizable(spec.resizable)
     .visible(visible)
     .focused(visible)
-    .center()
-    .build()
+    .center();
+    // « À propos » : le formulaire de signalement reçoit les fichiers déposés
+    // comme une page web (événements HTML drop), pas via l'événement Tauri.
+    let builder = if matches!(kind, AuxiliaryKind::About) {
+        builder.disable_drag_drop_handler()
+    } else {
+        builder
+    };
+    builder.build()
 }
 
 /// Préchauffe une fenêtre en arrière-plan après le chargement de l'opérateur.
