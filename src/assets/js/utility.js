@@ -141,6 +141,7 @@ function _retranslateDynamic() {
     refreshContentList();
   }
   _renderOpenLyricsImport();
+  _renderBibleImport();
   _renderAvailableUpdate();
 }
 
@@ -164,7 +165,9 @@ tauriEvent.listen('language-changed', e => {
 const CONTENT_KINDS = ['songbooks', 'bibles', 'pdf', 'images'];
 const CONTENT_FILTERS = {
   songbooks: { name: 'Recueils', extensions: ['json'] },
-  bibles:    { name: 'Bibles', extensions: ['json'] },
+  // Bibles : seul le Zefania XML est proposé (le JSON déposé dans le dossier
+  // reste lu, mais n'est pas annoncé).
+  bibles:    { name: 'Zefania XML', extensions: ['xml', 'zip'] },
   pdf:       { name: 'PDF', extensions: ['pdf'] },
   images:    { name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp'] },
 };
@@ -199,6 +202,7 @@ async function manageContent(kind) {
 
 function closeContentManager() {
   closeOpenLyricsImport();
+  closeBibleImport();
   const modal = document.getElementById('contentModal');
   if (modal) modal.hidden = true;
   _contentKind = null;
@@ -278,6 +282,9 @@ async function _importPaths(paths) {
 
 async function addCurrentContent() {
   if (!_contentKind) return;
+  // Bibles : « Ajouter » ouvre directement la boîte d'import, qui porte le
+  // choix du fichier.
+  if (_contentKind === 'bibles') { await openBibleImport(); return; }
   let selected;
   try {
     selected = await window.__TAURI__.dialog.open({
@@ -504,6 +511,190 @@ document.getElementById('olImportModal')?.addEventListener('keydown', e => {
   }
 });
 
+// Import Zefania : « Ajouter » ouvre la boîte, vide. « Choisir un fichier… »
+// lit les fichiers choisis (une archive peut réunir plusieurs Bibles), puis la
+// boîte présente chaque Bible, l'une après l'autre, préremplie avec le nom et
+// le code proposés par le fichier. Mêmes règles que l'import OpenLyrics : nom
+// et code requis, ni l'un ni l'autre déjà pris. « Passer » saute une Bible,
+// « Annuler » arrête l'import des suivantes.
+const _bibleImport = { open: false, queue: [], index: 0, bibles: [], imported: 0, busy: false };
+
+async function openBibleImport() {
+  const modal = document.getElementById('zefImportModal');
+  if (!modal) return;
+  _setContentStatus('', '');
+  Object.assign(_bibleImport, { open: true, queue: [], index: 0, bibles: [], imported: 0, busy: false });
+  document.getElementById('zefName').value = '';
+  document.getElementById('zefCode').value = '';
+  _setZefStatus('', '');
+  modal.hidden = false;
+  _renderBibleImport();
+  try { _bibleImport.bibles = await apiListBibles(); } catch (_) { _bibleImport.bibles = []; }
+  _renderBibleImport();
+}
+
+async function pickBibleFiles() {
+  if (!_bibleImport.open || _bibleImport.busy) return;
+  let selected;
+  try {
+    selected = await window.__TAURI__.dialog.open({
+      multiple: true,
+      filters: [CONTENT_FILTERS.bibles],
+    });
+  } catch (_) { return; }
+  if (!selected) return;
+  const paths = Array.isArray(selected) ? selected : [selected];
+  _bibleImport.busy = true;
+  _setZefStatus('', '');
+  _renderBibleImport();
+  const queue = [];
+  let readErr = '';
+  for (const source of paths) {
+    try {
+      for (const c of await apiZefaniaCandidates(source)) queue.push({ source, ...c });
+    } catch (err) { readErr = String(err); }
+  }
+  _bibleImport.busy = false;
+  if (!_bibleImport.open) return;
+  if (queue.length) {
+    Object.assign(_bibleImport, { queue, index: 0 });
+    _showBibleCandidate();
+  } else {
+    _renderBibleImport();
+  }
+  if (readErr) _setZefStatus(t('zefania.readError', { err: readErr }), 'error');
+}
+
+function _showBibleCandidate() {
+  const c = _bibleImport.queue[_bibleImport.index];
+  document.getElementById('zefName').value = c.name || '';
+  document.getElementById('zefCode').value = c.code || '';
+  _setZefStatus('', '');
+  _renderBibleImport();
+  document.getElementById(c.name ? 'zefCode' : 'zefName')?.focus();
+}
+
+// Bible suivante, ou fin de l'import (bilan dans la modale « Bibles »).
+async function _nextBibleCandidate() {
+  _bibleImport.index++;
+  if (_bibleImport.index < _bibleImport.queue.length) {
+    _showBibleCandidate();
+    return;
+  }
+  await _finishBibleImport();
+}
+
+async function _finishBibleImport() {
+  const modal = document.getElementById('zefImportModal');
+  if (modal) modal.hidden = true;
+  const imported = _bibleImport.imported;
+  Object.assign(_bibleImport, { open: false, queue: [], index: 0, imported: 0 });
+  if (!imported) return;
+  await refreshContentList();
+  await _notifyContentChanged('bibles');
+  _setContentStatus(_countMsg('settings.importedBibles', imported), 'ok');
+}
+
+function closeBibleImport() {
+  if (!_bibleImport.open || _bibleImport.busy) return;
+  _finishBibleImport();
+}
+
+function skipBibleImport() {
+  if (!_bibleImport.open || _bibleImport.busy) return;
+  _nextBibleCandidate();
+}
+
+function _setZefStatus(text, kind) {
+  const el = document.getElementById('zefStatus');
+  if (!el) return;
+  el.textContent = text || '';
+  el.className = 'settings-update-status' + (kind ? ' ' + kind : '');
+}
+
+// Nom ou code déjà pris (sans casse, comme côté Rust), code sans lettre ni
+// chiffre ASCII.
+function _bibleConflicts() {
+  const name = document.getElementById('zefName').value.trim().toLowerCase();
+  const rawCode = document.getElementById('zefCode').value.trim();
+  const code = rawCode.toLowerCase();
+  const byCode = code && _bibleImport.bibles.find(b => (b.code || '').toLowerCase() === code);
+  return {
+    name: !!name && _bibleImport.bibles.some(b => (b.name || '').toLowerCase() === name),
+    code: byCode ? byCode.code : '',
+    invalid: !!rawCode && !/[A-Za-z0-9]/.test(rawCode),
+  };
+}
+
+function _renderBibleImport() {
+  if (!_bibleImport.open) return;
+  const c = _bibleImport.queue[_bibleImport.index];
+  const count = _bibleImport.queue.length;
+  const picked = document.getElementById('zefPicked');
+  picked.textContent = c ? c.label : t('openlyrics.nothingPicked');
+  picked.title = c ? c.entry : '';
+  document.getElementById('zefProgress').textContent = count > 1
+    ? t('zefania.progress', { index: String(_bibleImport.index + 1), count: String(count) }) : '';
+  const nameInput = document.getElementById('zefName');
+  const codeInput = document.getElementById('zefCode');
+  const taken = _bibleConflicts();
+  nameInput.classList.toggle('error', taken.name);
+  codeInput.classList.toggle('error', !!taken.code || taken.invalid);
+  const msg = taken.name && taken.code ? t('zefania.bothTaken')
+    : taken.code ? t('zefania.codeTaken', { code: taken.code })
+    : taken.name ? t('zefania.nameTaken', { name: nameInput.value.trim() })
+    : taken.invalid ? t('zefania.codeInvalid')
+    : '';
+  const errorLine = document.getElementById('zefError');
+  errorLine.textContent = msg;
+  errorLine.hidden = !msg;
+  const busy = _bibleImport.busy;
+  const importBtn = document.getElementById('zefImportBtn');
+  const span = importBtn.querySelector('span');
+  if (span) span.textContent = t(busy ? 'openlyrics.importing' : 'openlyrics.import');
+  importBtn.disabled = busy || !c || !nameInput.value.trim() || !codeInput.value.trim()
+    || taken.name || !!taken.code || taken.invalid;
+  document.getElementById('zefPickBtn').disabled = busy;
+  const skipBtn = document.getElementById('zefSkipBtn');
+  skipBtn.hidden = count < 2;
+  skipBtn.disabled = busy;
+}
+
+async function runBibleImport() {
+  const btn = document.getElementById('zefImportBtn');
+  if (!btn || btn.disabled || !_bibleImport.open) return;
+  const c = _bibleImport.queue[_bibleImport.index];
+  if (!c) return;
+  const name = document.getElementById('zefName').value.trim();
+  const code = document.getElementById('zefCode').value.trim();
+  _bibleImport.busy = true;
+  _setZefStatus('', '');
+  _renderBibleImport();
+  try {
+    await apiImportZefania(c.source, c.entry, name, code);
+  } catch (err) {
+    _setZefStatus(t('openlyrics.importError', { err: String(err) }), 'error');
+    return;
+  } finally {
+    _bibleImport.busy = false;
+    _renderBibleImport();
+  }
+  _bibleImport.imported++;
+  _bibleImport.bibles.push({ code, name });
+  await _nextBibleCandidate();
+}
+
+document.getElementById('zefImportModal')?.addEventListener('input', e => {
+  if (e.target.closest('.zef-input')) _renderBibleImport();
+});
+
+document.getElementById('zefImportModal')?.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.closest('.zef-input')) {
+    e.preventDefault();
+    runBibleImport();
+  }
+});
+
 _contentModalList?.addEventListener('input', e => {
   const input = e.target.closest('.content-mgr-confirm-input');
   if (!input) return;
@@ -527,17 +718,23 @@ _contentModalList?.addEventListener('keydown', e => {
 
 document.addEventListener('click', e => {
   if (e.target.id === 'olImportModal') closeOpenLyricsImport();
+  else if (e.target.id === 'zefImportModal') closeBibleImport();
   else if (e.target.id === 'contentModal') closeContentManager();
 });
 
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   const importModal = document.getElementById('olImportModal');
+  const bibleModal = document.getElementById('zefImportModal');
   const modal = document.getElementById('contentModal');
   if (importModal && !importModal.hidden) {
     e.preventDefault();
     e.stopImmediatePropagation();
     closeOpenLyricsImport();
+  } else if (bibleModal && !bibleModal.hidden) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    closeBibleImport();
   } else if (modal && !modal.hidden) {
     e.preventDefault();
     e.stopImmediatePropagation();

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Bible d'exemple au format Zefania XML (zef2005), même contenu que bible-abc.json.
+     Import : Réglages → Contenus → Bibles → Gérer → Ajouter → Choisir un fichier…,
+     puis valider le nom et le code proposés (« Nom lisible de la traduction », ABC). -->
+<XMLBIBLE xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="zef2005.xsd" biblename="Nom lisible de la traduction" type="x-bible" status="v" version="1">
+  <INFORMATION>
+    <title>Nom lisible de la traduction</title>
+    <identifier>ABC</identifier>
+    <language>FRE</language>
+    <rights>Éditeur — Traduction, licence (par ex. CC BY-NC-ND 4.0)</rights>
+  </INFORMATION>
+  <BIBLEBOOK bnumber="1" bname="Genesis" bsname="Gen">
+    <CHAPTER cnumber="1">
+      <VERS vnumber="1">Au commencement, Dieu créa le ciel et la terre.</VERS>
+      <VERS vnumber="2">La terre était informe et vide ; les ténèbres couvraient l'abîme.<NOTE type="x-studynote">Les notes sont retirées à l'import.</NOTE></VERS>
+      <VERS vnumber="3">Dieu dit : « Que la lumière soit ! » et la lumière fut.</VERS>
+    </CHAPTER>
+    <CHAPTER cnumber="2">
+      <VERS vnumber="1">Premier verset du chapitre 2.</VERS>
+      <VERS vnumber="2">Deuxième verset du chapitre 2.</VERS>
+    </CHAPTER>
+  </BIBLEBOOK>
+  <BIBLEBOOK bnumber="43" bname="John" bsname="Jn">
+    <CHAPTER cnumber="1">
+      <VERS vnumber="1">Au commencement était la Parole, et la Parole était avec Dieu, et la Parole était Dieu.</VERS>
+    </CHAPTER>
+  </BIBLEBOOK>
+</XMLBIBLE>

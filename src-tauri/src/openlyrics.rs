@@ -89,7 +89,7 @@ fn non_empty(s: String) -> Option<String> {
 }
 
 /// Décode le contenu d'un fichier : UTF-8 (BOM toléré) ou UTF-16 avec BOM.
-fn decode(bytes: &[u8]) -> Option<String> {
+pub(crate) fn decode(bytes: &[u8]) -> Option<String> {
     if let Some(rest) = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]) {
         return String::from_utf8(rest.to_vec()).ok();
     }
@@ -370,6 +370,12 @@ pub fn convert(docs: Vec<SourceDoc>, book_name: &str, code: &str) -> Converted {
 /// Lit les fichiers choisis : `.zip` (toutes les entrées `.xml`, sous-dossiers
 /// compris) ou fichier XML direct.
 pub fn read_sources(paths: &[String]) -> Result<Vec<SourceDoc>, String> {
+    read_sources_limited(paths, MAX_XML_BYTES)
+}
+
+/// Comme `read_sources`, avec une taille maximale par fichier XML (au-delà, le
+/// contenu est tronqué).
+pub fn read_sources_limited(paths: &[String], max_bytes: u64) -> Result<Vec<SourceDoc>, String> {
     let mut out = Vec::new();
     for p in paths {
         let path = Path::new(p);
@@ -377,10 +383,10 @@ pub fn read_sources(paths: &[String]) -> Result<Vec<SourceDoc>, String> {
         let is_zip = display.to_lowercase().ends_with(".zip");
         let file = fs::File::open(path).map_err(|e| format!("Lecture de {display} : {e}"))?;
         if is_zip {
-            read_zip(file, &display, &mut out)?;
+            read_zip(file, &display, max_bytes, &mut out)?;
         } else {
             let mut bytes = Vec::new();
-            file.take(MAX_XML_BYTES)
+            file.take(max_bytes)
                 .read_to_end(&mut bytes)
                 .map_err(|e| format!("Lecture de {display} : {e}"))?;
             out.push(SourceDoc { name: p.clone(), bytes });
@@ -389,7 +395,12 @@ pub fn read_sources(paths: &[String]) -> Result<Vec<SourceDoc>, String> {
     Ok(out)
 }
 
-fn read_zip<R: Read + std::io::Seek>(reader: R, display: &str, out: &mut Vec<SourceDoc>) -> Result<(), String> {
+fn read_zip<R: Read + std::io::Seek>(
+    reader: R,
+    display: &str,
+    max_bytes: u64,
+    out: &mut Vec<SourceDoc>,
+) -> Result<(), String> {
     let mut archive =
         zip::ZipArchive::new(reader).map_err(|e| format!("Archive {display} illisible : {e}"))?;
     for i in 0..archive.len() {
@@ -404,7 +415,7 @@ fn read_zip<R: Read + std::io::Seek>(reader: R, display: &str, out: &mut Vec<Sou
             continue;
         }
         let mut bytes = Vec::new();
-        if (&mut entry).take(MAX_XML_BYTES).read_to_end(&mut bytes).is_err() {
+        if (&mut entry).take(max_bytes).read_to_end(&mut bytes).is_err() {
             // Entrée corrompue : comptée comme fichier ignoré à la conversion.
             bytes.clear();
         }
@@ -811,7 +822,7 @@ mod tests {
         let songs = vec![song("A/B", Some(1)), song("A/B", Some(1)), song("C", None)];
         let bytes = songbook_zip(&songs, "ALF", "Verso", "2026-11-26T15:20:00Z").unwrap();
         let mut docs = Vec::new();
-        read_zip(Cursor::new(bytes), "x.zip", &mut docs).unwrap();
+        read_zip(Cursor::new(bytes), "x.zip", MAX_XML_BYTES, &mut docs).unwrap();
         let mut names: Vec<&str> = docs.iter().map(|d| d.name.as_str()).collect();
         names.sort();
         assert_eq!(names, vec!["x.zip/1 - A B (2).xml", "x.zip/1 - A B.xml", "x.zip/C.xml"]);
@@ -859,7 +870,7 @@ mod tests {
                 .collect();
             let zip = songbook_zip(&songs, &name, "Verso", "2026-11-26T15:20:00Z").unwrap();
             let mut docs = Vec::new();
-            read_zip(Cursor::new(zip), "x.zip", &mut docs).unwrap();
+            read_zip(Cursor::new(zip), "x.zip", MAX_XML_BYTES, &mut docs).unwrap();
             let back = convert(docs, &name, "X");
             assert_eq!(back.ignored, 0, "{}", file.display());
             assert_eq!(back.songs.len(), songs.len(), "{}", file.display());
