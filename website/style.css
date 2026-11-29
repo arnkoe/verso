@@ -237,6 +237,8 @@ kbd {
 .moment { display: block; font-size: 1.05rem; margin-bottom: 10px; }
 .typed { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .typed kbd { margin-left: 0; }
+/* The double Return wraps as one unit, never split across two lines. */
+.typed .pair { display: inline-flex; gap: 6px; }
 .typed .query {
   min-width: 7em;
   text-align: left;

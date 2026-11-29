@@ -62,11 +62,25 @@
     return { body: body, tech: tech ? slugger()(tech[1]) : "" };
   }
 
+  // French puts a space before : ; ! ? and inside « »; the README uses plain
+  // spaces, which lets a narrow screen push the sign alone onto a new line.
+  function frenchSpacing(root) {
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    var node;
+    while ((node = walker.nextNode())) {
+      if (node.parentNode.closest("code, pre")) continue;
+      node.nodeValue = node.nodeValue
+        .replace(/« /g, "« ")
+        .replace(/ (?=[»:;!?])/g, " ");
+    }
+  }
+
   function render(md) {
     var part = extract(md);
     var html = DOMPurify.sanitize(marked.parse(part.body));
     var box = document.getElementById("guide-body");
     box.innerHTML = html;
+    if (lang === "fr") frenchSpacing(box);
 
     // Relative links point into the repository.
     box.querySelectorAll("a[href]").forEach(function (a) {
