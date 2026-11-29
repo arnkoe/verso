@@ -1570,6 +1570,8 @@ html[data-window-mode="shortcuts"] .utility-section + .utility-section {
 .ol-pick { display: flex; align-items: center; gap: var(--sp-3); margin-bottom: var(--sp-4); min-width: 0; }
 .ol-picked { font-size: var(--fs-sm); color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .zef-progress { margin-left: auto; flex: none; }
+.ol-pick.zef-pick { margin-bottom: var(--sp-2); }
+.zef-formats { margin: 0 0 var(--sp-4); font-size: var(--fs-sm); color: var(--mute-2); }
 .ol-fields { display: grid; grid-template-columns: 1fr 96px; gap: var(--sp-2); }
 .ol-fields label { display: grid; gap: var(--sp-1); font-size: var(--fs-sm); color: var(--mute); }
 .ol-input {

@@ -282,6 +282,9 @@ async function _importPaths(paths) {
 
 async function addCurrentContent() {
   if (!_contentKind) return;
+  // Bibles : « Ajouter » ouvre directement la boîte d'import, qui porte le
+  // choix du fichier.
+  if (_contentKind === 'bibles') { await openBibleImport(); return; }
   let selected;
   try {
     selected = await window.__TAURI__.dialog.open({
@@ -290,9 +293,7 @@ async function addCurrentContent() {
     });
   } catch (_) { return; }
   if (!selected) return;
-  const paths = Array.isArray(selected) ? selected : [selected];
-  if (_contentKind === 'bibles') await openBibleImport(paths);
-  else await _importPaths(paths);
+  await _importPaths(Array.isArray(selected) ? selected : [selected]);
 }
 
 async function _deleteContent(filename) {
@@ -510,17 +511,42 @@ document.getElementById('olImportModal')?.addEventListener('keydown', e => {
   }
 });
 
-// Import Zefania : les fichiers choisis sont lus d'abord (une archive peut
-// réunir plusieurs Bibles), puis une boîte par Bible, l'une après l'autre,
-// préremplie avec le nom et le code proposés par le fichier. Mêmes règles que
-// l'import OpenLyrics : nom et code requis, ni l'un ni l'autre déjà pris.
-// « Passer » saute une Bible, « Annuler » arrête l'import des suivantes.
+// Import Zefania : « Ajouter » ouvre la boîte, vide. « Choisir un fichier… »
+// lit les fichiers choisis (une archive peut réunir plusieurs Bibles), puis la
+// boîte présente chaque Bible, l'une après l'autre, préremplie avec le nom et
+// le code proposés par le fichier. Mêmes règles que l'import OpenLyrics : nom
+// et code requis, ni l'un ni l'autre déjà pris. « Passer » saute une Bible,
+// « Annuler » arrête l'import des suivantes.
 const _bibleImport = { open: false, queue: [], index: 0, bibles: [], imported: 0, busy: false };
 
-async function openBibleImport(paths) {
+async function openBibleImport() {
   const modal = document.getElementById('zefImportModal');
   if (!modal) return;
   _setContentStatus('', '');
+  Object.assign(_bibleImport, { open: true, queue: [], index: 0, bibles: [], imported: 0, busy: false });
+  document.getElementById('zefName').value = '';
+  document.getElementById('zefCode').value = '';
+  _setZefStatus('', '');
+  modal.hidden = false;
+  _renderBibleImport();
+  try { _bibleImport.bibles = await apiListBibles(); } catch (_) { _bibleImport.bibles = []; }
+  _renderBibleImport();
+}
+
+async function pickBibleFiles() {
+  if (!_bibleImport.open || _bibleImport.busy) return;
+  let selected;
+  try {
+    selected = await window.__TAURI__.dialog.open({
+      multiple: true,
+      filters: [CONTENT_FILTERS.bibles],
+    });
+  } catch (_) { return; }
+  if (!selected) return;
+  const paths = Array.isArray(selected) ? selected : [selected];
+  _bibleImport.busy = true;
+  _setZefStatus('', '');
+  _renderBibleImport();
   const queue = [];
   let readErr = '';
   for (const source of paths) {
@@ -528,13 +554,15 @@ async function openBibleImport(paths) {
       for (const c of await apiZefaniaCandidates(source)) queue.push({ source, ...c });
     } catch (err) { readErr = String(err); }
   }
-  if (readErr) _setContentStatus(t('zefania.readError', { err: readErr }), 'error');
-  if (!queue.length) return;
-  let bibles = [];
-  try { bibles = await apiListBibles(); } catch (_) {}
-  Object.assign(_bibleImport, { open: true, queue, index: 0, bibles, imported: 0, busy: false });
-  modal.hidden = false;
-  _showBibleCandidate();
+  _bibleImport.busy = false;
+  if (!_bibleImport.open) return;
+  if (queue.length) {
+    Object.assign(_bibleImport, { queue, index: 0 });
+    _showBibleCandidate();
+  } else {
+    _renderBibleImport();
+  }
+  if (readErr) _setZefStatus(t('zefania.readError', { err: readErr }), 'error');
 }
 
 function _showBibleCandidate() {
@@ -601,11 +629,10 @@ function _bibleConflicts() {
 function _renderBibleImport() {
   if (!_bibleImport.open) return;
   const c = _bibleImport.queue[_bibleImport.index];
-  if (!c) return;
   const count = _bibleImport.queue.length;
   const picked = document.getElementById('zefPicked');
-  picked.textContent = c.label;
-  picked.title = c.entry;
+  picked.textContent = c ? c.label : t('openlyrics.nothingPicked');
+  picked.title = c ? c.entry : '';
   document.getElementById('zefProgress').textContent = count > 1
     ? t('zefania.progress', { index: String(_bibleImport.index + 1), count: String(count) }) : '';
   const nameInput = document.getElementById('zefName');
@@ -625,8 +652,9 @@ function _renderBibleImport() {
   const importBtn = document.getElementById('zefImportBtn');
   const span = importBtn.querySelector('span');
   if (span) span.textContent = t(busy ? 'openlyrics.importing' : 'openlyrics.import');
-  importBtn.disabled = busy || !nameInput.value.trim() || !codeInput.value.trim()
+  importBtn.disabled = busy || !c || !nameInput.value.trim() || !codeInput.value.trim()
     || taken.name || !!taken.code || taken.invalid;
+  document.getElementById('zefPickBtn').disabled = busy;
   const skipBtn = document.getElementById('zefSkipBtn');
   skipBtn.hidden = count < 2;
   skipBtn.disabled = busy;
@@ -636,6 +664,7 @@ async function runBibleImport() {
   const btn = document.getElementById('zefImportBtn');
   if (!btn || btn.disabled || !_bibleImport.open) return;
   const c = _bibleImport.queue[_bibleImport.index];
+  if (!c) return;
   const name = document.getElementById('zefName').value.trim();
   const code = document.getElementById('zefCode').value.trim();
   _bibleImport.busy = true;

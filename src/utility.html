@@ -204,8 +204,8 @@
   </div>
 </div>
 
-<!-- Import Zefania : une boîte par Bible trouvée dans les fichiers choisis,
-     l'une après l'autre. Superposée à la modale « Bibles », qui reçoit la
+<!-- Import Zefania : ouverte par « Ajouter » ; une Bible à la fois parmi
+     celles trouvées dans les fichiers choisis. Superposée à la modale « Bibles », qui reçoit la
      ligne de résultat. -->
 <div class="content-modal" id="zefImportModal" role="dialog" aria-modal="true" aria-labelledby="zefImportTitle" hidden>
   <div class="content-modal-dialog content-modal-dialog-fit">
@@ -216,10 +216,12 @@
       </button>
     </div>
     <div class="content-modal-body ol-body">
-      <div class="ol-pick">
-        <span class="ol-picked" id="zefPicked"></span>
+      <div class="ol-pick zef-pick">
+        <button class="hdr-btn" id="zefPickBtn" data-action="pickBibleFiles"><span data-i18n="zefania.pick">Choisir un fichier…</span></button>
+        <span class="ol-picked" id="zefPicked" data-i18n="openlyrics.nothingPicked">Aucun fichier choisi</span>
         <span class="ol-picked zef-progress" id="zefProgress"></span>
       </div>
+      <p class="zef-formats" data-i18n="zefania.formats">Formats acceptés : Zefania XML (.xml, ou .zip qui en réunit plusieurs).</p>
       <div class="ol-fields">
         <label><span data-i18n="openlyrics.name">Nom</span><input class="ol-input zef-input" id="zefName" type="text" autocomplete="off" spellcheck="false"></label>
         <label><span data-i18n="openlyrics.code">Code</span><input class="ol-input zef-input" id="zefCode" type="text" autocomplete="off" spellcheck="false" autocapitalize="characters"></label>
