@@ -168,7 +168,7 @@ Cette section s'adresse aux personnes à l'aise avec les fichiers JSON ou le cod
 
 ### Ajouter un recueil de chants
 
-Un recueil est un fichier `songbook-<code>.json` rangé dans `songbooks`. `<code>` est le code du recueil (`songbook_code`) en minuscules, sans accents ni ponctuation, les espaces remplacés par des tirets : pour le code `ABC`, le fichier est `songbook-abc.json`. Verso rétablit lui-même ce nom à partir du code : inutile de le respecter à la main.
+Un recueil est un fichier `songbook-<code>.json` rangé dans `songbooks`. `<code>` est le code du recueil (`songbook_code`) en minuscules, sans accents ni ponctuation, les espaces remplacés par des tirets : pour le code `ABC`, le fichier est `songbook-abc.json`. Verso rétablit lui-même ce nom à partir du code : inutile de le respecter à la main. Le bouton **Ajouter** des Réglages n'accepte que le Zefania XML (voir plus bas) : un fichier JSON se dépose directement dans le dossier `bibles`.
 
 Le fichier contient le code et le nom du recueil, puis la liste des chants :
 
@@ -212,7 +212,7 @@ Le fichier contient le code et le nom du recueil, puis la liste des chants :
 
 ### Ajouter une Bible
 
-Une traduction est un fichier `bible-<code>.json` rangé dans `bibles`. `<code>` est le code de la traduction (`bible_code`) en minuscules, sans accents ni ponctuation, les espaces remplacés par des tirets : pour le code `S21`, le fichier est `bible-s21.json`. Verso rétablit lui-même ce nom à partir du code : inutile de le respecter à la main.
+Une traduction est un fichier `bible-<code>.json` rangé dans `bibles`. `<code>` est le code de la traduction (`bible_code`) en minuscules, sans accents ni ponctuation, les espaces remplacés par des tirets : pour le code `S21`, le fichier est `bible-s21.json`. Verso rétablit lui-même ce nom à partir du code : inutile de le respecter à la main. Le bouton **Ajouter** des Réglages n'accepte que le Zefania XML (voir plus bas) : un fichier JSON se dépose directement dans le dossier `bibles`.
 
 ```json
 {
@@ -256,12 +256,14 @@ Une traduction est un fichier `bible-<code>.json` rangé dans `bibles`. `<code>`
 
 #### Importer une Bible au format Zefania XML
 
-Zefania XML est le format d'échange de Bibles le plus courant dans les logiciels de projection libres (OpenLP, FreeShow, Quelea). Verso l'accepte à l'ajout et le convertit en `bible-<code>.json` : dans **Réglages → Contenus → Bibles → Gérer**, cliquez sur **Ajouter** et choisissez un fichier `.json`, un fichier `.xml` Zefania, ou une archive `.zip` (chaque `.xml` Zefania qu'elle contient devient une Bible ; les autres fichiers sont ignorés). Le format est reconnu au contenu du fichier et non à son nom : certains fichiers présentés comme « OpenSong » sont en fait du Zefania. Une Bible dont le code existe déjà est remplacée.
+Zefania XML est le format d'échange de Bibles le plus courant dans les logiciels de projection libres (OpenLP, FreeShow, Quelea). Verso l'accepte à l'ajout et le convertit en `bible-<code>.json` : dans **Réglages → Contenus → Bibles → Gérer**, cliquez sur **Ajouter** et choisissez un ou plusieurs fichiers `.xml` Zefania, ou une archive `.zip` (chaque `.xml` Zefania qu'elle contient devient une Bible ; les autres fichiers sont ignorés). Le format est reconnu au contenu du fichier et non à son nom : certains fichiers présentés comme « OpenSong » sont en fait du Zefania.
+
+Une petite fenêtre **Importer une Bible** s'ouvre alors pour chaque Bible trouvée, l'une après l'autre (« Bible 2 sur 3 »). Saisissez le **Nom** de la traduction et son **Code** (par exemple un trigramme comme `LSG`), avec les mêmes règles que pour l'import OpenLyrics : le nom est prérempli avec `<title>` (sinon l'attribut `biblename`) et le code avec `<identifier>` s'il contient au moins une lettre ou un chiffre sans accent, sinon le champ reste vide. **Importer** reste inactif tant qu'un champ est vide, que le code n'a ni lettre ni chiffre sans accent, ou qu'une Bible porte déjà ce nom ou ce code : l'import ne remplace jamais une traduction existante. **Passer** saute une Bible d'une archive, **Annuler** arrête l'import des suivantes. Le nombre de Bibles ajoutées s'affiche ensuite au bas de la fenêtre « Bibles ».
 
 | Zefania | Verso |
 | --- | --- |
-| `<identifier>`, sinon l'attribut `biblename`, sinon le nom du fichier | `bible_code` |
-| `<title>`, sinon `biblename` | `bible_name` |
+| code saisi à l'import (proposé d'après `<identifier>`) | `bible_code` |
+| nom saisi à l'import (proposé d'après `<title>`, sinon `biblename`) | `bible_name` |
 | `<rights>`, sauf s'il indique le domaine public | `bible_copyright` |
 | `BIBLEBOOK` / `b`, dans l'ordre du fichier | `books` |
 | `CHAPTER cnumber` / `c`, `VERS vnumber` / `v` | `chapters`, à la position donnée par le numéro |
@@ -271,7 +273,7 @@ Zefania XML est le format d'échange de Bibles le plus courant dans les logiciel
 - **Noms des livres** : la recherche par référence s'appuie sur eux, alors que beaucoup de fichiers Zefania donnent des noms anglais. Pour les livres numérotés de 1 à 66 (`bnumber`), Verso prend les noms français de la Louis Segond (« Genèse » … « Apocalypse »), sauf si `<language>` commence par `en` (noms anglais : « Genesis » … « Revelation »). Pour une autre langue, c'est le `bname` du fichier qui est gardé. Au-delà de 66 (livres deutérocanoniques), le `bname` est gardé, sinon le livre s'appelle « Livre N » (« Book N » pour l'anglais).
 - **Encodage** : UTF-8 (avec ou sans BOM), UTF-16 avec BOM, sinon Latin-1 (Windows-1252).
 
-[`examples/zefania-abc.xml`](examples/zefania-abc.xml) donne, une fois importé, exactement [`examples/bible-abc.json`](examples/bible-abc.json).
+[`examples/zefania-abc.xml`](examples/zefania-abc.xml) donne, une fois importé avec le nom et le code proposés, exactement [`examples/bible-abc.json`](examples/bible-abc.json).
 
 **Droits** : de nombreuses Bibles circulent en Zefania sans que leur diffusion soit autorisée. N'importez que des traductions du domaine public ou dont la licence vous permet l'usage (projection en assemblée comprise), et vérifiez la mention reprise dans `bible_copyright`.
 

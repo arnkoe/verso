@@ -235,8 +235,9 @@ fn pick_code(candidates: &[Option<String>]) -> Option<String> {
 }
 
 /// Convertit un fichier Zefania XML en `Bible`. `source_name` (nom ou chemin du
-/// fichier) sert de code quand le fichier n'en donne aucun.
-pub fn parse(bytes: &[u8], source_name: &str) -> Result<Bible, String> {
+/// fichier) sert de code quand le fichier n'en donne aucun. Renvoie aussi
+/// `<identifier>` tel quel, pour proposer un code à l'import.
+pub fn parse_full(bytes: &[u8], source_name: &str) -> Result<(Bible, Option<String>), String> {
     if bytes.is_empty() {
         return Err("Fichier vide ou illisible.".into());
     }
@@ -292,19 +293,25 @@ pub fn parse(bytes: &[u8], source_name: &str) -> Result<Bible, String> {
         .and_then(|s| s.to_str())
         .map(normalize)
         .and_then(non_empty);
-    let bible_code = pick_code(&[field("identifier"), biblename.clone(), stem])
+    let identifier = field("identifier");
+    let bible_code = pick_code(&[identifier.clone(), biblename.clone(), stem])
         .ok_or("Impossible de déduire un code pour cette Bible.")?;
-    Ok(Bible {
+    let bible = Bible {
         bible_code,
         bible_name: field("title").or(biblename),
         bible_copyright: field("rights").filter(|r| !is_public_domain(r)),
         books,
-    })
+    };
+    Ok((bible, identifier))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn parse(bytes: &[u8], source_name: &str) -> Result<Bible, String> {
+        parse_full(bytes, source_name).map(|(bible, _)| bible)
+    }
 
     fn wrap(info: &str, books: &str) -> String {
         format!(

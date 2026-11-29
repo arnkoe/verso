@@ -223,10 +223,9 @@ fn list_content(app: AppHandle, kind: String) -> Result<Vec<storage::ContentEntr
     storage::list_content(&app, &kind)
 }
 
-/// Importe un fichier (chemin source absolu) dans le dossier du type donné ;
-/// renvoie le nombre de contenus ajoutés (une archive Zefania peut en donner plusieurs).
+/// Importe un fichier (chemin source absolu) dans le dossier du type donné.
 #[tauri::command]
-async fn import_content(app: AppHandle, kind: String, source: String) -> Result<usize, String> {
+async fn import_content(app: AppHandle, kind: String, source: String) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
         storage::import_content(&app, &state, &kind, &source)
@@ -258,6 +257,32 @@ async fn import_openlyrics(
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
         storage::import_openlyrics(&app, &state, &sources, &name, &code)
+    })
+    .await
+    .map_err(|e| format!("Import interrompu : {e}"))?
+}
+
+/// Bibles Zefania d'un fichier `.xml` ou `.zip`, avec le nom et le code proposés.
+#[tauri::command]
+async fn zefania_candidates(source: String) -> Result<Vec<storage::ZefaniaCandidate>, String> {
+    tauri::async_runtime::spawn_blocking(move || storage::zefania_candidates(&source))
+        .await
+        .map_err(|e| format!("Lecture interrompue : {e}"))?
+}
+
+/// Importe une Bible Zefania (`entry` donné par `zefania_candidates`) sous le
+/// nom et le code choisis.
+#[tauri::command]
+async fn import_zefania(
+    app: AppHandle,
+    source: String,
+    entry: String,
+    name: String,
+    code: String,
+) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        storage::import_zefania(&app, &state, &source, &entry, &name, &code)
     })
     .await
     .map_err(|e| format!("Import interrompu : {e}"))?
@@ -1220,6 +1245,8 @@ pub fn run() {
             list_images,
             list_content,
             import_content,
+            zefania_candidates,
+            import_zefania,
             delete_content,
             import_openlyrics,
             export_openlyrics,

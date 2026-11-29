@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Bible d'exemple au format Zefania XML (zef2005), même contenu que bible-abc.json.
-     Import : Réglages → Contenus → Bibles → Gérer → Ajouter. -->
+     Import : Réglages → Contenus → Bibles → Gérer → Ajouter, puis valider le nom et
+     le code proposés (« Nom lisible de la traduction », ABC). -->
 <XMLBIBLE xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="zef2005.xsd" biblename="Nom lisible de la traduction" type="x-bible" status="v" version="1">
   <INFORMATION>
     <title>Nom lisible de la traduction</title>

@@ -65,8 +65,7 @@ async function apiListContent(kind) {
   return await invoke('list_content', { kind });
 }
 
-/** Importe un fichier (chemin source absolu) dans le dossier du type ; renvoie
- *  le nombre de contenus ajoutés (une archive Zefania peut contenir plusieurs Bibles). */
+/** Importe un fichier (chemin source absolu) dans le dossier du type. */
 async function apiImportContent(kind, source) {
   return await invoke('import_content', { kind, source });
 }
@@ -82,6 +81,19 @@ async function apiDeleteContent(kind, filename) {
  */
 async function apiImportOpenLyrics(sources, name, code) {
   return await invoke('import_openlyrics', { sources, name, code });
+}
+
+/**
+ * Bibles Zefania d'un fichier `.xml` ou `.zip` :
+ * [{ entry, label, name, code }] (nom et code proposés, vides à défaut).
+ */
+async function apiZefaniaCandidates(source) {
+  return await invoke('zefania_candidates', { source });
+}
+
+/** Importe la Bible `entry` de `source` sous le nom et le code choisis. */
+async function apiImportZefania(source, entry, name, code) {
+  return await invoke('import_zefania', { source, entry, name, code });
 }
 
 /** Exporte un recueil (nom de fichier) en .zip OpenLyrics : nombre de chants. */
