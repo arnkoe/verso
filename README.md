@@ -328,11 +328,11 @@ Installed from the Microsoft Store, Verso shows no SmartScreen warning: the Stor
 
 - `src-tauri/msix/AppxManifest.xml`: package manifest; the `{{...}}` values are filled in by the script.
 - `scripts/build-msix.ps1`: stages `verso.exe`, the resources and the logos, then builds an unsigned `.msix` with `makeappx.exe` (Windows SDK) in `src-tauri/target/msix/`.
-- The `build-msix` job of `.github/workflows/release.yml` runs both steps on each release and uploads the `.msix` as the `verso-msix` workflow artifact (not as a release asset).
+- `.github/workflows/msix.yml` runs both steps and uploads the `.msix` as the `verso-msix` workflow artifact (not as a release asset). `release.yml` calls it on each release; it can also be run alone from the Actions tab (**Run workflow**) without creating a GitHub release.
 
 One-time setup:
 
-1. Create a free individual account on [Partner Center](https://storedeveloper.microsoft.com), then **New product → MSIX or PWA app** and reserve the name.
+1. Create a free individual account on [Partner Center](https://storedeveloper.microsoft.com), then **New product → MSIX or PWA app** and reserve the name. "Verso" was taken: the Store name is **Verso Projection**, which the manifest's `DisplayName` must match.
 2. On the product's **Product identity** page, copy `Package/Identity/Name`, `Package/Identity/Publisher` and `Package/Properties/PublisherDisplayName` into the repository **variables** (Settings → Secrets and variables → Actions → Variables) `MSSTORE_IDENTITY_NAME`, `MSSTORE_PUBLISHER` and `MSSTORE_PUBLISHER_DISPLAY_NAME`. The job is skipped while they are missing.
 
 For each version, download the `verso-msix` artifact from the workflow run and upload the `.msix` to a new Partner Center submission. The package declares French and English, so the Store listing needs both languages. The package version is the app version followed by `.0` (`0.8.0` → `0.8.0.0`). WebView2 is not bundled: it ships with Windows 11 and up-to-date Windows 10.

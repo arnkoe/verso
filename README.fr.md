@@ -328,11 +328,11 @@ Installé depuis le Microsoft Store, Verso n'affiche aucun avertissement SmartSc
 
 - `src-tauri/msix/AppxManifest.xml` : manifeste du paquet ; les valeurs `{{...}}` sont remplies par le script.
 - `scripts/build-msix.ps1` : rassemble `verso.exe`, les ressources et les logos, puis fabrique un `.msix` non signé avec `makeappx.exe` (Windows SDK) dans `src-tauri/target/msix/`.
-- Le job `build-msix` de `.github/workflows/release.yml` enchaîne les deux à chaque release et dépose le `.msix` en artefact du workflow `verso-msix` (pas dans la release).
+- `.github/workflows/msix.yml` enchaîne les deux et dépose le `.msix` en artefact du workflow `verso-msix` (pas dans la release). `release.yml` l'appelle à chaque version ; il se lance aussi seul depuis l'onglet Actions (**Run workflow**), sans créer de release GitHub.
 
 Mise en place, une seule fois :
 
-1. Créer un compte individuel gratuit sur [Partner Center](https://storedeveloper.microsoft.com), puis **Nouveau produit → Application MSIX ou PWA** et réserver le nom.
+1. Créer un compte individuel gratuit sur [Partner Center](https://storedeveloper.microsoft.com), puis **Nouveau produit → Application MSIX ou PWA** et réserver le nom. « Verso » étant pris, le nom Store est **Verso Projection**, que le `DisplayName` du manifeste doit reprendre.
 2. Sur la page **Identité du produit**, recopier `Package/Identity/Name`, `Package/Identity/Publisher` et `Package/Properties/PublisherDisplayName` dans les **variables** du dépôt (Settings → Secrets and variables → Actions → Variables) `MSSTORE_IDENTITY_NAME`, `MSSTORE_PUBLISHER` et `MSSTORE_PUBLISHER_DISPLAY_NAME`. Le job est ignoré tant qu'elles manquent.
 
 À chaque version, télécharger l'artefact `verso-msix` du workflow et envoyer le `.msix` dans une nouvelle soumission Partner Center. Le paquet déclare le français et l'anglais : la fiche Store doit exister dans les deux langues. La version du paquet est celle de l'app suivie de `.0` (`0.8.0` → `0.8.0.0`). WebView2 n'est pas embarqué : il est fourni avec Windows 11 et Windows 10 à jour.
