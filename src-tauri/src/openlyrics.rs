@@ -841,7 +841,7 @@ mod tests {
     /// auteurs et suite des sections (type + texte) sont conservés.
     #[test]
     fn songbooks_round_trip_through_openlyrics() {
-        let mut files = vec![manifest_path("../examples/songbook-abc.json")];
+        let mut files = vec![manifest_path("../examples/songbook-abc.vsongs")];
         files.extend(crate::storage::songbook_files(&manifest_path("resources/songbooks")));
         for file in files {
             let book: crate::storage::Songbook =

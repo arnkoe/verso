@@ -1,4 +1,6 @@
 {
+  "format": "verso-songbook",
+  "format_version": 1,
   "songbook_code": "ABC",
   "songbook_name": "Mon recueil",
   "songbook_added_at": "2026-03-03T17:47:00Z",

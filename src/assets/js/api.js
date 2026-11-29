@@ -83,6 +83,11 @@ async function apiImportOpenLyrics(sources, name, code) {
   return await invoke('import_openlyrics', { sources, name, code });
 }
 
+/** Exporte un recueil ou une Bible (nom de fichier) au format Verso. */
+async function apiExportContent(kind, filename, dest) {
+  return await invoke('export_content', { kind, filename, dest });
+}
+
 /** Exporte un recueil (nom de fichier) en .zip OpenLyrics : nombre de chants. */
 async function apiExportOpenLyrics(filename, dest) {
   return await invoke('export_openlyrics', { filename, dest });

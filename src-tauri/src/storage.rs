@@ -609,6 +609,103 @@ fn content_kind(kind: &str) -> Option<(&'static str, &'static [&'static str])> {
     }
 }
 
+// ─── Format Verso (fichiers d'échange) ──────────────────────────────────────
+//
+// Les recueils et les Bibles s'échangent dans des fichiers `.vsongs` et
+// `.vbible` : le JSON des fichiers installés, précédé d'un en-tête `format` /
+// `format_version`. Les fichiers installés dans le dossier de données restent
+// des `.json` sans en-tête. L'en-tête est facultatif à l'ajout (les anciens
+// `.json` restent acceptés) ; un en-tête d'un autre type ou d'une version plus
+// récente est refusé.
+
+const SONGBOOK_FORMAT: &str = "verso-songbook";
+const BIBLE_FORMAT: &str = "verso-bible";
+const FORMAT_VERSION: u64 = 1;
+
+/// Extensions acceptées à l'ajout depuis la modale (format Verso, puis `.json`
+/// historique). Pour les autres types, ce sont celles du dossier.
+fn import_exts(kind: &str) -> Option<&'static [&'static str]> {
+    match kind {
+        "songbooks" => Some(&[".vsongs", ".json"]),
+        "bibles" => Some(&[".vbible", ".json"]),
+        _ => content_kind(kind).map(|(_, exts)| exts),
+    }
+}
+
+#[derive(Deserialize)]
+struct FormatHeader {
+    #[serde(default)]
+    format: Option<String>,
+    #[serde(default)]
+    format_version: Option<u64>,
+}
+
+/// Vérifie l'en-tête éventuel d'un fichier à ajouter (`expected` : format
+/// attendu). Un fichier sans en-tête lisible est accepté : sa structure est
+/// validée ensuite.
+fn check_format(bytes: &[u8], expected: &str) -> Result<(), String> {
+    let Ok(header) = serde_json::from_slice::<FormatHeader>(bytes) else {
+        return Ok(());
+    };
+    match header.format.as_deref() {
+        None => {}
+        Some(f) if f == expected => {}
+        Some(SONGBOOK_FORMAT) => return Err("Ce fichier contient un recueil, pas une Bible.".into()),
+        Some(BIBLE_FORMAT) => return Err("Ce fichier contient une Bible, pas un recueil.".into()),
+        Some(_) => return Err("Format de fichier inconnu.".into()),
+    }
+    if header.format_version.is_some_and(|v| v > FORMAT_VERSION) {
+        return Err("Ce fichier vient d'une version plus récente de Verso.".into());
+    }
+    Ok(())
+}
+
+/// JSON indenté de `value`, précédé de l'en-tête du format Verso.
+fn with_format_header<T: Serialize>(format: &str, value: &T) -> Result<Vec<u8>, String> {
+    let body = serde_json::to_vec_pretty(value).map_err(|e| format!("Sérialisation : {e}"))?;
+    // `value` est une structure à champs obligatoires : `body` est un objet
+    // non vide (`{` suivi d'un saut de ligne et du premier champ).
+    let mut out =
+        format!("{{\n  \"format\": \"{format}\",\n  \"format_version\": {FORMAT_VERSION},")
+            .into_bytes();
+    out.extend_from_slice(&body[1..]);
+    Ok(out)
+}
+
+/// Fichier `.vsongs` d'un recueil installé (`bytes` : son JSON). La date
+/// d'ajout à Verso n'est pas exportée : l'ajout la réécrit.
+fn songbook_export_bytes(bytes: &[u8]) -> Result<Vec<u8>, String> {
+    let mut book = parse_songbook(bytes).map_err(|e| format!("Recueil invalide : {e}"))?;
+    if book.songbook_code.is_none() {
+        book.songbook_code = book_code(&book);
+    }
+    book.songbook_added_at = None;
+    with_format_header(SONGBOOK_FORMAT, &book)
+}
+
+/// Fichier `.vbible` d'une Bible installée (`bytes` : son JSON).
+fn bible_export_bytes(bytes: &[u8]) -> Result<Vec<u8>, String> {
+    let bible: Bible = serde_json::from_slice(bytes).map_err(|e| format!("Bible invalide : {e}"))?;
+    with_format_header(BIBLE_FORMAT, &bible)
+}
+
+/// Exporte un recueil ou une Bible installés (nom de fichier du dossier) au
+/// format Verso, au chemin `dest` choisi par l'utilisateur.
+pub fn export_content(app: &AppHandle, kind: &str, filename: &str, dest: &str) -> Result<(), String> {
+    let (sub, _) = content_kind(kind).ok_or("Type de contenu invalide")?;
+    let name = sanitize_filename(filename).ok_or("Nom de fichier invalide")?;
+    if !name.to_lowercase().ends_with(".json") {
+        return Err("Nom de fichier invalide".into());
+    }
+    let bytes = fs::read(content_dir(app, sub).join(&name)).map_err(|e| format!("Lecture : {e}"))?;
+    let out = match kind {
+        "songbooks" => songbook_export_bytes(&bytes)?,
+        "bibles" => bible_export_bytes(&bytes)?,
+        _ => return Err("Type de contenu invalide".into()),
+    };
+    fs::write(dest, out).map_err(|e| format!("Écriture : {e}"))
+}
+
 /// Dossier cible d'un type de contenu (créé au besoin).
 fn content_dir(app: &AppHandle, kind: &str) -> PathBuf {
     let dir = data_dir(app).join(kind);
@@ -862,15 +959,18 @@ fn bible_files_named(dir: &Path) -> Vec<ContentName> {
 
 /// Importe un fichier (chemin source absolu) dans le sous-dossier du type donné.
 /// L'extension doit correspondre au type. Le nom de fichier est assaini ; pour
-/// les recueils et les bibles, on génère un nom canonique `songbook-<slug>.json`
-/// ou `bible-<slug>.json` d'après le contenu du fichier.
+/// les recueils et les Bibles (format Verso `.vsongs` / `.vbible`, ou `.json`
+/// historique), on vérifie l'en-tête éventuel, puis on installe un fichier
+/// `.json` sans en-tête au nom canonique `songbook-<slug>.json` ou
+/// `bible-<slug>.json` d'après le contenu du fichier.
 pub fn import_content(
     app: &AppHandle,
     state: &AppState,
     kind: &str,
     source: &str,
 ) -> Result<(), String> {
-    let (sub, exts) = content_kind(kind).ok_or("Type de contenu invalide")?;
+    let (sub, _) = content_kind(kind).ok_or("Type de contenu invalide")?;
+    let exts = import_exts(kind).ok_or("Type de contenu invalide")?;
     let src = Path::new(source);
     let orig = src
         .file_name()
@@ -881,11 +981,12 @@ pub fn import_content(
         return Err("Extension de fichier non autorisée".into());
     }
 
-    let dest_name = match kind {
+    match kind {
         "songbooks" => {
+            let bytes = fs::read(src).map_err(|e| format!("Lecture : {e}"))?;
+            check_format(&bytes, SONGBOOK_FORMAT)?;
             // Nom canonique d'après le recueil contenu dans le fichier (cohérent
             // avec le découpage des ressources et `save_songs`).
-            let bytes = fs::read(src).map_err(|e| format!("Lecture : {e}"))?;
             let book: Songbook =
                 serde_json::from_slice(&bytes).map_err(|e| format!("Recueil invalide : {e}"))?;
             let code = book
@@ -894,36 +995,38 @@ pub fn import_content(
                 .or_else(|| book.songs.first().and_then(|s| s.songbook_code.as_deref()))
                 .filter(|s| !s.is_empty())
                 .unwrap_or("sans-recueil");
-            format!("songbook-{}.json", book_slug(code))
+            let dest = content_dir(app, sub).join(format!("songbook-{}.json", book_slug(code)));
+            // Copie avec la date d'ajout à Verso, sans l'en-tête du format ; le
+            // reste du JSON est conservé tel quel (le parse a validé la structure).
+            let mut value: serde_json::Value =
+                serde_json::from_slice(&bytes).map_err(|e| format!("Recueil invalide : {e}"))?;
+            if let Some(obj) = value.as_object_mut() {
+                obj.remove("format");
+                obj.remove("format_version");
+                obj.insert(
+                    "songbook_added_at".into(),
+                    utc_stamp(std::time::SystemTime::now()).into(),
+                );
+            }
+            let json = serde_json::to_vec(&value).map_err(|e| format!("Sérialisation : {e}"))?;
+            write_atomic(&dest, &json)?;
         }
         "bibles" => {
-            // Nom canonique d'après le code de bible contenu dans le fichier ; le
-            // parse valide aussi la structure (évite une traduction illisible).
             let bytes = fs::read(src).map_err(|e| format!("Lecture : {e}"))?;
+            check_format(&bytes, BIBLE_FORMAT)?;
+            // Nom canonique d'après le code de Bible contenu dans le fichier ; le
+            // parse valide aussi la structure (évite une traduction illisible).
+            // La Bible est réécrite d'après sa structure, ce qui retire l'en-tête.
             let bible: Bible =
                 serde_json::from_slice(&bytes).map_err(|e| format!("Bible invalide : {e}"))?;
-            format!("bible-{}.json", bible_slug(&bible.bible_code))
+            let dest = content_dir(app, sub).join(format!("bible-{}.json", bible_slug(&bible.bible_code)));
+            let json = serde_json::to_vec(&bible).map_err(|e| format!("Sérialisation : {e}"))?;
+            write_atomic(&dest, &json)?;
         }
-        _ => sanitize_filename(orig).ok_or("Nom de fichier invalide")?,
-    };
-
-    let dest = content_dir(app, sub).join(&dest_name);
-    if kind == "songbooks" {
-        // Recueil : copie avec la date d'ajout à Verso (le reste du JSON est
-        // conservé tel quel ; le parse ci-dessus a validé la structure).
-        let bytes = fs::read(src).map_err(|e| format!("Lecture : {e}"))?;
-        let mut value: serde_json::Value =
-            serde_json::from_slice(&bytes).map_err(|e| format!("Recueil invalide : {e}"))?;
-        if let Some(obj) = value.as_object_mut() {
-            obj.insert(
-                "songbook_added_at".into(),
-                utc_stamp(std::time::SystemTime::now()).into(),
-            );
+        _ => {
+            let name = sanitize_filename(orig).ok_or("Nom de fichier invalide")?;
+            fs::copy(src, content_dir(app, sub).join(&name)).map_err(|e| format!("Copie : {e}"))?;
         }
-        let json = serde_json::to_vec(&value).map_err(|e| format!("Sérialisation : {e}"))?;
-        write_atomic(&dest, &json)?;
-    } else {
-        fs::copy(src, &dest).map_err(|e| format!("Copie : {e}"))?;
     }
     invalidate_caches(state, kind);
     Ok(())
@@ -1082,7 +1185,73 @@ mod tests {
     use std::path::PathBuf;
     use std::time::{SystemTime, UNIX_EPOCH};
 
-    use super::{bible_files_named, find_bible_path, seed_plan, SeedPlan};
+    use super::{
+        bible_export_bytes, bible_files_named, check_format, find_bible_path, parse_songbook,
+        seed_plan, songbook_export_bytes, Bible, SeedPlan, BIBLE_FORMAT, SONGBOOK_FORMAT,
+    };
+
+    fn manifest_path(rel: &str) -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(rel)
+    }
+
+    /// L'exemple documenté porte l'en-tête du format Verso et s'ajoute tel quel.
+    #[test]
+    fn examples_carry_the_verso_format_header() {
+        let songs = fs::read(manifest_path("../examples/songbook-abc.vsongs")).unwrap();
+        let bible = fs::read(manifest_path("../examples/bible-abc.vbible")).unwrap();
+        assert!(songs.starts_with(b"{\n  \"format\": \"verso-songbook\",\n  \"format_version\": 1,"));
+        assert!(bible.starts_with(b"{\n  \"format\": \"verso-bible\",\n  \"format_version\": 1,"));
+        check_format(&songs, SONGBOOK_FORMAT).unwrap();
+        check_format(&bible, BIBLE_FORMAT).unwrap();
+        parse_songbook(&songs).unwrap();
+        serde_json::from_slice::<Bible>(&bible).unwrap();
+    }
+
+    #[test]
+    fn export_puts_the_header_first_and_round_trips() {
+        let installed = br#"{"songbook_code":"ABC","songbook_name":"Mon recueil",
+            "songbook_added_at":"2026-03-03T17:47:00Z",
+            "songs":[{"title":"Chant","verses":[{"type":"verse","text":"Ligne"}]}]}"#;
+        let out = songbook_export_bytes(installed).unwrap();
+        let text = String::from_utf8(out.clone()).unwrap();
+        assert!(text.starts_with("{\n  \"format\": \"verso-songbook\",\n  \"format_version\": 1,\n  \"songbook_code\": \"ABC\""));
+        assert!(!text.contains("songbook_added_at"), "la date d'ajout n'est pas exportée");
+        check_format(&out, SONGBOOK_FORMAT).unwrap();
+        let book = parse_songbook(&out).unwrap();
+        assert_eq!(book.songbook_name.as_deref(), Some("Mon recueil"));
+        assert_eq!(book.songs[0].verses[0].text, "Ligne");
+
+        let bible = r#"{"bible_code":"ABC","books":[{"name":"Genèse","chapters":[["Au commencement"]]}]}"#.as_bytes();
+        let out = bible_export_bytes(bible).unwrap();
+        check_format(&out, BIBLE_FORMAT).unwrap();
+        let back: Bible = serde_json::from_slice(&out).unwrap();
+        assert_eq!(back.bible_code, "ABC");
+        assert_eq!(back.books[0].chapters[0][0], "Au commencement");
+    }
+
+    /// Ancien recueil installé (tableau de chants nu) : l'export reprend le
+    /// code porté par les chants.
+    #[test]
+    fn export_of_a_bare_song_array_keeps_its_code() {
+        let installed = br#"[{"title":"Chant","songbook_code":"OLD","verses":[]}]"#;
+        let out = songbook_export_bytes(installed).unwrap();
+        assert_eq!(parse_songbook(&out).unwrap().songbook_code.as_deref(), Some("OLD"));
+    }
+
+    #[test]
+    fn header_is_optional_but_must_match_when_present() {
+        // Ancien `.json` sans en-tête, ou tableau nu : accepté.
+        check_format(br#"{"songbook_code":"ABC","songs":[]}"#, SONGBOOK_FORMAT).unwrap();
+        check_format(br#"[{"title":"Chant","verses":[]}]"#, SONGBOOK_FORMAT).unwrap();
+        // Mauvais type, format inconnu, version plus récente : refusés.
+        let bible = br#"{"format":"verso-bible","format_version":1,"bible_code":"ABC","books":[]}"#;
+        assert!(check_format(bible, SONGBOOK_FORMAT).unwrap_err().contains("Bible"));
+        let songs = br#"{"format":"verso-songbook","format_version":1,"songs":[]}"#;
+        assert!(check_format(songs, BIBLE_FORMAT).unwrap_err().contains("recueil"));
+        assert!(check_format(br#"{"format":"autre","songs":[]}"#, SONGBOOK_FORMAT).is_err());
+        let newer = br#"{"format":"verso-bible","format_version":2,"bible_code":"ABC","books":[]}"#;
+        assert!(check_format(newer, BIBLE_FORMAT).unwrap_err().contains("récente"));
+    }
 
     fn test_dir(name: &str) -> PathBuf {
         let nonce = SystemTime::now()

@@ -96,7 +96,7 @@ La recherche de chants est tolérante : elle ignore les accents et les apostroph
 
 ### Modifier un chant
 
-Quand un chant est ouvert, le bouton **Modifier** (au-dessus de la liste des strophes) ouvre une zone de texte pour corriger les paroles sans toucher au fichier JSON. **Sauvegarder** enregistre les changements dans le recueil ; **Annuler** referme la zone sans rien modifier.
+Quand un chant est ouvert, le bouton **Modifier** (au-dessus de la liste des strophes) ouvre une zone de texte pour corriger les paroles sans toucher au fichier du recueil. **Sauvegarder** enregistre les changements dans le recueil ; **Annuler** referme la zone sans rien modifier.
 
 Le texte suit une mise en forme simple :
 
@@ -127,7 +127,7 @@ Des raccourcis clavier permettent de changer d'onglet, de chercher et de projete
 Ouvrez les Réglages par **Verso → Réglages…** (`⌘,`) sur macOS, **Fichier → Réglages…** (`Ctrl+,`) sous Windows, ou le menu **Aide** sous Linux. Ils s'ouvrent dans une fenêtre séparée, avec quatre rubriques :
 
 - **Projection** : l'écran utilisé pour la projection, à choisir dans la liste déroulante. Ce choix est mémorisé.
-- **Contenus** : pour chaque catégorie (recueils, Bibles, PDF, images), vous pouvez **Ajouter** des fichiers, **Gérer** les éléments existants et les **Supprimer**. Chaque recueil indique sa date d'ajout, et les recueils peuvent aussi être importés et exportés au format OpenLyrics (voir plus bas). Vous pouvez aussi ouvrir le dossier Verso.
+- **Contenus** : pour chaque catégorie (recueils, Bibles, PDF, images), vous pouvez **Ajouter** des fichiers, **Gérer** les éléments existants et les **Supprimer**. Chaque recueil indique sa date d'ajout. Les recueils et les Bibles s'ajoutent et s'exportent au format Verso (fichiers `.vsongs` et `.vbible`), et les recueils peuvent aussi être importés et exportés au format OpenLyrics (voir plus bas). Vous pouvez aussi ouvrir le dossier Verso.
 - **Langue** : la langue de l'interface.
 - **Mises à jour** : l'état de la mise à jour, la vérification manuelle et l'installation d'une nouvelle version.
 
@@ -143,10 +143,10 @@ Les menus suivent la langue choisie dans les Réglages.
 
 ### Import et export OpenLyrics
 
-[OpenLyrics](https://docs.openlyrics.org) est un format XML ouvert pour les chants (un fichier `.xml` par chant), utilisé notamment par OpenLP. Verso garde son propre format JSON et ne se sert d'OpenLyrics que pour échanger des chants. Les deux actions se trouvent dans **Réglages → Contenus → Recueils → Gérer**.
+[OpenLyrics](https://docs.openlyrics.org) est un format XML ouvert pour les chants (un fichier `.xml` par chant), utilisé notamment par OpenLP. Verso garde son propre format (voir [Format Verso](#format-verso)) et ne se sert d'OpenLyrics que pour échanger des chants. Les deux actions se trouvent dans **Réglages → Contenus → Recueils → Gérer**.
 
 - **Import** : **Importer OpenLyrics…** ouvre une petite fenêtre. Cliquez sur **Choisir les fichiers…** et sélectionnez les fichiers `.xml` du recueil (plusieurs à la fois) ou une archive `.zip` qui les réunit (sous-dossiers compris), puis saisissez le **Nom** et le **Code** du nouveau recueil. **Importer** reste inactif tant que les fichiers ne sont pas choisis et les deux champs remplis, et tant qu'un recueil porte déjà ce nom ou ce code. L'import crée toujours un nouveau recueil ; il n'ajoute jamais de chants à un recueil existant. Le résultat s'affiche au bas de la fenêtre (« 128 chants importés. »), avec le nombre de fichiers ignorés (XML illisible, ou qui n'est pas un chant OpenLyrics).
-- **Export** : **Exporter**, sur la ligne d'un recueil, ouvre la boîte d'enregistrement. Verso écrit une archive `.zip` contenant un fichier OpenLyrics par chant, quel que soit le nombre de chants.
+- **Export** : **Exporter**, sur la ligne d'un recueil, puis **OpenLyrics** ouvre la boîte d'enregistrement. Verso écrit une archive `.zip` contenant un fichier OpenLyrics par chant, quel que soit le nombre de chants.
 
 | OpenLyrics | Verso |
 | --- | --- |
@@ -165,6 +165,15 @@ Non repris : les accords (les paroles sont gardées), les commentaires, les thè
 ## Pour aller plus loin (partie technique)
 
 Cette section s'adresse aux personnes à l'aise avec les fichiers JSON ou le code. Vous n'en avez **pas besoin** pour utiliser Verso au quotidien.
+
+### Format Verso
+
+Les recueils et les Bibles s'échangent au format Verso : un fichier `.vsongs` par recueil, un fichier `.vbible` par traduction. **Ajouter**, dans **Réglages → Contenus**, accepte ces fichiers, et **Exporter**, sur la ligne d'un recueil (puis **Verso**) ou d'une Bible, en écrit un. Le fichier contient le JSON décrit dans les deux sections suivantes, précédé de deux champs :
+
+- `format` : `verso-songbook` pour un recueil, `verso-bible` pour une Bible. Verso refuse un recueil ajouté comme Bible, et inversement.
+- `format_version` : version du format, `1` pour l'instant. Verso refuse un fichier d'une version plus récente que la sienne.
+
+Ces deux champs sont facultatifs : **Ajouter** accepte aussi les anciens fichiers `.json`, sans en-tête. Une fois ajouté, le contenu est rangé dans le dossier Verso dans un fichier `songbook-<code>.json` ou `bible-<code>.json`, sans les deux champs. L'export n'écrit pas `songbook_added_at`, que Verso remplit à l'ajout.
 
 ### Ajouter un recueil de chants
 
@@ -208,7 +217,7 @@ Le fichier contient le code et le nom du recueil, puis la liste des chants :
     - `number` : numéro de strophe (facultatif).
     - `text` : les paroles. JSON n'acceptant pas de vrai retour à la ligne dans un texte, chaque saut de ligne s'écrit `\n`.
 
-[`examples/songbook-abc.json`](examples/songbook-abc.json) est un fichier complet, à copier puis à remplir avec vos chants.
+[`examples/songbook-abc.vsongs`](examples/songbook-abc.vsongs) est un fichier complet au format Verso, à copier, à remplir avec vos chants, puis à ajouter avec **Ajouter**.
 
 ### Ajouter une Bible
 
@@ -244,7 +253,7 @@ Une traduction est un fichier `bible-<code>.json` rangé dans `bibles`. `<code>`
 }
 ```
 
-[`examples/bible-abc.json`](examples/bible-abc.json) est un fichier complet, à copier puis à remplir avec votre traduction.
+[`examples/bible-abc.vbible`](examples/bible-abc.vbible) est un fichier complet au format Verso, à copier, à remplir avec votre traduction, puis à ajouter avec **Ajouter**.
 
 - `bible_code` : code de la traduction ; le nom du fichier en est dérivé.
 - `bible_name` : *(optionnel)* nom de la traduction (par exemple `Segond 21`), affiché dans la fenêtre opérateur et dans la gestion des contenus. S'il est absent, le code est affiché à la place.

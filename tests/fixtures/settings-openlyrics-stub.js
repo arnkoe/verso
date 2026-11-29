@@ -15,7 +15,9 @@
   const wait = ms => new Promise(r => setTimeout(r, ms));
 
   const handlers = {
-    list_content: ({ kind }) => (kind === 'songbooks' ? books.slice() : []),
+    list_content: ({ kind }) => (kind === 'songbooks' ? books.slice()
+      : kind === 'bibles' ? [{ filename: 'bible-lsg.json', label: 'Louis Segond 1910', code: null }]
+      : []),
     list_songbooks: () => books.map(b => ({ code: b.code, name: b.label })),
     async import_openlyrics({ name, code }) {
       await wait(300);
@@ -27,6 +29,11 @@
       await wait(300);
       if (window.__fixtureFail.export) throw 'Écriture : impossible d\'écrire dans ce dossier';
       return 412;
+    },
+    async export_content() {
+      await wait(300);
+      if (window.__fixtureFail.export) throw 'Écriture : impossible d\'écrire dans ce dossier';
+      return null;
     },
     list_monitors: () => [],
     app_version: () => '0.7.0',

@@ -261,6 +261,14 @@ async fn import_openlyrics(
     .map_err(|e| format!("Import interrompu : {e}"))?
 }
 
+/// Exporte un recueil ou une Bible au format Verso (`.vsongs` / `.vbible`).
+#[tauri::command]
+async fn export_content(app: AppHandle, kind: String, filename: String, dest: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || storage::export_content(&app, &kind, &filename, &dest))
+        .await
+        .map_err(|e| format!("Export interrompu : {e}"))?
+}
+
 /// Exporte un recueil en archive `.zip` d'un fichier OpenLyrics par chant.
 #[tauri::command]
 async fn export_openlyrics(app: AppHandle, filename: String, dest: String) -> Result<usize, String> {
@@ -1220,6 +1228,7 @@ pub fn run() {
             import_content,
             delete_content,
             import_openlyrics,
+            export_content,
             export_openlyrics,
             sync_status,
             sync_pull,
