@@ -173,7 +173,7 @@ Les recueils et les Bibles s'échangent au format Verso : un fichier `.vsongs` p
 - `format` : `verso-songbook` pour un recueil, `verso-bible` pour une Bible. Verso refuse un recueil ajouté comme Bible, et inversement.
 - `format_version` : version du format, `1` pour l'instant. Verso refuse un fichier d'une version plus récente que la sienne.
 
-Ces deux champs sont facultatifs : **Ajouter** accepte aussi les anciens fichiers `.json`, sans en-tête. Pour les recueils, **Ajouter** ouvre la fenêtre **Importer un recueil**, qui accepte des fichiers Verso ou des fichiers OpenLyrics, mais pas les deux à la fois. Avec des fichiers Verso, les champs **Nom** et **Code** disparaissent : chaque recueil garde le nom et le code de son fichier, et remplace un recueil installé qui a le même code. Une fois ajouté, le contenu est rangé dans le dossier Verso dans un fichier `songbook-<code>.json` ou `bible-<code>.json`, sans les deux champs. L'export n'écrit pas `songbook_added_at`, que Verso remplit à l'ajout.
+Ces deux champs sont facultatifs : **Ajouter** accepte aussi les anciens fichiers `.json`, sans en-tête. **Ajouter** ouvre la fenêtre **Importer un recueil** ou **Importer une Bible**, qui accepte des fichiers Verso ou des fichiers d'un format standard (OpenLyrics pour les recueils, Zefania XML pour les Bibles), mais pas les deux à la fois. Avec des fichiers Verso, les champs **Nom** et **Code** disparaissent : chaque recueil ou Bible garde le nom et le code de son fichier, et remplace celui qui est installé avec le même code. Une fois ajouté, le contenu est rangé dans le dossier Verso dans un fichier `songbook-<code>.json` ou `bible-<code>.json`, sans les deux champs. L'export n'écrit pas `songbook_added_at`, que Verso remplit à l'ajout.
 
 ### Ajouter un recueil de chants
 
@@ -221,7 +221,7 @@ Le fichier contient le code et le nom du recueil, puis la liste des chants :
 
 ### Ajouter une Bible
 
-Une traduction est un fichier `bible-<code>.json` rangé dans `bibles`. `<code>` est le code de la traduction (`bible_code`) en minuscules, sans accents ni ponctuation, les espaces remplacés par des tirets : pour le code `S21`, le fichier est `bible-s21.json`. Verso rétablit lui-même ce nom à partir du code : inutile de le respecter à la main. Le bouton **Ajouter** des Réglages n'accepte que le Zefania XML (voir plus bas) : un fichier JSON se dépose directement dans le dossier `bibles`.
+Une traduction est un fichier `bible-<code>.json` rangé dans `bibles`. `<code>` est le code de la traduction (`bible_code`) en minuscules, sans accents ni ponctuation, les espaces remplacés par des tirets : pour le code `S21`, le fichier est `bible-s21.json`. Verso rétablit lui-même ce nom à partir du code : inutile de le respecter à la main. Le bouton **Ajouter** des Réglages accepte un fichier `.vbible` (voir [Format Verso](#format-verso)) ou le Zefania XML (voir plus bas).
 
 ```json
 {
