@@ -302,11 +302,11 @@ Saisissez ensuite le **Nom** de la traduction et son **Code** (par exemple un tr
 
 [`examples/zefania-abc.xml`](examples/zefania-abc.xml) donne, une fois importé avec le nom et le code proposés, exactement [`examples/bible-abc.vbible`](examples/bible-abc.vbible).
 
-**Droits** : de nombreuses Bibles circulent en Zefania sans que leur diffusion soit autorisée. N'importez que des traductions du domaine public ou dont la licence vous permet l'usage (projection en assemblée comprise), et vérifiez la mention reprise dans `bible_copyright`.
-
 #### Exporter une Bible au format Zefania XML
 
 Dans **Réglages → Contenus → Bibles → Gérer**, **Exporter**, sur la ligne d'une Bible, puis **Zefania XML (.xml)** ouvre la boîte d'enregistrement. Verso écrit un seul fichier `.xml` (zef2005) pour toute la Bible, lisible par les autres logiciels de projection : `<title>` reprend le nom, `<identifier>` le code et `<rights>` la mention `bible_copyright` si elle existe. Chaque livre reçoit le `bnumber` de son nom dans la liste française ou anglaise des 66 livres, à défaut sa position dans la Bible. `<language>` (`FRE` ou `ENG`) n'est écrit que si tous les livres portent les noms de l'une de ces deux listes. Les versets vides sont omis. Une Bible dont les livres portent ces noms se réimporte dans Verso à l'identique.
+
+**Droits** : de nombreuses Bibles circulent en Zefania sans que leur diffusion soit autorisée. N'importez que des traductions du domaine public ou dont la licence vous permet l'usage (projection en assemblée comprise), et vérifiez la mention reprise dans `bible_copyright`.
 
 ### Développement
 
