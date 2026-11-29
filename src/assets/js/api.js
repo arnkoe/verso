@@ -84,16 +84,16 @@ async function apiImportOpenLyrics(sources, name, code) {
 }
 
 /**
- * Bibles Zefania d'un fichier `.xml` ou `.zip` :
- * [{ entry, label, name, code }] (nom et code proposés, vides à défaut).
+ * Bible Zefania d'un fichier `.xml` :
+ * { label, name, code } (nom et code proposés, vides à défaut).
  */
-async function apiZefaniaCandidates(source) {
-  return await invoke('zefania_candidates', { source });
+async function apiZefaniaCandidate(source) {
+  return await invoke('zefania_candidate', { source });
 }
 
-/** Importe la Bible `entry` de `source` sous le nom et le code choisis. */
-async function apiImportZefania(source, entry, name, code) {
-  return await invoke('import_zefania', { source, entry, name, code });
+/** Importe la Bible Zefania de `source` sous le nom et le code choisis. */
+async function apiImportZefania(source, name, code) {
+  return await invoke('import_zefania', { source, name, code });
 }
 
 /** Exporte un recueil ou une Bible (nom de fichier) au format Verso. */
