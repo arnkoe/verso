@@ -13,9 +13,7 @@
   <link rel="alternate" hreflang="en" href="https://verso.akurba.com/privacy.html">
   <link rel="alternate" hreflang="fr" href="https://verso.akurba.com/fr/privacy.html">
   <link rel="alternate" hreflang="x-default" href="https://verso.akurba.com/privacy.html">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..700&display=swap">
+  <link rel="preload" href="../fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="../style.css">
 </head>
 <body>
@@ -86,7 +84,7 @@
       <p>Verso peut partager des recueils par un dépôt Git, mais uniquement sur les ordinateurs où cela a été configuré à la main avec un fichier <code>sync.json</code>. Sinon, cette fonction est inactive. Une fois configurée, Verso utilise le programme Git installé sur l'ordinateur pour télécharger et publier les recueils vers le dépôt indiqué dans ce fichier, avec les identifiants enregistrés par le système&nbsp;; les modifications publiées portent le nom de l'ordinateur. Verso n'enregistre jamais lui-même ces identifiants.</p>
 
       <h2 id="site">Ce site</h2>
-      <p>verso.akurba.com ne dépose aucun cookie et n'utilise aucune mesure d'audience. Pour fonctionner, ses pages chargent la police Figtree depuis Google Fonts, et&nbsp;:</p>
+      <p>verso.akurba.com ne dépose aucun cookie et n'utilise aucune mesure d'audience. Sa police est servie par le site lui-même. Pour fonctionner, ses pages font aussi ces requêtes&nbsp;:</p>
       <ul>
         <li>la page d'accueil interroge l'API de GitHub pour connaître la dernière version et relier les boutons de téléchargement&nbsp;;</li>
         <li>le mode d'emploi charge deux bibliothèques depuis cdnjs (Cloudflare) et son texte depuis GitHub&nbsp;;</li>

@@ -13,9 +13,7 @@
   <link rel="alternate" hreflang="en" href="https://verso.akurba.com/privacy.html">
   <link rel="alternate" hreflang="fr" href="https://verso.akurba.com/fr/privacy.html">
   <link rel="alternate" hreflang="x-default" href="https://verso.akurba.com/privacy.html">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..700&display=swap">
+  <link rel="preload" href="fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -86,7 +84,7 @@
       <p>Verso can share songbooks through a Git repository, but only on computers where this has been set up by hand with a <code>sync.json</code> file. It is off otherwise. When set up, Verso uses the Git program installed on the computer to download and publish songbooks to the repository named in that file, with the credentials stored by the system; published changes are labeled with the computer’s name. Verso itself never stores these credentials.</p>
 
       <h2 id="website">This website</h2>
-      <p>verso.akurba.com sets no cookies and uses no analytics. To work, its pages load the Figtree font from Google Fonts, and:</p>
+      <p>verso.akurba.com sets no cookies and uses no analytics. Its font is served by this website itself. To work, its pages also make these requests:</p>
       <ul>
         <li>the home page asks the GitHub API for the latest release, to link the download buttons;</li>
         <li>the user guide loads two libraries from cdnjs (Cloudflare) and the guide text from GitHub;</li>
