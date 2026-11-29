@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Verso : projeter chants, Bible et PDF pendant le culte</title>
+  <meta name="description" content="Verso est un logiciel gratuit pour projeter des chants, des textes de la Bible, des PDF et des images pendant le culte. Tout se fait au clavier. Pour Windows et Mac.">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="canonical" href="https://verso.akurba.com/fr/">
+  <link rel="alternate" hreflang="en" href="https://verso.akurba.com/">
+  <link rel="alternate" hreflang="fr" href="https://verso.akurba.com/fr/">
+  <link rel="alternate" hreflang="x-default" href="https://verso.akurba.com/">
+  <meta property="og:title" content="Verso">
+  <meta property="og:description" content="Projeter chants, Bible et PDF pendant le culte. Gratuit, pour Windows et Mac.">
+  <meta property="og:image" content="https://verso.akurba.com/img/songs-fr.webp">
+  <meta property="og:url" content="https://verso.akurba.com/fr/">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:locale:alternate" content="en_US">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..700&display=swap">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="./">
+      <img src="../icon.svg" alt="" width="34" height="34">
+      <span>Verso</span>
+    </a>
+    <nav class="nav">
+      <a href="#telecharger">Télécharger</a>
+      <a href="guide.html">Mode d'emploi</a>
+      <span class="lang" role="group" aria-label="Langue / Language">
+        <a href="./" hreflang="fr" lang="fr" aria-current="true">FR</a>
+        <a href="../" hreflang="en" lang="en">EN</a>
+      </span>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <h1>Projetez chants et versets sans perdre le fil du culte.</h1>
+      <p class="lead">Verso est pensé pour les cultes qui ne sont pas préparés à l'avance : vous projetez chants, versets, PDF et images au moment où vous en avez besoin, et tout se pilote au clavier. Gratuit, sur Windows comme sur Mac, sans compte ni connexion Internet.</p>
+      <div class="cta">
+        <a class="button" id="primary-download" href="https://github.com/arnkoe/verso/releases/latest">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span id="primary-label">Télécharger Verso</span>
+        </a>
+        <p class="cta-meta"><span id="version-line"></span><a href="#telecharger">Autres systèmes</a></p>
+      </div>
+
+      <div class="stage">
+        <figure class="stage-operator">
+          <img class="shot" src="../img/songs-fr.webp" width="2560" height="1640" alt="La fenêtre de Verso : recherche « toi la gloire », le chant 240 des Hymnes et Cantiques ouvert, première strophe en projection.">
+          <figcaption>Ce que vous voyez</figcaption>
+        </figure>
+        <figure class="stage-screen">
+          <img class="slide" src="../img/slide-song.webp" width="1600" height="900" alt="La même strophe affichée en grand sur l'écran de projection.">
+          <figcaption>Ce que voit l'assemblée</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="feature" aria-labelledby="f-prep">
+      <div class="feature-text">
+        <h2 id="f-prep">Quand rien n'est prévu à l'avance</h2>
+        <p>Dans un culte qui n'est pas préparé à l'avance, personne ne sait quels chants seront proposés ni quels versets seront cités. Avec Verso, dès qu'un chant est proposé ou qu'un verset est cité, vous tapez son numéro ou sa référence : il s'affiche aussitôt.</p>
+        <p>Pour retrouver un chant, tapez son numéro ou quelques mots du titre ou du début d'une strophe ; les accents sont facultatifs. Une première pression sur Entrée sélectionne un résultat dans la recherche, une seconde affiche le verset ou la strophe à l'écran.</p>
+      </div>
+      <ol class="timeline">
+        <li><span class="moment">Un premier chant est proposé</span><span class="typed"><kbd>/</kbd><kbd class="query">240</kbd><kbd>Entrée</kbd><kbd>Entrée</kbd></span></li>
+        <li><span class="moment">Un intervenant cite un verset de Romains 8</span><span class="typed"><kbd>Tab</kbd><kbd class="query">rom8</kbd><kbd>Entrée</kbd><kbd>Entrée</kbd></span></li>
+        <li><span class="moment">Un deuxième chant est proposé</span><span class="typed"><kbd>Maj</kbd><kbd>Tab</kbd><kbd class="query">dieu seul</kbd><kbd>Entrée</kbd><kbd>Entrée</kbd></span></li>
+        <li><span class="moment">Une image de la cène doit être projetée</span><span class="typed"><kbd>Maj</kbd><kbd>Tab</kbd><kbd class="query">cene</kbd><kbd>Entrée</kbd><kbd>Entrée</kbd></span></li>
+      </ol>
+    </section>
+
+    <section class="feature feature-flip" aria-labelledby="f-keys">
+      <div class="feature-text">
+        <h2 id="f-keys">Tout se fait au clavier</h2>
+        <p>Une fois le chant ou le passage ouvert, les flèches font défiler les strophes et les versets. Pour plus de réactivité pendant un culte, vos mains peuvent rester sur le clavier : l'utilisation de la souris est possible, mais pas nécessaire.</p>
+      </div>
+      <table class="keys">
+        <caption class="visually-hidden">Principaux raccourcis clavier</caption>
+        <tr><th scope="row">Chercher</th><td><kbd>/</kbd> <span class="or">ou</span> <kbd data-mod>Ctrl</kbd><kbd>F</kbd></td></tr>
+        <tr><th scope="row">Choisir un résultat</th><td><kbd>↑</kbd><kbd>↓</kbd> <span class="or">puis</span> <kbd>Entrée</kbd></td></tr>
+        <tr><th scope="row">Strophe ou verset suivant</th><td><kbd>↓</kbd> <span class="or">ou</span> <kbd>Entrée</kbd></td></tr>
+        <tr><th scope="row">Strophe ou verset précédent</th><td><kbd>↑</kbd></td></tr>
+        <tr><th scope="row">Changer d'onglet (chants, Bible, PDF, images)</th><td><kbd>Tab</kbd></td></tr>
+        <tr><th scope="row">Ouvrir la projection</th><td><kbd data-mod>Ctrl</kbd><kbd>P</kbd></td></tr>
+        <tr><th scope="row">Vider l'écran</th><td><kbd data-mod>Ctrl</kbd><kbd>M</kbd></td></tr>
+      </table>
+    </section>
+
+    <section class="feature feature-wide" aria-labelledby="f-bible">
+      <div class="feature-text">
+        <h2 id="f-bible">Une autre traduction, en un clic</h2>
+        <p>Le verset est projeté en Louis Segond, mais l'intervenant lit la Darby&nbsp;? Cliquez sur Darby : le même verset s'affiche dans cette traduction, sans avoir à le rechercher.</p>
+        <p>Trois traductions sont fournies : Darby, Darby révisée et Louis Segond 1910. Vous pouvez en ajouter d'autres.</p>
+      </div>
+      <div class="feature-visual">
+        <img class="shot" src="../img/bible-fr.webp" width="2560" height="1640" loading="lazy" alt="Jean 3 ouvert dans Verso, le verset 16 en projection, avec les boutons DRB, DRR et LSG pour changer de traduction.">
+        <div class="compare">
+          <figure>
+            <img class="slide" src="../img/slide-bible-lsg.webp" width="1600" height="900" loading="lazy" alt="Jean 3.16 projeté en Louis Segond 1910.">
+            <figcaption>Louis Segond 1910</figcaption>
+          </figure>
+          <figure>
+            <img class="slide" src="../img/slide-bible-drb.webp" width="1600" height="900" loading="lazy" alt="Le même verset projeté en Darby.">
+            <figcaption>Une autre traduction, accessible en un clic</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="feature feature-flip" aria-labelledby="f-pdf">
+      <div class="feature-text">
+        <h2 id="f-pdf">Vos PDF et vos images, adaptés à la taille de l'écran</h2>
+        <p>Annonces, affiches, partitions : ajoutez le fichier dans Verso et toutes ses pages apparaissent en vignettes. Cliquez sur une vignette, ou utilisez les flèches du clavier, pour afficher la page sur l'écran de projection. Les images fonctionnent de la même façon.</p>
+      </div>
+      <div class="feature-visual">
+        <img class="shot" src="../img/pdf-fr.webp" width="2560" height="1640" loading="lazy" alt="Un PDF d'annonces de trois pages ouvert dans Verso, la première page en projection.">
+      </div>
+    </section>
+
+    <section class="feature feature-wide" aria-labelledby="f-content">
+      <div class="feature-text">
+        <h2 id="f-content">Ajoutez vos contenus, corrigez vos chants</h2>
+        <p>Verso est fourni avec deux recueils de chants, trois traductions de la Bible et quelques images. Vous pouvez y ajouter vos propres recueils, Bibles, PDF et images, et retirer ceux dont vous ne vous servez pas&nbsp;: tout se gère depuis les Réglages, rubrique Contenus.</p>
+        <p>Vos recueils existants s'importent au format <a href="https://docs.openlyrics.org">OpenLyrics</a>, utilisé par exemple par OpenLP, et chaque recueil de Verso peut être exporté dans ce même format.</p>
+        <p>Une faute dans les paroles d'un chant&nbsp;? Le bouton Modifier ouvre son texte&nbsp;: corrigez une strophe, ajoutez un refrain ou changez l'ordre des sections, puis enregistrez.</p>
+      </div>
+      <div class="feature-visual">
+        <img class="shot" src="../img/edit-fr.webp" width="2560" height="1640" loading="lazy" alt="Le chant 240 des Hymnes et Cantiques ouvert en mode édition dans Verso : ses paroles dans une zone de texte, avec les boutons Annuler et Sauvegarder.">
+      </div>
+    </section>
+
+    <section class="download" id="telecharger" aria-labelledby="dl-title">
+      <div class="download-head">
+        <h2 id="dl-title">Télécharger Verso</h2>
+        <p id="dl-meta">Gratuit, sur Windows (10 et 11) et sur Mac.</p>
+      </div>
+      <ul class="platforms">
+        <li><a data-asset="win" href="https://github.com/arnkoe/verso/releases/latest"><strong>Windows</strong><span>10 et 11</span><small data-size="win"></small></a></li>
+        <li><a data-asset="macArm" href="https://github.com/arnkoe/verso/releases/latest"><strong>Mac</strong><span>puce Apple (M1 et suivantes)</span><small data-size="macArm"></small></a></li>
+        <li><a data-asset="macIntel" href="https://github.com/arnkoe/verso/releases/latest"><strong>Mac</strong><span>processeur Intel</span><small data-size="macIntel"></small></a></li>
+      </ul>
+
+      <h3 class="install-title">Première installation</h3>
+      <p class="install-lead">La première fois, Windows affiche un avertissement. C'est normal : Verso est gratuit et ne possède pas le certificat payant de Microsoft. Cette manipulation n'est à faire qu'une fois : les mises à jour s'installent ensuite directement depuis Verso.</p>
+      <div class="install-grid">
+        <div>
+          <h4>Windows</h4>
+          <ol>
+            <li>Ouvrez le fichier téléchargé (son nom se termine par <code>setup.exe</code>).</li>
+            <li>Si une fenêtre bleue affiche « Windows a protégé votre ordinateur », cliquez sur <strong>Informations complémentaires</strong>.</li>
+            <li>Cliquez sur <strong>Exécuter quand même</strong>. L'installation se poursuit normalement.</li>
+          </ol>
+        </div>
+        <div>
+          <h4>Mac</h4>
+          <ol>
+            <li>Ouvrez le fichier <code>.dmg</code>, puis glissez Verso dans le dossier <strong>Applications</strong>.</li>
+            <li>Lancez Verso depuis le dossier Applications. Si macOS vous demande de confirmer l'ouverture d'une app téléchargée sur Internet, cliquez sur <strong>Ouvrir</strong>.</li>
+          </ol>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="bottom">
+    <span class="copyright">© <span id="year">2026</span> AKurba</span>
+    <a href="https://github.com/arnkoe/verso">Code source</a>
+    <a href="https://github.com/arnkoe/verso/releases">Notes de version</a>
+  </footer>
+
+  <script src="../lang.js"></script>
+  <script src="../app.js"></script>
+</body>
+</html>

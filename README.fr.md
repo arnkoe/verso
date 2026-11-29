@@ -14,7 +14,7 @@ L'interface existe en **anglais** (par défaut) et en **français** ; vous pouve
 
 ## Installer Verso
 
-Le plus simple : allez sur **[verso.akurba.com](https://verso.akurba.com)** et cliquez sur le bouton de téléchargement, qui choisit le bon fichier pour votre ordinateur. Passez ensuite directement à l'étape 3.
+Le plus simple : allez sur **[verso.akurba.com](https://verso.akurba.com/fr/)** et cliquez sur le bouton de téléchargement, qui choisit le bon fichier pour votre ordinateur. Passez ensuite directement à l'étape 3.
 
 Vous pouvez aussi télécharger les fichiers depuis GitHub :
 
@@ -304,7 +304,7 @@ Tests Rust :
 cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
-Le mode d'emploi du site (https://verso.akurba.com/guide.html) reprend le texte de ce README situé entre les marqueurs `<!-- website:start -->` et `<!-- website:end -->`. Le site le relit depuis GitHub à chaque visite : il suffit de modifier ce passage et de le pousser sur `master`. Voir `website/README.md`.
+Le mode d'emploi du site (https://verso.akurba.com/fr/guide.html) reprend le texte de ce README situé entre les marqueurs `<!-- website:start -->` et `<!-- website:end -->`. Le site le relit depuis GitHub à chaque visite : il suffit de modifier ce passage et de le pousser sur `master`. Voir `website/README.md`.
 
 ### Structure du code
 

@@ -87,10 +87,35 @@ code {
 .nav > a:hover { color: var(--text); }
 .nav > a[aria-current="page"] { color: var(--text); }
 .lang { display: flex; gap: 2px; }
-.lang button {
-  font: inherit;
+.lang a {
   font-size: .85rem;
   font-weight: 600;
+  color: var(--muted);
+  text-decoration: none;
+  border-radius: 6px;
+  padding: 4px 8px;
+}
+.lang a:hover { color: var(--text); }
+.lang a[aria-current] { color: var(--text); background: var(--bg-alt); }
+
+/* Shown on English pages when the browser prefers French (lang.js). */
+.lang-suggest {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 0;
+  padding: 8px 16px;
+  background: var(--bg-alt);
+  border-bottom: 1px solid var(--line);
+  font-size: .9rem;
+}
+.lang-suggest[hidden] { display: none; }
+.lang-suggest a { font-weight: 600; }
+.lang-suggest button {
+  font: inherit;
+  font-size: 1.1rem;
+  line-height: 1;
   color: var(--muted);
   background: none;
   border: 0;
@@ -98,7 +123,7 @@ code {
   padding: 4px 8px;
   cursor: pointer;
 }
-.lang button[aria-pressed="true"] { color: var(--text); background: var(--bg-alt); }
+.lang-suggest button:hover { color: var(--text); }
 
 /* Hero */
 .hero { padding: 64px 0 40px; }
@@ -417,8 +442,8 @@ kbd {
   .top, main, .bottom { padding-left: 16px; padding-right: 16px; }
   .top { gap: 12px; }
   .nav { gap: 12px; }
-  .lang button { padding: 4px 6px; }
-  .nav > a[href$="#telecharger"] { display: none; }
+  .lang a { padding: 4px 6px; }
+  .nav > a[href$="#telecharger"], .nav > a[href$="#download"] { display: none; }
   .hero { padding-top: 32px; }
   .stage { margin-top: 48px; }
   /* No overlap on phones: the slide would hide the window's caption. */

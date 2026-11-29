@@ -2,9 +2,10 @@
 
 Static download page for Verso, meant for https://verso.akurba.com.
 
-No build step: `index.html`, `guide.html`, `style.css`, `app.js`, `guide.js`,
-the images and the icons are served as is. The user guide page loads `marked`
-and `DOMPurify` from cdnjs (pinned versions with SRI hashes).
+No build step: the pages, `style.css`, `app.js`, `guide.js`, `lang.js`, the
+images and the icons are served as is. The user guide page loads `marked`
+and `DOMPurify` from cdnjs (pinned versions with SRI hashes). The only
+server-side file is `feedback.php` (see below).
 
 ## Test locally before deploying
 
@@ -36,13 +37,33 @@ expose a Mac's CPU type, so the page guesses from the GPU name and defaults to
 Apple Silicon. Phones and tablets get no recommendation, iPads included (iPadOS
 Safari reports itself as a Mac; its touch screen gives it away).
 
-The page is in French and English; the language follows the browser and can be
-switched with the FR / EN toggle.
+## Languages
+
+Each language has its own URL, so search engines index both and links can
+point to either one:
+
+| Page | English | French |
+| --- | --- | --- |
+| Home | `/` (`index.html`) | `/fr/` (`fr/index.html`) |
+| User guide | `/guide.html` | `/fr/guide.html` |
+
+The two versions of a page are plain HTML files with the same structure: edit
+both when changing the text or the layout. Pages under `fr/` reach the shared
+files with `../`. Each page declares its `canonical` URL and its
+`hreflang` alternates (English is also `x-default`). Only the strings built by
+JavaScript (download labels, file sizes, guide errors) are in `app.js` and
+`guide.js`, keyed by the page's `<html lang>`.
+
+The FR / EN toggle is a pair of links. Visitors are never redirected: on an
+English page, `lang.js` shows a "Voir le site en français" bar when the
+browser prefers French, until the visitor picks a language or closes it (for
+the rest of the visit). Anchors differ between versions (`#download` /
+`#telecharger`, and the guide's sections follow each README's headings).
 
 ## How the user guide works
 
-`guide.html` is the user guide. `guide.js` fetches `README.fr.md` or
-`README.md` from the `master` branch on `raw.githubusercontent.com`, renders it
+`guide.html` and `fr/guide.html` are the user guide. `guide.js` fetches
+`README.md` or `README.fr.md` from the `master` branch on `raw.githubusercontent.com`, renders it
 with `marked`, sanitizes it with `DOMPurify` and builds the table of contents
 from its `##` and `###` headings. Every push to `master` that changes the README
 therefore shows up on the site within about 5 minutes (GitHub's cache), without
@@ -52,7 +73,7 @@ Only the text between `<!-- website:start -->` and `<!-- website:end -->` in
 each README is shown; the technical part after the end marker is linked to on
 GitHub instead. Keep both markers in both READMEs. Without them the page shows
 the whole README. Section anchors match GitHub's, so
-`guide.html#installer-verso` works like `README.fr.md#installer-verso`. If
+`fr/guide.html#installer-verso` works like `README.fr.md#installer-verso`. If
 GitHub cannot be reached, the page links to the README on GitHub.
 
 ## Screenshots
@@ -70,6 +91,36 @@ Google Chrome, with `scripts/website-shots/mock-tauri.js` answering in place of
 the Rust back end from the bundled songbooks and Bibles, then searches,
 selects and projects like an operator. It needs Chrome and `python3`, no npm
 dependency.
+
+## Bug reports and suggestions
+
+The **Report a problem** and **Suggest an idea** links of the app's About
+window post a form to `https://verso.akurba.com/feedback.php`
+(`apiSendFeedback` in `src/assets/js/api.js`; the URL is also allowed in the
+CSP `connect-src` of `src-tauri/tauri.conf.json`). The script e-mails it to
+`verso@akurba.com` with PHP `mail()`, sender `verso@akurba.com` (covered by the
+domain's SPF and DKIM), `Reply-To` set to the user's address when given.
+
+Fields (multipart/form-data): `kind` (`bug` or `idea`), `message` (required,
+5000 characters max), `email`, `version`, `platform`, `lang`, `screenshot`
+(PNG, JPEG or WebP, 5 MB max; the app shrinks large captures to 1920 px JPEG)
+and `website`, a honeypot that must stay empty. The reply is
+`{"ok": true}` or `{"ok": false, "error": "<code>"}` with `empty`, `email`,
+`too_large`, `type`, `upload`, `rate` or `mail`.
+
+Limits: 5 messages per IP and per hour, 100 per day in all, counted in
+files under the PHP temp directory (`verso-feedback/`).
+
+To try it locally without sending anything, run PHP's built-in server with a
+`sendmail` stand-in that appends each message to a file:
+
+```bash
+php -d "sendmail_path=sh -c 'cat >> /tmp/verso-feedback.eml' sh" -S 127.0.0.1:4190 -t website
+```
+
+Then post to `http://127.0.0.1:4190/feedback.php`, for example
+`curl -F kind=bug -F message=Test http://127.0.0.1:4190/feedback.php`, and read
+`/tmp/verso-feedback.eml`.
 
 ## Deploy
 

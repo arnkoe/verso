@@ -14,44 +14,23 @@
   var START = "<!-- website:start -->";
   var END = "<!-- website:end -->";
 
-  var EN = {
-    "nav.download": "Download",
-    "nav.docs": "User guide",
-    "guide.toc": "Contents",
-    "guide.title": "User guide",
-    "guide.loading": "Loading the user guide…",
-    "guide.error": "The user guide could not be loaded.",
-    "guide.errorLink": "Read it on GitHub",
-    "guide.more": "Adding a songbook or a Bible, contributing to the code:",
-    "guide.tech": "technical section on GitHub",
-    "footer.source": "Source code",
-    "footer.releases": "Release notes",
-    "footer.github": "This guide on GitHub"
+  // Each language has its own page (/guide.html in English, /fr/guide.html
+  // in French); only the messages built here differ between them.
+  var STRINGS = {
+    fr: {
+      error:"Le mode d'emploi n'a pas pu être chargé.",
+      errorLink: "Le lire sur GitHub"
+    },
+    en: {
+      error:"The user guide could not be loaded.",
+      errorLink: "Read it on GitHub"
+    }
   };
-  var FR_EXTRA = {
-    "guide.error": "Le mode d'emploi n'a pas pu être chargé.",
-    "guide.errorLink": "Le lire sur GitHub"
-  };
-  var TITLES = { fr: "Mode d'emploi de Verso", en: "Verso user guide" };
 
-  var FR = {};
-  var lang = "fr";
-  var cache = {};
-  var request = 0;
-
-  document.querySelectorAll("[data-i18n]").forEach(function (el) {
-    FR[el.getAttribute("data-i18n")] = el.innerHTML;
-  });
+  var lang = document.documentElement.lang === "fr" ? "fr" : "en";
 
   function t(key) {
-    var dict = lang === "en" ? EN : FR;
-    return dict[key] || FR_EXTRA[key] || FR[key] || key;
-  }
-
-  // As on index.html, a language picked on the page lasts for the visit only
-  // (the starting language is chosen in guide.html <head>).
-  function storageSet(key, value) {
-    try { sessionStorage.setItem(key, value); } catch (e) { /* ignore */ }
+    return STRINGS[lang][key];
   }
 
   // Same anchors as GitHub, so links to a section work on both.
@@ -125,55 +104,25 @@
     box.innerHTML = "";
     var p = document.createElement("p");
     p.className = "guide-status";
-    p.textContent = t("guide.error") + " ";
+    p.textContent = t("error") + " ";
     var a = document.createElement("a");
     a.href = BLOB + FILES[lang];
-    a.textContent = t("guide.errorLink");
+    a.textContent = t("errorLink");
     p.appendChild(a);
     box.appendChild(p);
     document.querySelector(".toc").hidden = true;
     document.getElementById("guide-more").hidden = true;
   }
 
+  // The page starts with a loading message in its own language.
   function load() {
-    var mine = ++request;
-    var file = FILES[lang];
-    var done = function (md) { if (mine === request) render(md); };
-    var fail = function () { if (mine === request) showError(); };
-
-    if (typeof marked === "undefined" || typeof DOMPurify === "undefined") return fail();
-    if (cache[file]) return done(cache[file]);
-
-    document.getElementById("guide-body").innerHTML =
-      '<p class="guide-status">' + t("guide.loading") + "</p>";
-    fetch(RAW + file)
+    if (typeof marked === "undefined" || typeof DOMPurify === "undefined") return showError();
+    fetch(RAW + FILES[lang])
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
-      .then(function (md) { cache[file] = md; done(md); })
-      .catch(fail);
+      .then(render)
+      .catch(showError);
   }
-
-  function setLang(next) {
-    lang = next === "en" ? "en" : "fr";
-    document.documentElement.lang = lang;
-    document.querySelectorAll("[data-i18n]").forEach(function (el) {
-      el.innerHTML = t(el.getAttribute("data-i18n"));
-    });
-    document.querySelectorAll(".lang button").forEach(function (b) {
-      b.setAttribute("aria-pressed", String(b.getAttribute("data-lang") === lang));
-    });
-    document.getElementById("guide-source").href = BLOB + FILES[lang];
-    document.title = TITLES[lang];
-    load();
-  }
-
-  document.querySelectorAll(".lang button").forEach(function (b) {
-    b.addEventListener("click", function () {
-      var next = b.getAttribute("data-lang");
-      storageSet("verso-lang", next);
-      setLang(next);
-    });
-  });
 
   document.getElementById("year").textContent = new Date().getFullYear();
-  setLang(document.documentElement.lang);
+  load();
 })();
