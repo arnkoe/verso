@@ -139,6 +139,22 @@ Pour signaler un bug ou proposer une amélioration, utilisez les liens **Signale
 
 Les menus suivent la langue choisie dans les Réglages.
 
+### Ajouter et exporter des recueils et des Bibles
+
+Les deux se font dans **Réglages → Contenus → Recueils → Gérer** (ou **Bibles → Gérer**).
+
+**Ajouter** : **Ajouter** ouvre la fenêtre **Importer un recueil** ou **Importer une Bible**, qui ajoute un seul recueil ou une seule Bible à la fois. Cliquez sur **Choisir les fichiers…** (**Choisir un fichier…** pour une Bible) ; les formats acceptés sont indiqués juste en dessous.
+
+- **Fichier Verso** (`.vsongs` pour un recueil, `.vbible` pour une Bible) : le recueil ou la Bible garde le nom et le code de son fichier, les champs **Nom** et **Code** sont donc masqués. S'il en existe déjà un avec le même code, il est remplacé.
+- **Recueil au format OpenLyrics** : sélectionnez les fichiers `.xml` du recueil (plusieurs à la fois) ou une archive `.zip` qui les contient, puis tapez le **Nom** et le **Code** du nouveau recueil.
+- **Bible au format Zefania XML** : sélectionnez un seul fichier `.xml` (les archives `.zip` ne sont pas acceptées). Le **Nom** et le **Code** sont préremplis à partir du fichier quand il les indique ; vérifiez-les ou complétez-les.
+
+Avec OpenLyrics ou Zefania, **Importer** reste désactivé tant que les deux champs ne sont pas remplis, et tant qu'un recueil ou une Bible utilise déjà ce nom ou ce code : ces imports ne remplacent jamais un contenu existant. Le résultat s'affiche en bas de la fenêtre (« 128 chants importés. », « 1 Bible ajoutée. »).
+
+N'importez que des Bibles du domaine public ou dont la licence permet la projection en assemblée : de nombreux fichiers Zefania circulent sans que leur diffusion soit autorisée.
+
+**Exporter** : **Exporter**, sur la ligne d'un recueil ou d'une Bible, ouvre un menu de deux formats. **Verso** (`.vsongs` ou `.vbible`) permet de transmettre le recueil ou la Bible à un autre utilisateur de Verso. **OpenLyrics (.zip)** pour un recueil, ou **Zefania XML (.xml)** pour une Bible, permet de l'ouvrir dans d'autres logiciels de projection. Échap ou un clic ailleurs ferme le menu sans exporter.
+
 <!-- website:end -->
 
 ---
