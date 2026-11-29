@@ -31,12 +31,12 @@
   const handlers = {
     list_content: ({ kind }) => (kind === 'songbooks' ? books.slice() : kind === 'bibles' ? bibles.slice() : []),
     list_bibles: () => bibles.map(b => ({ code: b.code, name: b.label })),
-    async zefania_candidates({ source }) {
+    async zefania_candidate({ source }) {
       await wait(200);
       if (window.__fixtureFail.zefania) throw "Ce fichier n'est pas une Bible au format Zefania XML (élément racine <song>).";
       const base = source.split(/[\\/]/).pop();
       const c = zefania.find(z => z.label === base) || zefania[0];
-      return [{ ...c, entry: source }];
+      return { ...c };
     },
     async import_zefania({ name, code }) {
       await wait(300);

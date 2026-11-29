@@ -640,8 +640,7 @@ async function pickBibleFiles() {
   let candidate = null;
   let readErr = '';
   try {
-    const found = await apiZefaniaCandidates(source);
-    if (found.length) candidate = { source, ...found[0] };
+    candidate = { source, ...await apiZefaniaCandidate(source) };
   } catch (err) { readErr = String(err); }
   _bibleImport.busy = false;
   if (!_bibleImport.open) return;
@@ -700,7 +699,7 @@ function _renderBibleImport() {
   document.getElementById('zefFromFile').hidden = !verso;
   const picked = document.getElementById('zefPicked');
   picked.textContent = c ? c.label : verso ? verso.split(/[\\/]/).pop() : t('openlyrics.nothingPicked');
-  picked.title = c ? c.entry : verso;
+  picked.title = c ? c.source : verso;
   const nameInput = document.getElementById('zefName');
   const codeInput = document.getElementById('zefCode');
   const taken = verso ? { name: false, code: '', invalid: false } : _bibleConflicts();
@@ -736,7 +735,7 @@ async function runBibleImport() {
   _renderBibleImport();
   try {
     if (verso) await apiImportContent('bibles', verso);
-    else await apiImportZefania(c.source, c.entry, name, code);
+    else await apiImportZefania(c.source, name, code);
   } catch (err) {
     _setZefStatus(t('openlyrics.importError', { err: String(err) }), 'error');
     return;

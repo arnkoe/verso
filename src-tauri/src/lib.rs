@@ -262,27 +262,21 @@ async fn import_openlyrics(
     .map_err(|e| format!("Import interrompu : {e}"))?
 }
 
-/// Bibles Zefania d'un fichier `.xml` ou `.zip`, avec le nom et le code proposés.
+/// Bible Zefania d'un fichier `.xml`, avec le nom et le code proposés.
 #[tauri::command]
-async fn zefania_candidates(source: String) -> Result<Vec<storage::ZefaniaCandidate>, String> {
-    tauri::async_runtime::spawn_blocking(move || storage::zefania_candidates(&source))
+async fn zefania_candidate(source: String) -> Result<storage::ZefaniaCandidate, String> {
+    tauri::async_runtime::spawn_blocking(move || storage::zefania_candidate(&source))
         .await
         .map_err(|e| format!("Lecture interrompue : {e}"))?
 }
 
-/// Importe une Bible Zefania (`entry` donné par `zefania_candidates`) sous le
-/// nom et le code choisis.
+/// Importe la Bible Zefania du fichier `.xml` `source` sous le nom et le code
+/// choisis.
 #[tauri::command]
-async fn import_zefania(
-    app: AppHandle,
-    source: String,
-    entry: String,
-    name: String,
-    code: String,
-) -> Result<(), String> {
+async fn import_zefania(app: AppHandle, source: String, name: String, code: String) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
-        storage::import_zefania(&app, &state, &source, &entry, &name, &code)
+        storage::import_zefania(&app, &state, &source, &name, &code)
     })
     .await
     .map_err(|e| format!("Import interrompu : {e}"))?
@@ -1253,7 +1247,7 @@ pub fn run() {
             list_images,
             list_content,
             import_content,
-            zefania_candidates,
+            zefania_candidate,
             import_zefania,
             delete_content,
             import_openlyrics,
