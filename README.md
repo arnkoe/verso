@@ -337,6 +337,8 @@ One-time setup:
 
 For each version, download the `verso-msix` artifact from the workflow run and upload the `.msix` to a new Partner Center submission. The package declares French and English, so the Store listing needs both languages. The package version is the app version followed by `.0` (`0.8.0` → `0.8.0.0`). WebView2 is not bundled: it ships with Windows 11 and up-to-date Windows 10.
 
+The listing content (descriptions, features, keywords, age rating answers, `runFullTrust` justification) is in `store/listing.md` and `store/age-rating.md`, the screenshots in `store/screenshots/` (regenerated with `node store/shoot-store.mjs`). The privacy policy URL to give is https://verso.akurba.com/privacy.html.
+
 Local build on Windows:
 
 ```powershell

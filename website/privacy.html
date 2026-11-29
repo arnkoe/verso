@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Verso privacy policy</title>
+  <meta name="description" content="Verso privacy policy: no account, no tracking, no advertising. What the app sends over the network, when, and what stays on your computer.">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="canonical" href="https://verso.akurba.com/privacy.html">
+  <link rel="alternate" hreflang="en" href="https://verso.akurba.com/privacy.html">
+  <link rel="alternate" hreflang="fr" href="https://verso.akurba.com/fr/privacy.html">
+  <link rel="alternate" hreflang="x-default" href="https://verso.akurba.com/privacy.html">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..700&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="./">
+      <img src="icon.svg" alt="" width="34" height="34">
+      <span>Verso</span>
+    </a>
+    <nav class="nav">
+      <a href="./#download">Download</a>
+      <a href="guide.html">User guide</a>
+      <span class="lang" role="group" aria-label="Langue / Language">
+        <a href="fr/privacy.html" hreflang="fr" lang="fr">FR</a>
+        <a href="./privacy.html" hreflang="en" lang="en" aria-current="true">EN</a>
+      </span>
+    </nav>
+  </header>
+
+  <main class="guide-layout">
+    <h1 class="guide-title">Privacy policy</h1>
+    <nav class="toc" aria-labelledby="toc-title">
+      <p id="toc-title" class="toc-title">Contents</p>
+      <ol>
+        <li><a href="#summary">In short</a></li>
+        <li><a href="#local-data">Data on your computer</a></li>
+        <li><a href="#updates">Update check</a></li>
+        <li><a href="#feedback">Reports and suggestions</a></li>
+        <li><a href="#sync">Songbook sync</a></li>
+        <li><a href="#website">This website</a></li>
+        <li><a href="#contact">Contact and changes</a></li>
+      </ol>
+    </nav>
+
+    <article class="guide">
+      <p>Last updated: November 29, 2026.</p>
+      <p>This policy covers Verso, the free song and Bible projection software for macOS and Windows (published on the Microsoft Store as “Verso Projection”), and the website verso.akurba.com. Verso is published by AKurba.</p>
+
+      <h2 id="summary">In short</h2>
+      <ul>
+        <li>Verso has no account and no sign-in.</li>
+        <li>It contains no analytics, no tracking, no advertising and no crash reporting.</li>
+        <li>Your songbooks, Bibles, images, PDFs and settings stay on your computer.</li>
+        <li>The app only goes online to check for updates and, when you choose to, to send a report or a suggestion.</li>
+        <li>Nothing is sold or shared for marketing.</li>
+      </ul>
+
+      <h2 id="local-data">Data on your computer</h2>
+      <p>Verso stores its data in its own folder inside your user account’s application data (on macOS under <code>~/Library/Application Support/app.verso.desktop/Verso</code>, on Windows under the app’s AppData folder). It holds your songbooks, Bibles, images, PDFs and the last projected slide. A few interface preferences (language, default Bible, projection screen) are kept in the app’s local storage. None of this is sent anywhere by Verso. You can open, back up or delete this folder at any time; Verso can open it for you from its settings.</p>
+
+      <h2 id="updates">Update check</h2>
+      <p>Versions downloaded from this website check for a new release when they start and when you ask for it in the About window. The app downloads a small file, <code>latest.json</code>, from the project’s releases on GitHub (github.com, which redirects to objects.githubusercontent.com). The request carries no identifier, account or usage data; like any web request, GitHub receives your IP address and standard connection details, under <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub’s privacy statement</a>. An update is downloaded only after you accept it.</p>
+      <p>The Microsoft Store version does not perform this check: the Store installs its updates.</p>
+
+      <h2 id="feedback">Reports and suggestions</h2>
+      <p>The <strong>Report a problem</strong> and <strong>Suggest an idea</strong> links of the About window open a form. Nothing is sent until you click Send. The form is then sent over HTTPS to <code>verso.akurba.com</code>, which forwards it by e-mail to the Verso developer. It contains:</p>
+      <ul>
+        <li>whether it is a problem or an idea, and your message;</li>
+        <li>your e-mail address, only if you enter one (it is optional and used only to answer you);</li>
+        <li>the files you attach, if any (up to 5, for example screenshots or a songbook);</li>
+        <li>the Verso version, the name of your system (macOS or Windows) and the interface language.</li>
+      </ul>
+      <p>Nothing else from your computer is included. To limit abuse, the server counts submissions per IP address over the last hour, using a one-way hash of the address rather than the address itself.</p>
+      <p>Messages are kept in the developer’s mailbox only as long as they are useful to follow up on a problem or an idea, and are not shared with anyone. You can ask for a message you sent to be deleted at any time (see <a href="#contact">Contact</a>).</p>
+
+      <h2 id="sync">Songbook sync</h2>
+      <p>Verso can share songbooks through a Git repository, but only on computers where this has been set up by hand with a <code>sync.json</code> file. It is off otherwise. When set up, Verso uses the Git program installed on the computer to download and publish songbooks to the repository named in that file, with the credentials stored by the system; published changes are labeled with the computer’s name. Verso itself never stores these credentials.</p>
+
+      <h2 id="website">This website</h2>
+      <p>verso.akurba.com sets no cookies and uses no analytics. To work, its pages load the Figtree font from Google Fonts, and:</p>
+      <ul>
+        <li>the home page asks the GitHub API for the latest release, to link the download buttons;</li>
+        <li>the user guide loads two libraries from cdnjs (Cloudflare) and the guide text from GitHub.</li>
+      </ul>
+      <p>These services receive your IP address and standard browser details when your browser contacts them. As on any website, the hosting provider may keep standard server logs (IP address, date, page requested) for security and maintenance.</p>
+
+      <h2 id="contact">Contact and changes</h2>
+      <p>For any question about this policy, or to ask for a message to be deleted, use the <strong>Report a problem</strong> form in Verso’s About window, or write to <a href="mailto:verso@akurba.com">verso@akurba.com</a>, the address shown in that window.</p>
+      <p>If Verso starts sending other data, this page will be updated before that version is released, and the date above will change.</p>
+    </article>
+  </main>
+
+  <footer class="bottom">
+    <span class="copyright">© <span id="year">2026</span> AKurba</span>
+    <a href="https://github.com/arnkoe/verso">Source code</a>
+    <a href="https://github.com/arnkoe/verso/releases">Release notes</a>
+    <a href="privacy.html" aria-current="page">Privacy</a>
+  </footer>
+</body>
+</html>

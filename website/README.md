@@ -46,6 +46,7 @@ point to either one:
 | --- | --- | --- |
 | Home | `/` (`index.html`) | `/fr/` (`fr/index.html`) |
 | User guide | `/guide.html` | `/fr/guide.html` |
+| Privacy policy | `/privacy.html` | `/fr/privacy.html` |
 
 The two versions of a page are plain HTML files with the same structure: edit
 both when changing the text or the layout. Pages under `fr/` reach the shared
@@ -54,7 +55,7 @@ files with `../`. Each page declares its `canonical` URL and its
 JavaScript (download labels, file sizes, guide errors) are in `app.js` and
 `guide.js`, keyed by the page's `<html lang>`.
 
-`sitemap.xml` lists the four pages with the same `hreflang` alternates, and
+`sitemap.xml` lists the six pages with the same `hreflang` alternates, and
 `robots.txt` points to it. Add any new page to both the pages' `<head>` and
 the sitemap.
 

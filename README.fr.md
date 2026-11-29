@@ -337,6 +337,8 @@ Mise en place, une seule fois :
 
 À chaque version, télécharger l'artefact `verso-msix` du workflow et envoyer le `.msix` dans une nouvelle soumission Partner Center. Le paquet déclare le français et l'anglais : la fiche Store doit exister dans les deux langues. La version du paquet est celle de l'app suivie de `.0` (`0.8.0` → `0.8.0.0`). WebView2 n'est pas embarqué : il est fourni avec Windows 11 et Windows 10 à jour.
 
+Le contenu de la fiche (descriptions, fonctionnalités, mots-clés, réponses au questionnaire d'âge, justification de `runFullTrust`) est dans `store/listing.md` et `store/age-rating.md`, les captures dans `store/screenshots/` (régénérées par `node store/shoot-store.mjs`). L'URL de politique de confidentialité à indiquer est https://verso.akurba.com/fr/privacy.html (https://verso.akurba.com/privacy.html en anglais).
+
 Build local sous Windows :
 
 ```powershell
