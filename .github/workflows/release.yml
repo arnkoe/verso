@@ -36,15 +36,46 @@ jobs:
       release_id: ${{ steps.create-release.outputs.result }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          # Historique et tags complets : nécessaires pour lister les commits
+          # depuis la version précédente.
+          fetch-depth: 0
 
       - name: Lire la version
         run: echo "PACKAGE_VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")" >> "$GITHUB_ENV"
+
+      # Notes de version : uniquement les nouveautés, tirées des commits
+      # Conventional Commits `feat` et `fix` depuis le tag précédent. Le scope
+      # `website` est exclu (il concerne le site, pas l'app).
+      - name: Générer les notes de version
+        run: |
+          PREV=$(git tag --list 'verso-v*' --sort=-v:refname | grep -vx "verso-v$PACKAGE_VERSION" | head -n 1)
+          RANGE="${PREV:+$PREV..}HEAD"
+          section() {
+            git log --no-merges --format=%s "$RANGE" \
+              | grep -E "^$1(\([^)]*\))?!?: " \
+              | grep -vE "^$1\(website\)" \
+              | sed -E "s/^$1(\([^)]*\))?!?: //" \
+              | awk '{ print "- " toupper(substr($0, 1, 1)) substr($0, 2) }'
+          }
+          FEAT=$(section feat)
+          FIX=$(section fix)
+          {
+            if [ -n "$FEAT" ]; then printf '## New features\n\n%s\n\n' "$FEAT"; fi
+            if [ -n "$FIX" ]; then printf '## Fixes\n\n%s\n\n' "$FIX"; fi
+            if [ -z "$FEAT$FIX" ]; then printf 'Maintenance release.\n\n'; fi
+            if [ -n "$PREV" ]; then
+              printf '**Full changelog**: https://github.com/%s/compare/%s...verso-v%s\n' "$GITHUB_REPOSITORY" "$PREV" "$PACKAGE_VERSION"
+            fi
+          } > RELEASE_NOTES.md
+          cat RELEASE_NOTES.md
 
       - name: Créer la release brouillon
         id: create-release
         uses: actions/github-script@v7
         with:
           script: |
+            const fs = require('fs');
             const version = process.env.PACKAGE_VERSION;
             const { data } = await github.rest.repos.createRelease({
               owner: context.repo.owner,
@@ -53,75 +84,7 @@ jobs:
               name: `Verso v${version}`,
               draft: true,
               prerelease: false,
-              body: `## Quel fichier télécharger ?
-
-            - **Windows** : le fichier qui finit par \`setup.exe\`.
-            - **Mac récent (puce Apple)** : le fichier \`.dmg\` qui contient \`aarch64\`.
-            - **Mac plus ancien (puce Intel)** : le fichier \`.dmg\` qui contient \`x64\`.
-
-            Pas sûr de votre Mac ? Menu Pomme → **À propos de ce Mac**, regardez
-            la ligne « Puce » ou « Processeur ».
-
-            > Sur Windows, le premier lancement affiche un message qui fait peur.
-            > **C'est normal et ce n'est pas un virus** : Verso est un logiciel
-            > gratuit qui n'a pas le certificat payant de Microsoft. Voici comment
-            > passer cette étape, une seule fois.
-
-            ## Premier lancement sur Windows
-
-            Windows peut afficher un **écran bleu** : « Windows a protégé votre
-            ordinateur ». Pour continuer :
-
-            1. Cliquez sur le petit texte **« Informations complémentaires »**.
-            2. Cliquez sur le bouton **« Exécuter quand même »** qui apparaît.
-
-            Les mises à jour suivantes s'installeront toutes seules, sans cette étape.
-
-            ## Premier lancement sur Mac
-
-            1. Ouvrez le fichier \`.dmg\`, puis **glissez Verso dans le dossier
-               Applications**.
-            2. Ouvrez Verso depuis le dossier Applications. Si le Mac demande une
-               confirmation parce que l'app vient d'Internet, cliquez sur **Ouvrir**.
-
-            Verso est signé et vérifié par Apple. Les mises à jour suivantes
-            s'installeront toutes seules.
-
-            ---
-
-            ## Which file should I download?
-
-            - **Windows**: the file ending in \`setup.exe\`.
-            - **Recent Mac (Apple chip)**: the \`.dmg\` file containing \`aarch64\`.
-            - **Older Mac (Intel chip)**: the \`.dmg\` file containing \`x64\`.
-
-            Not sure which Mac you have? Apple menu → **About This Mac**, and look
-            at the "Chip" or "Processor" line.
-
-            > On Windows, the first launch shows a scary warning.
-            > **This is normal and it is not a virus**: Verso is free software
-            > without Microsoft's paid certificate. Here is how to get past this
-            > step, only once.
-
-            ## First launch on Windows
-
-            Windows may show a **blue screen**: "Windows protected your PC". To
-            continue:
-
-            1. Click the small **"More info"** link.
-            2. Click the **"Run anyway"** button that appears.
-
-            Later updates will install on their own, without this step.
-
-            ## First launch on Mac
-
-            1. Open the \`.dmg\` file, then **drag Verso into the Applications
-               folder**.
-            2. Open Verso from the Applications folder. If the Mac asks for
-               confirmation because the app comes from the Internet, click **Open**.
-
-            Verso is signed and notarized by Apple. Later updates will install on
-            their own.`,
+              body: fs.readFileSync('RELEASE_NOTES.md', 'utf8'),
             });
             return data.id;
 
@@ -228,6 +191,55 @@ jobs:
           # Génère et fusionne latest.json (fichier interrogé par l'updater).
           includeUpdaterJson: true
           args: ${{ matrix.args }}
+
+  # Paquet MSIX pour le Microsoft Store (gratuit, sans avertissement SmartScreen :
+  # le Store signe lui-même le paquet). Build distinct compilé avec la feature
+  # `store`, qui coupe l'updater intégré. Le .msix est déposé en artefact du
+  # workflow, pas dans la release : il se soumet à la main dans Partner Center.
+  # Job ignoré tant que les variables du dépôt MSSTORE_* ne sont pas définies,
+  # et indépendant de publish-release (un échec ne bloque pas la release).
+  build-msix:
+    if: ${{ vars.MSSTORE_IDENTITY_NAME != '' }}
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+
+      - name: Installer Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - name: Installer Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cacher Rust/cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: windows-msix
+
+      - name: Installer les dépendances npm
+        run: npm ci
+
+      - name: Compiler le build Store
+        run: npm run build -- --no-bundle --features store
+
+      - name: Créer le paquet MSIX
+        shell: pwsh
+        env:
+          MSSTORE_IDENTITY_NAME: ${{ vars.MSSTORE_IDENTITY_NAME }}
+          MSSTORE_PUBLISHER: ${{ vars.MSSTORE_PUBLISHER }}
+          MSSTORE_PUBLISHER_DISPLAY_NAME: ${{ vars.MSSTORE_PUBLISHER_DISPLAY_NAME }}
+        run: ./scripts/build-msix.ps1 -IdentityName $env:MSSTORE_IDENTITY_NAME -Publisher $env:MSSTORE_PUBLISHER -PublisherDisplayName $env:MSSTORE_PUBLISHER_DISPLAY_NAME
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verso-msix
+          path: src-tauri/target/msix/*.msix
+          if-no-files-found: error
 
   # Bascule la release brouillon en publiée une fois tous les builds réussis.
   publish-release:
