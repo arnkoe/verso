@@ -173,7 +173,7 @@ Collections and Bibles are exchanged in Verso format: one `.vsongs` file per col
 - `format`: `verso-songbook` for a collection, `verso-bible` for a Bible. Verso refuses a collection added as a Bible, and the other way around.
 - `format_version`: the format version, `1` for now. Verso refuses a file from a newer version than its own.
 
-Both fields are optional: **Add** also accepts older `.json` files without them. For collections, **Add** opens the **Import a songbook** window, which accepts Verso files or OpenLyrics files, but not both at once. With Verso files, the **Name** and **Code** fields are hidden: each collection keeps the name and code from its file, and replaces an installed collection with the same code. Once added, the content is stored in the Verso folder as a `songbook-<code>.json` or `bible-<code>.json` file, without the two fields. Export does not write `songbook_added_at`, which Verso fills in when the file is added.
+Both fields are optional: **Add** also accepts older `.json` files without them. **Add** opens the **Import a songbook** or **Import a Bible** window, which accepts Verso files or files in a standard format (OpenLyrics for collections, Zefania XML for Bibles), but not both at once. With Verso files, the **Name** and **Code** fields are hidden: each collection or Bible keeps the name and code from its file, and replaces the installed one with the same code. Once added, the content is stored in the Verso folder as a `songbook-<code>.json` or `bible-<code>.json` file, without the two fields. Export does not write `songbook_added_at`, which Verso fills in when the file is added.
 
 ### Adding a song collection
 
@@ -221,7 +221,7 @@ The file holds the collection's code and name, then the list of songs:
 
 ### Adding a Bible
 
-A translation is a `bible-<code>.json` file kept in `bibles`. `<code>` is the translation code (`bible_code`) in lowercase, without accents or punctuation, with spaces replaced by hyphens: for the code `S21`, the file is `bible-s21.json`. Verso restores this name from the code by itself, so you don't have to match it by hand. The **Add** button in Settings only accepts Zefania XML (see below): a JSON file goes straight into the `bibles` folder.
+A translation is a `bible-<code>.json` file kept in `bibles`. `<code>` is the translation code (`bible_code`) in lowercase, without accents or punctuation, with spaces replaced by hyphens: for the code `S21`, the file is `bible-s21.json`. Verso restores this name from the code by itself, so you don't have to match it by hand. The **Add** button in Settings accepts a `.vbible` file (see [Verso format](#verso-format)) or Zefania XML (see below).
 
 ```json
 {
