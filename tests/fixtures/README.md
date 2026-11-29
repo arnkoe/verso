@@ -38,7 +38,7 @@ bouton Exporter, et « Ajouter » qui ouvre la boîte « Importer un recueil ».
 Par défaut, « Choisir les fichiers… » rend une archive OpenLyrics ;
 `window.__fixturePick` (tableau de chemins, par exemple
 `['/Users/demo/abc.vsongs']`) simule des fichiers Verso, ou un mélange ;
-`window.__fixtureBiblePick` fait de même pour la boîte « Importer une Bible »
-(par défaut, une archive Zefania).
+`window.__fixtureBiblePick` (un chemin) fait de même pour la boîte « Importer
+une Bible » (par défaut `ostervald.xml` ; `segond.xml` reprend le code LSG).
 `window.__fixtureCalls` liste les appels simulés ; `window.__fixtureFail`
 (`import`, `export`) force les messages d'échec.

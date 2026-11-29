@@ -216,10 +216,9 @@
       <div class="ol-pick zef-pick">
         <button class="hdr-btn" id="zefPickBtn" data-action="pickBibleFiles"><span data-i18n="zefania.pick">Choisir un fichier…</span></button>
         <span class="ol-picked" id="zefPicked" data-i18n="openlyrics.nothingPicked">Aucun fichier choisi</span>
-        <span class="ol-picked zef-progress" id="zefProgress"></span>
       </div>
-      <p class="zef-formats" data-i18n="zefania.formats">Formats acceptés : Verso (.vbible), Zefania XML (.xml, ou .zip)</p>
-      <p class="zef-formats" id="zefFromFile" data-i18n="zefania.fromFile" hidden>Le nom et le code de chaque Bible viennent de son fichier.</p>
+      <p class="zef-formats" data-i18n="zefania.formats">Formats acceptés : Verso (.vbible), Zefania XML (.xml)</p>
+      <p class="zef-formats" id="zefFromFile" data-i18n="zefania.fromFile" hidden>Le nom et le code de la Bible viennent du fichier.</p>
       <div class="ol-fields" id="zefFields">
         <label><span data-i18n="openlyrics.name">Nom</span><input class="ol-input zef-input" id="zefName" type="text" autocomplete="off" spellcheck="false"></label>
         <label><span data-i18n="openlyrics.code">Code</span><input class="ol-input zef-input" id="zefCode" type="text" autocomplete="off" spellcheck="false" autocapitalize="characters"></label>
@@ -230,7 +229,6 @@
       <div class="settings-update-status" id="zefStatus" aria-live="polite"></div>
       <span class="content-foot-btns">
         <button class="hdr-btn" data-action="closeBibleImport"><span data-i18n="common.cancel">Annuler</span></button>
-        <button class="hdr-btn" id="zefSkipBtn" data-action="skipBibleImport" hidden><span data-i18n="zefania.skip">Passer</span></button>
         <button class="hdr-btn" id="zefImportBtn" data-action="runBibleImport" disabled><span data-i18n="openlyrics.import">Importer</span></button>
       </span>
     </div>
@@ -253,7 +251,7 @@
         <span class="ol-picked" id="olPicked" data-i18n="openlyrics.nothingPicked">Aucun fichier choisi</span>
       </div>
       <p class="zef-formats" data-i18n="openlyrics.formats">Formats acceptés : Verso (.vsongs), OpenLyrics (.xml, ou .zip)</p>
-      <p class="zef-formats" id="olFromFile" data-i18n="openlyrics.fromFile" hidden>Le nom et le code de chaque recueil viennent de son fichier.</p>
+      <p class="zef-formats" id="olFromFile" data-i18n="openlyrics.fromFile" hidden>Le nom et le code du recueil viennent du fichier.</p>
       <div class="ol-fields" id="olFields">
         <label><span data-i18n="openlyrics.name">Nom</span><input class="ol-input" id="olName" type="text" autocomplete="off" spellcheck="false"></label>
         <label><span data-i18n="openlyrics.code">Code</span><input class="ol-input" id="olCode" type="text" autocomplete="off" spellcheck="false" autocapitalize="characters"></label>

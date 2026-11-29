@@ -12,29 +12,31 @@
   const bibles = [
     { filename: 'bible-lsg.json', label: 'Louis Segond 1910', code: 'LSG' },
   ];
-  // Archive de Bibles Zefania simulée : la deuxième reprend le code LSG,
-  // la troisième n'a pas d'<identifier> utilisable (code vide).
+  // Fichiers Zefania simulés (un par Bible) : segond.xml reprend le code LSG,
+  // martin.xml n'a pas d'<identifier> utilisable (code vide).
   const zefania = [
-    { entry: '/Users/demo/Bibles-FR.zip/ostervald.xml', label: 'ostervald.xml', name: 'Ostervald 1996', code: 'OST' },
-    { entry: '/Users/demo/Bibles-FR.zip/segond.xml', label: 'segond.xml', name: 'Louis Segond 1910', code: 'LSG' },
-    { entry: '/Users/demo/Bibles-FR.zip/martin.xml', label: 'martin.xml', name: 'Martin 1744', code: '' },
+    { label: 'ostervald.xml', name: 'Ostervald 1996', code: 'OST' },
+    { label: 'segond.xml', name: 'Louis Segond 1910', code: 'LSG' },
+    { label: 'martin.xml', name: 'Martin 1744', code: '' },
   ];
   const calls = [];
   window.__fixtureCalls = calls;
   window.__fixtureFail = { import: false, export: false, zefania: false };
   // Chemins rendus par la boîte de choix des recueils (null : archive OpenLyrics).
   window.__fixturePick = null;
-  // Idem pour la boîte des Bibles (null : archive Zefania).
+  // Idem pour la boîte des Bibles (null : ostervald.xml, Zefania).
   window.__fixtureBiblePick = null;
   const wait = ms => new Promise(r => setTimeout(r, ms));
 
   const handlers = {
     list_content: ({ kind }) => (kind === 'songbooks' ? books.slice() : kind === 'bibles' ? bibles.slice() : []),
     list_bibles: () => bibles.map(b => ({ code: b.code, name: b.label })),
-    async zefania_candidates() {
+    async zefania_candidates({ source }) {
       await wait(200);
       if (window.__fixtureFail.zefania) throw "Ce fichier n'est pas une Bible au format Zefania XML (élément racine <song>).";
-      return zefania.map(c => ({ ...c }));
+      const base = source.split(/[\\/]/).pop();
+      const c = zefania.find(z => z.label === base) || zefania[0];
+      return [{ ...c, entry: source }];
     },
     async import_zefania({ name, code }) {
       await wait(300);
@@ -86,7 +88,7 @@
       async open(opts) {
         calls.push({ cmd: 'dialog.open', args: opts });
         const zef = !!opts?.filters?.[0]?.extensions?.includes('vbible');
-        if (zef && window.__fixtureBiblePick) return window.__fixtureBiblePick.slice();
+        if (zef) return window.__fixtureBiblePick || '/Users/demo/ostervald.xml';
         if (!zef && window.__fixturePick) return window.__fixturePick.slice();
         return [zef ? '/Users/demo/Bibles-FR.zip' : '/Users/demo/Cantiques-ALF.zip'];
       },
