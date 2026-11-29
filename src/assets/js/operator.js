@@ -1584,8 +1584,11 @@ function _askScreenChoice(monitors) {
       finish(null);
     };
     window.addEventListener('keydown', onKeyDown, true);
+    // Ferme seulement si le clic a commencé sur le fond (pas un glisser depuis la boîte).
+    let pressedOnOverlay = false;
+    overlay.addEventListener('mousedown', e => { pressedOnOverlay = e.target === overlay; });
     overlay.addEventListener('click', e => {
-      if (e.target === overlay) finish(null);
+      if (e.target === overlay && pressedOnOverlay) finish(null);
     });
 
     const list = box.querySelector('#screenChoices');
