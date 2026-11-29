@@ -659,6 +659,13 @@ fn app_version() -> String {
     env!("CARGO_PKG_VERSION").to_string()
 }
 
+/// Vrai pour le build Microsoft Store (feature `store`) : le Store installe
+/// lui-même les mises à jour, l'interface ne doit pas en chercher.
+#[tauri::command]
+fn store_managed_updates() -> bool {
+    cfg!(feature = "store")
+}
+
 /// Renvoie une fausse version suivante uniquement pour le profil de
 /// développement lancé avec la feature `simulate-update`.
 #[tauri::command]
@@ -1280,6 +1287,7 @@ pub fn run() {
             open_projection,
             app_version,
             simulated_update_version,
+            store_managed_updates,
             set_menu_language,
             warm_auxiliary_window,
             show_auxiliary_window,

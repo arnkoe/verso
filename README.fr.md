@@ -322,6 +322,28 @@ Tests Rust :
 cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
+#### Build Microsoft Store (MSIX)
+
+Installé depuis le Microsoft Store, Verso n'affiche aucun avertissement SmartScreen : le Store signe lui-même le paquet, gratuitement. Ce build est compilé avec la feature Cargo `store`, qui désactive l'updater intégré (c'est le Store qui installe les mises à jour).
+
+- `src-tauri/msix/AppxManifest.xml` : manifeste du paquet ; les valeurs `{{...}}` sont remplies par le script.
+- `scripts/build-msix.ps1` : rassemble `verso.exe`, les ressources et les logos, puis fabrique un `.msix` non signé avec `makeappx.exe` (Windows SDK) dans `src-tauri/target/msix/`.
+- Le job `build-msix` de `.github/workflows/release.yml` enchaîne les deux à chaque release et dépose le `.msix` en artefact du workflow `verso-msix` (pas dans la release).
+
+Mise en place, une seule fois :
+
+1. Créer un compte individuel gratuit sur [Partner Center](https://storedeveloper.microsoft.com), puis **Nouveau produit → Application MSIX ou PWA** et réserver le nom.
+2. Sur la page **Identité du produit**, recopier `Package/Identity/Name`, `Package/Identity/Publisher` et `Package/Properties/PublisherDisplayName` dans les **variables** du dépôt (Settings → Secrets and variables → Actions → Variables) `MSSTORE_IDENTITY_NAME`, `MSSTORE_PUBLISHER` et `MSSTORE_PUBLISHER_DISPLAY_NAME`. Le job est ignoré tant qu'elles manquent.
+
+À chaque version, télécharger l'artefact `verso-msix` du workflow et envoyer le `.msix` dans une nouvelle soumission Partner Center. Le paquet déclare le français et l'anglais : la fiche Store doit exister dans les deux langues. La version du paquet est celle de l'app suivie de `.0` (`0.8.0` → `0.8.0.0`). WebView2 n'est pas embarqué : il est fourni avec Windows 11 et Windows 10 à jour.
+
+Build local sous Windows :
+
+```powershell
+npm run build -- --no-bundle --features store
+./scripts/build-msix.ps1 -IdentityName "<Name>" -Publisher "CN=<...>" -PublisherDisplayName "<nom>"
+```
+
 Le mode d'emploi du site (https://verso.akurba.com/fr/guide.html) reprend le texte de ce README situé entre les marqueurs `<!-- website:start -->` et `<!-- website:end -->`. Le site le relit depuis GitHub à chaque visite : il suffit de modifier ce passage et de le pousser sur `master`. Voir `website/README.md`.
 
 ### Structure du code

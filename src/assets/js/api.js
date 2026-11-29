@@ -222,6 +222,9 @@ async function apiSyncPush() {
  * propagées afin que l'interface ne les confonde pas avec une version à jour.
  */
 async function apiCheckUpdate() {
+  // Version Microsoft Store : le Store gère les mises à jour.
+  if (await invoke('store_managed_updates')) return null;
+
   const simulatedVersion = await invoke('simulated_update_version');
   if (simulatedVersion) {
     return {

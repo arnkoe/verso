@@ -12,6 +12,9 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 
 [features]
 simulate-update = []
+# Build Microsoft Store (MSIX) : les mises à jour passent par le Store, l'updater
+# intégré ne doit donc jamais télécharger ni installer de setup.exe.
+store = []
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

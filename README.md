@@ -322,6 +322,28 @@ Rust tests:
 cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
+#### Microsoft Store build (MSIX)
+
+Installed from the Microsoft Store, Verso shows no SmartScreen warning: the Store signs the package itself, for free. This build is compiled with the `store` Cargo feature, which turns off the built-in updater (the Store installs updates).
+
+- `src-tauri/msix/AppxManifest.xml`: package manifest; the `{{...}}` values are filled in by the script.
+- `scripts/build-msix.ps1`: stages `verso.exe`, the resources and the logos, then builds an unsigned `.msix` with `makeappx.exe` (Windows SDK) in `src-tauri/target/msix/`.
+- The `build-msix` job of `.github/workflows/release.yml` runs both steps on each release and uploads the `.msix` as the `verso-msix` workflow artifact (not as a release asset).
+
+One-time setup:
+
+1. Create a free individual account on [Partner Center](https://storedeveloper.microsoft.com), then **New product → MSIX or PWA app** and reserve the name.
+2. On the product's **Product identity** page, copy `Package/Identity/Name`, `Package/Identity/Publisher` and `Package/Properties/PublisherDisplayName` into the repository **variables** (Settings → Secrets and variables → Actions → Variables) `MSSTORE_IDENTITY_NAME`, `MSSTORE_PUBLISHER` and `MSSTORE_PUBLISHER_DISPLAY_NAME`. The job is skipped while they are missing.
+
+For each version, download the `verso-msix` artifact from the workflow run and upload the `.msix` to a new Partner Center submission. The package declares French and English, so the Store listing needs both languages. The package version is the app version followed by `.0` (`0.8.0` → `0.8.0.0`). WebView2 is not bundled: it ships with Windows 11 and up-to-date Windows 10.
+
+Local build on Windows:
+
+```powershell
+npm run build -- --no-bundle --features store
+./scripts/build-msix.ps1 -IdentityName "<Name>" -Publisher "CN=<...>" -PublisherDisplayName "<name>"
+```
+
 The website user guide (https://verso.akurba.com/guide.html) is the part of this README between the `<!-- website:start -->` and `<!-- website:end -->` markers. The site reads it from GitHub on every visit, so editing that part and pushing it to `master` is enough to update it. See `website/README.md`.
 
 ### Code structure
