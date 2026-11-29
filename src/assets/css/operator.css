@@ -1589,6 +1589,34 @@ html[data-window-mode="shortcuts"] .utility-section + .utility-section {
 }
 .content-mgr-actions { flex: none; display: inline-flex; align-items: center; gap: var(--sp-2); }
 
+/* Menu des formats d'export, en position fixe au-dessus de la modale. */
+.export-menu {
+  position: fixed;
+  z-index: 1001;
+  min-width: 200px;
+  padding: var(--sp-1);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-raised);
+}
+.export-menu-item {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: var(--sp-2) var(--sp-3);
+  border: none;
+  border-radius: calc(var(--radius-sm) - 2px);
+  background: transparent;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.export-menu-item:hover,
+.export-menu-item:focus { background: var(--hover); outline: none; }
+.export-menu-label { font-size: var(--fs-md); color: var(--ink); }
+.export-menu-desc { font-size: var(--fs-sm); color: var(--mute); }
+
 /* Boutons de suppression : .hdr-btn standard, teinte rouge pour l'action destructive. */
 .content-mgr-del,
 .content-mgr-confirm-del { color: var(--danger); }

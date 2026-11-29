@@ -298,6 +298,14 @@ async fn export_openlyrics(app: AppHandle, filename: String, dest: String) -> Re
         .map_err(|e| format!("Export interrompu : {e}"))?
 }
 
+/// Exporte une Bible en un fichier Zefania XML.
+#[tauri::command]
+async fn export_zefania(app: AppHandle, filename: String, dest: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || storage::export_zefania(&app, &filename, &dest))
+        .await
+        .map_err(|e| format!("Export interrompu : {e}"))?
+}
+
 // ─── SYNCHRONISATION ────────────────────────────────────────────────────────
 
 /// Vrai si ce poste est configuré pour la synchronisation des recueils
@@ -1253,6 +1261,7 @@ pub fn run() {
             import_openlyrics,
             export_content,
             export_openlyrics,
+            export_zefania,
             sync_status,
             sync_pull,
             sync_push,

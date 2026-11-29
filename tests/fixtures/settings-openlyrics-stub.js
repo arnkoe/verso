@@ -69,6 +69,11 @@
       if (window.__fixtureFail.export) throw 'Écriture : impossible d\'écrire dans ce dossier';
       return null;
     },
+    async export_zefania() {
+      await wait(300);
+      if (window.__fixtureFail.export) throw 'Écriture : impossible d\'écrire dans ce dossier';
+      return null;
+    },
     list_monitors: () => [],
     app_version: () => '0.7.0',
     sync_status: () => false,

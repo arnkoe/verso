@@ -127,7 +127,7 @@ Keyboard shortcuts let you switch tabs, search and project without the mouse. Th
 Open Settings from **Verso → Settings…** (`⌘,`) on macOS, **File → Settings…** (`Ctrl+,`) on Windows, or the **Help** menu on Linux. They open in a separate window with four sections:
 
 - **Projection**: the screen used for projection, chosen from the drop-down menu. The choice is remembered.
-- **Content**: for each category (collections, Bibles, PDFs, images), you can **Add** files, **Manage** the existing items and **Delete** them. Each collection shows the date it was added. Collections and Bibles are added and exported in Verso format (`.vsongs` and `.vbible` files), and collections can also be imported and exported in OpenLyrics format (see below). You can also open the Verso folder.
+- **Content**: for each category (collections, Bibles, PDFs, images), you can **Add** files, **Manage** the existing items and **Delete** them. Each collection shows the date it was added. Collections and Bibles are added and exported in Verso format (`.vsongs` and `.vbible` files), collections can also be imported and exported in OpenLyrics format, and Bibles in Zefania XML format (see below). You can also open the Verso folder.
 - **Language**: the interface language.
 - **Updates**: the update status, the manual check and the installation of a new version.
 
@@ -146,7 +146,7 @@ Menus follow the language chosen in Settings.
 [OpenLyrics](https://docs.openlyrics.org) is an open XML format for songs (one `.xml` file per song), used by OpenLP among others. Verso keeps its own format (see [Verso format](#verso-format)) and uses OpenLyrics only to exchange songs. Both actions are in **Settings → Content → Songbooks → Manage**.
 
 - **Import**: **Add** opens the **Import a songbook** window. Click **Choose files…** (the accepted formats are listed just below it) and select the collection's `.xml` files (several at once) or a `.zip` archive containing them (subfolders included), then type the **Name** and **Code** of the new collection. **Import** stays disabled until files are chosen and both fields are filled, and while a collection already uses this name or this code. Import always creates a new collection; it never adds songs to an existing one. The result is shown at the bottom of the window ("128 songs imported."), with the number of ignored files (unreadable XML, or not an OpenLyrics song).
-- **Export**: **Export**, on a collection's row, then **OpenLyrics** opens the save dialog. Verso writes a `.zip` archive with one OpenLyrics file per song, whatever the number of songs.
+- **Export**: **Export**, on a collection's row, then **OpenLyrics (.zip)** opens the save dialog. Verso writes a `.zip` archive with one OpenLyrics file per song, whatever the number of songs.
 
 | OpenLyrics | Verso |
 | --- | --- |
@@ -168,7 +168,7 @@ This section is for people comfortable with JSON files or code. You do **not** n
 
 ### Verso format
 
-Collections and Bibles are exchanged in Verso format: one `.vsongs` file per collection, one `.vbible` file per translation. **Add**, in **Settings → Content**, accepts these files, and **Export**, on a collection's row (then **Verso**) or a Bible's row, writes one. The file holds the JSON described in the next two sections, preceded by two fields:
+Collections and Bibles are exchanged in Verso format: one `.vsongs` file per collection, one `.vbible` file per translation. **Add**, in **Settings → Content**, accepts these files, and **Export**, on a collection's or a Bible's row, then **Verso (.vsongs)** or **Verso (.vbible)**, writes one. **Export** opens a menu of the two available formats, each with its use; Escape or a click elsewhere closes it without exporting. The file holds the JSON described in the next two sections, preceded by two fields:
 
 - `format`: `verso-songbook` for a collection, `verso-bible` for a Bible. Verso refuses a collection added as a Bible, and the other way around.
 - `format_version`: the format version, `1` for now. Verso refuses a file from a newer version than its own.
@@ -286,6 +286,10 @@ Then enter the translation's **Name** and its **Code** (for example a three-lett
 
 **Rights**: many Bibles circulate as Zefania files without permission to distribute them. Only import translations that are in the public domain or whose license allows your use (including projection in church), and check the notice carried into `bible_copyright`.
 
+#### Exporting a Bible in Zefania XML format
+
+In **Settings → Content → Bibles → Manage**, **Export**, on a Bible's row, then **Zefania XML (.xml)** opens the save dialog. Verso writes a single `.xml` file (zef2005) for the whole Bible, readable by other presentation programs: `<title>` holds the name, `<identifier>` the code and `<rights>` the `bible_copyright` notice when there is one. Each book gets the `bnumber` of its name in the French or English list of the 66 books, otherwise its position in the Bible. `<language>` (`FRE` or `ENG`) is only written when every book uses the names of one of these two lists. Empty verses are left out. A Bible whose books use these names is imported back into Verso unchanged.
+
 ### Development
 
 ```bash
@@ -319,7 +323,7 @@ src-tauri/                 Rust backend
   src/storage.rs           file storage + initial seeding
   src/bible_search.rs      Bible reference resolution
   src/openlyrics.rs        OpenLyrics import/export (XML, .zip)
-  src/zefania.rs           Zefania XML Bible import
+  src/zefania.rs           Zefania XML Bible import/export
   resources/               bundled collections + Bibles + images (seed)
   tauri.conf.json          config (windows, CSP, bundle)
 ```

@@ -198,6 +198,7 @@ async function manageContent(kind) {
 }
 
 function closeContentManager() {
+  _closeExportMenu(false);
   closeOpenLyricsImport();
   closeBibleImport();
   const modal = document.getElementById('contentModal');
@@ -206,6 +207,7 @@ function closeContentManager() {
 }
 
 async function refreshContentList() {
+  _closeExportMenu(false);
   const ul = document.getElementById('contentModalList');
   if (!ul || !_contentKind) return;
   let items;
@@ -221,11 +223,11 @@ async function refreshContentList() {
   }
   const songbooks = _contentKind === 'songbooks';
   const exportable = songbooks || _contentKind === 'bibles';
-  const exportBtn = (it, format, labelKey) => `<button class="hdr-btn content-mgr-export"
-          data-export-format="${format}" data-export-file="${esc(it.filename)}"
+  const exportBtn = it => `<button class="hdr-btn content-mgr-export"
+          aria-haspopup="menu" aria-expanded="false" data-export-file="${esc(it.filename)}"
           data-export-code="${esc(it.code || '')}" data-export-label="${esc(it.label)}"
-          data-label-key="${labelKey}">
-          <span>${esc(t(labelKey))}</span>
+          data-label-key="settings.export">
+          <span>${esc(t('settings.export'))}</span>
         </button>`;
   ul.innerHTML = items.map(it => `
     <li class="content-mgr-item" data-file="${esc(it.filename)}">
@@ -234,7 +236,7 @@ async function refreshContentList() {
         ${it.added_at ? `<span class="content-mgr-date">${esc(_formatAddedAt(it.added_at))}</span>` : ''}
       </span>` : `<span class="content-mgr-name">${esc(it.label)}</span>`}
       <span class="content-mgr-actions">
-        ${exportable ? exportBtn(it, songbooks ? 'choose' : 'verso', 'settings.export') : ''}
+        ${exportable ? exportBtn(it) : ''}
         <button class="hdr-btn content-mgr-del" data-del-file="${esc(it.filename)}">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
           <span>${esc(t('settings.delete'))}</span>
@@ -333,25 +335,6 @@ function _askDeleteConfirm(item, filename) {
   actions.querySelector('.content-mgr-confirm-input')?.focus();
 }
 
-// Export d'un recueil : la ligne propose le format (Verso ou OpenLyrics) à la
-// place de ses actions, comme la confirmation de suppression.
-function _askExportFormat(item, btn) {
-  if (!item) return;
-  const it = { filename: btn.dataset.exportFile, code: btn.dataset.exportCode, label: btn.dataset.exportLabel };
-  const choice = (format, labelKey) => `<button class="hdr-btn content-mgr-export"
-          data-export-format="${format}" data-export-file="${esc(it.filename)}"
-          data-export-code="${esc(it.code)}" data-export-label="${esc(it.label)}"
-          data-label-key="${labelKey}">
-          <span>${esc(t(labelKey))}</span>
-        </button>`;
-  item.querySelector('.content-mgr-actions').innerHTML = `
-    <button class="hdr-btn content-mgr-cancel" data-confirm="cancel">
-      <span>${esc(t('common.cancel'))}</span>
-    </button>
-    ${choice('verso', 'settings.exportVerso')}
-    ${choice('openlyrics', 'settings.exportOpenLyrics')}`;
-}
-
 function _confirmMatches(input) {
   const expected = (input?.dataset.confirmWord || '').trim().toLowerCase();
   return expected !== '' && input.value.trim().toLowerCase() === expected;
@@ -371,28 +354,114 @@ _contentModalList?.addEventListener('click', e => {
   if (del) { _askDeleteConfirm(del.closest('.content-mgr-item'), del.dataset.delFile); return; }
   const exp = e.target.closest('.content-mgr-export');
   if (exp && !exp.disabled) {
-    if (exp.dataset.exportFormat === 'choose') _askExportFormat(exp.closest('.content-mgr-item'), exp);
-    else _exportContent(exp);
+    if (_exportMenu?.trigger === exp) _closeExportMenu(true);
+    else _openExportMenu(exp);
   }
 });
 
-// ─── EXPORT (FORMAT VERSO, OPENLYRICS) ──────────────────────────────────────
+// ─── EXPORT (FORMAT VERSO, OPENLYRICS, ZEFANIA) ─────────────────────────────
+
+// Menu des formats, ouvert sous le bouton « Exporter » sans modifier la ligne.
+// Il est accroché à la modale (et non à la liste, qui défile et le couperait),
+// en position fixe ; il s'ouvre au-dessus du bouton s'il manque de place en
+// dessous. Fermeture : choix d'un format, Échap, clic ailleurs, défilement.
+const _EXPORT_MENU = {
+  songbooks: [
+    ['verso', 'settings.exportVersoSongs', 'settings.exportForVerso'],
+    ['openlyrics', 'settings.exportOpenLyrics', 'settings.exportForOther'],
+  ],
+  bibles: [
+    ['verso', 'settings.exportVersoBible', 'settings.exportForVerso'],
+    ['zefania', 'settings.exportZefania', 'settings.exportForOther'],
+  ],
+};
+let _exportMenu = null; // { el, trigger }
+
+function _closeExportMenu(focusTrigger) {
+  if (!_exportMenu) return;
+  const { el, trigger } = _exportMenu;
+  _exportMenu = null;
+  el.remove();
+  trigger.setAttribute('aria-expanded', 'false');
+  if (focusTrigger) trigger.focus();
+}
+
+function _openExportMenu(trigger) {
+  _closeExportMenu(false);
+  const formats = _EXPORT_MENU[_contentKind];
+  const modal = document.getElementById('contentModal');
+  if (!formats || !modal) return;
+  const el = document.createElement('div');
+  el.className = 'export-menu';
+  el.setAttribute('role', 'menu');
+  el.innerHTML = formats.map(([format, labelKey, descKey]) => `
+    <button type="button" class="export-menu-item" role="menuitem" data-format="${format}">
+      <span class="export-menu-label">${esc(t(labelKey))}</span>
+      <span class="export-menu-desc">${esc(t(descKey))}</span>
+    </button>`).join('');
+  modal.appendChild(el);
+  const r = trigger.getBoundingClientRect();
+  const m = el.getBoundingClientRect();
+  const gap = 4, edge = 8;
+  let top = r.bottom + gap;
+  if (top + m.height > window.innerHeight - edge) top = Math.max(edge, r.top - gap - m.height);
+  const left = Math.min(Math.max(edge, r.right - m.width), window.innerWidth - m.width - edge);
+  el.style.top = `${top}px`;
+  el.style.left = `${left}px`;
+  trigger.setAttribute('aria-expanded', 'true');
+  _exportMenu = { el, trigger };
+  el.addEventListener('click', e => {
+    const item = e.target.closest('.export-menu-item');
+    if (!item) return;
+    _closeExportMenu(true);
+    _exportContent(trigger, item.dataset.format);
+  });
+  el.addEventListener('keydown', e => {
+    const items = [...el.querySelectorAll('.export-menu-item')];
+    const i = items.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const step = e.key === 'ArrowDown' ? 1 : -1;
+      items[(i + step + items.length) % items.length].focus();
+    } else if (e.key === 'Tab') {
+      e.preventDefault();
+      _closeExportMenu(true);
+    }
+  });
+  el.querySelector('.export-menu-item')?.focus();
+}
+
+document.addEventListener('mousedown', e => {
+  if (!_exportMenu) return;
+  if (_exportMenu.el.contains(e.target) || _exportMenu.trigger.contains(e.target)) return;
+  _closeExportMenu(false);
+}, true);
+document.addEventListener('scroll', e => {
+  if (_exportMenu && !_exportMenu.el.contains(e.target)) _closeExportMenu(false);
+}, true);
+window.addEventListener('resize', () => _closeExportMenu(false));
 
 // Export : boîte d'enregistrement du système, puis une ligne dans le pied de
 // la modale. Format Verso : un fichier .vsongs (recueil) ou .vbible (Bible).
 // OpenLyrics : une archive .zip d'un fichier OpenLyrics par chant.
-async function _exportContent(btn) {
-  const { exportFormat: format, exportFile: file, exportCode: code, exportLabel: label } = btn.dataset;
+// Zefania : un fichier .xml pour toute la Bible.
+const _EXPORT_FORMATS = {
+  openlyrics: { ext: 'zip', filter: 'OpenLyrics', suffix: ' (OpenLyrics)' },
+  zefania: { ext: 'xml', filter: 'Zefania XML', suffix: ' (Zefania)' },
+};
+
+async function _exportContent(btn, format) {
+  const { exportFile: file, exportCode: code, exportLabel: label } = btn.dataset;
   const kind = _contentKind;
-  const openlyrics = format === 'openlyrics';
-  const ext = openlyrics ? 'zip' : kind === 'bibles' ? 'vbible' : 'vsongs';
+  const fmt = _EXPORT_FORMATS[format]
+    || { ext: kind === 'bibles' ? 'vbible' : 'vsongs', filter: 'Verso', suffix: '' };
   const base = code && code !== label ? `${code} - ${label}` : label;
-  const defaultPath = `${base}${openlyrics ? ' (OpenLyrics)' : ''}.${ext}`.replace(/[\\/:*?"<>|]/g, ' ');
+  const defaultPath = `${base}${fmt.suffix}.${fmt.ext}`.replace(/[\\/:*?"<>|]/g, ' ');
   let dest;
   try {
     dest = await window.__TAURI__.dialog.save({
       defaultPath,
-      filters: [{ name: openlyrics ? 'OpenLyrics' : 'Verso', extensions: [ext] }],
+      filters: [{ name: fmt.filter, extensions: [fmt.ext] }],
     });
   } catch (_) { return; }
   if (!dest) return;
@@ -401,9 +470,12 @@ async function _exportContent(btn) {
   if (span) span.textContent = t('settings.exporting');
   _setContentStatus('', '');
   try {
-    if (openlyrics) {
+    if (format === 'openlyrics') {
       const count = await apiExportOpenLyrics(file, dest);
       _setContentStatus(_countMsg('settings.exported', count), 'ok');
+    } else if (format === 'zefania') {
+      await apiExportZefania(file, dest);
+      _setContentStatus(t('settings.exportedZefania'), 'ok');
     } else {
       await apiExportContent(kind, file, dest);
       _setContentStatus(t('settings.exportedVerso'), 'ok');
@@ -414,8 +486,6 @@ async function _exportContent(btn) {
     btn.disabled = false;
     if (span) span.textContent = t(btn.dataset.labelKey);
   }
-  // Fin du choix de format (recueil) : la ligne retrouve ses actions.
-  if (kind === 'songbooks') refreshContentList();
 }
 
 // ─── OPENLYRICS ─────────────────────────────────────────────────────────────
@@ -792,6 +862,12 @@ document.addEventListener('click', e => {
 
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
+  if (_exportMenu) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    _closeExportMenu(true);
+    return;
+  }
   const importModal = document.getElementById('olImportModal');
   const bibleModal = document.getElementById('zefImportModal');
   const modal = document.getElementById('contentModal');

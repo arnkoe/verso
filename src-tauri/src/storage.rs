@@ -1211,6 +1211,17 @@ pub fn export_openlyrics(app: &AppHandle, filename: &str, dest: &str) -> Result<
     Ok(book.songs.len())
 }
 
+/// Exporte une Bible en un fichier Zefania XML (`.xml`).
+pub fn export_zefania(app: &AppHandle, filename: &str, dest: &str) -> Result<(), String> {
+    let fname = sanitize_filename(filename).ok_or("Nom de fichier invalide")?;
+    if !fname.starts_with("bible-") || !fname.ends_with(".json") {
+        return Err("Ce n'est pas une Bible.".into());
+    }
+    let bytes = fs::read(bibles_dir(app).join(&fname)).map_err(|e| format!("Lecture : {e}"))?;
+    let bible: Bible = serde_json::from_slice(&bytes).map_err(|e| format!("Bible invalide : {e}"))?;
+    fs::write(dest, crate::zefania::to_xml(&bible)).map_err(|e| format!("Écriture : {e}"))
+}
+
 /// Supprime un contenu de son sous-dossier (nom de fichier assaini).
 pub fn delete_content(
     app: &AppHandle,

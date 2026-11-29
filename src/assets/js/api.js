@@ -106,6 +106,11 @@ async function apiExportOpenLyrics(filename, dest) {
   return await invoke('export_openlyrics', { filename, dest });
 }
 
+/** Exporte une Bible (nom de fichier) en un fichier Zefania XML. */
+async function apiExportZefania(filename, dest) {
+  return await invoke('export_zefania', { filename, dest });
+}
+
 
 /**
  * URL `asset://` utilisable dans <img src> ou pdf.js, pour un média stocké.
