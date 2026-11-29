@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://verso.akurba.com/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://verso.akurba.com/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://verso.akurba.com/fr/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://verso.akurba.com/"/>
+  </url>
+  <url>
+    <loc>https://verso.akurba.com/fr/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://verso.akurba.com/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://verso.akurba.com/fr/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://verso.akurba.com/"/>
+  </url>
+  <url>
+    <loc>https://verso.akurba.com/guide.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://verso.akurba.com/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://verso.akurba.com/fr/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://verso.akurba.com/guide.html"/>
+  </url>
+  <url>
+    <loc>https://verso.akurba.com/fr/guide.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://verso.akurba.com/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://verso.akurba.com/fr/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://verso.akurba.com/guide.html"/>
+  </url>
+</urlset>

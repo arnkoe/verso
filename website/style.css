@@ -98,33 +98,6 @@ code {
 .lang a:hover { color: var(--text); }
 .lang a[aria-current] { color: var(--text); background: var(--bg-alt); }
 
-/* Shown on English pages when the browser prefers French (lang.js). */
-.lang-suggest {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  margin: 0;
-  padding: 8px 16px;
-  background: var(--bg-alt);
-  border-bottom: 1px solid var(--line);
-  font-size: .9rem;
-}
-.lang-suggest[hidden] { display: none; }
-.lang-suggest a { font-weight: 600; }
-.lang-suggest button {
-  font: inherit;
-  font-size: 1.1rem;
-  line-height: 1;
-  color: var(--muted);
-  background: none;
-  border: 0;
-  border-radius: 6px;
-  padding: 4px 8px;
-  cursor: pointer;
-}
-.lang-suggest button:hover { color: var(--text); }
-
 /* Hero */
 .hero { padding: 64px 0 40px; }
 h1 {

@@ -2,9 +2,9 @@
 
 Static download page for Verso, meant for https://verso.akurba.com.
 
-No build step: the pages, `style.css`, `app.js`, `guide.js`, `lang.js`, the
-images and the icons are served as is. The user guide page loads `marked`
-and `DOMPurify` from cdnjs (pinned versions with SRI hashes). The only
+No build step: the pages, `style.css`, `app.js`, `guide.js`, `sitemap.xml`,
+`robots.txt`, the images and the icons are served as is. The user guide page
+loads `marked` and `DOMPurify` from cdnjs (pinned versions with SRI hashes). The only
 server-side file is `feedback.php` (see below).
 
 ## Test locally before deploying
@@ -54,11 +54,14 @@ files with `../`. Each page declares its `canonical` URL and its
 JavaScript (download labels, file sizes, guide errors) are in `app.js` and
 `guide.js`, keyed by the page's `<html lang>`.
 
-The FR / EN toggle is a pair of links. Visitors are never redirected: on an
-English page, `lang.js` shows a "Voir le site en français" bar when the
-browser prefers French, until the visitor picks a language or closes it (for
-the rest of the visit). Anchors differ between versions (`#download` /
-`#telecharger`, and the guide's sections follow each README's headings).
+`sitemap.xml` lists the four pages with the same `hreflang` alternates, and
+`robots.txt` points to it. Add any new page to both the pages' `<head>` and
+the sitemap.
+
+The FR / EN toggle is a pair of links. Visitors are never redirected by
+language: search engines send each one to the right version through
+`hreflang`. Anchors differ between versions (`#download` / `#telecharger`,
+and the guide's sections follow each README's headings).
 
 ## How the user guide works
 
