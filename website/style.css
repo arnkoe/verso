@@ -425,8 +425,12 @@ kbd {
   .stage-screen { width: 82%; margin-top: 20px; }
   .feature, .feature-wide, .feature-flip { padding: 56px 0; }
   .download { padding: 56px 0; }
-  .timeline { padding: 26px 20px; }
-  .typed .query { min-width: 5em; }
+  /* Compact keys so each sequence fits on one line from 360px up. */
+  .timeline { padding: 24px 12px; }
+  .timeline li { padding-left: 22px; }
+  .typed, .typed .pair { gap: 4px; }
+  .typed kbd { padding: 3px 6px; font-size: .8rem; }
+  .typed .query { min-width: 3.5em; }
   .install-title { margin-top: 48px; }
   .button { width: 100%; justify-content: center; }
   .compare, .platforms, .install-grid { grid-template-columns: 1fr; }
