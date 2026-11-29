@@ -110,7 +110,6 @@ h1 {
 .lead {
   font-size: clamp(1.15rem, 1.8vw, 1.4rem);
   line-height: 1.5;
-  color: var(--muted);
   max-width: 36em;
   margin: 26px 0 36px;
 }
@@ -179,7 +178,6 @@ figcaption {
   margin-bottom: 22px;
 }
 .feature-text p { margin: 0 0 18px; font-size: 1.12rem; }
-.aside { color: var(--muted); font-size: 1rem !important; }
 .feature-wide { grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); }
 .feature-flip .feature-text { order: 2; }
 .feature-flip { grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); }
@@ -262,7 +260,7 @@ kbd {
   padding: 96px 0 80px;
   border-top: 1px solid var(--line);
 }
-.download-head .aside { margin: -8px 0 32px; }
+.download-head p { margin: -8px 0 32px; }
 .platforms { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
 .platforms a {
   display: flex;
@@ -283,7 +281,7 @@ kbd {
 .platforms small:empty { display: none; }
 
 .install-title { font-size: 1.3rem; margin: 64px 0 10px; }
-.install-lead { color: var(--muted); max-width: 44em; margin: 0 0 32px; }
+.install-lead { max-width: 44em; margin: 0 0 32px; }
 .install-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; }
 .install-grid > div { min-width: 0; }
 .install-grid h4 { margin: 0 0 12px; font-size: 1.05rem; }

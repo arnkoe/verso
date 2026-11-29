@@ -193,6 +193,23 @@ for (const lang of ['fr', 'en']) {
   await page.shot(`songs-${lang}.webp`);
   await page.close();
 
+  // Song editing: the same song, projected, then opened with the Edit button.
+  page = await opPage(lang, { pdfs });
+  await page.eval(HELPERS + `
+    const input = $('#songSearchInput');
+    const hit = () => $$('#songList .content-item').find(e => e.textContent.includes('À toi la gloire'));
+    await until(() => { type(input, 'toi la gloire'); return hit(); });
+    hit().click();
+    await until(() => $$('#verseList .strophe-item').length);
+    $$('#verseList .strophe-item')[0].click();
+    await until(() => $('#previewContent').textContent.trim());
+    $('#btnEditSong').click();
+    const area = await until(() => $('#songEditTextarea'));
+    area.spellcheck = false;
+    area.setSelectionRange(0, 0);`);
+  await page.shot(`edit-${lang}.webp`);
+  await page.close();
+
   // Bible: type a reference, Enter, project John 3:16.
   page = await opPage(lang, { pdfs });
   bibleSlides = await page.eval(HELPERS + `
