@@ -166,7 +166,7 @@ const CONTENT_KINDS = ['songbooks', 'bibles', 'pdf', 'images'];
 const CONTENT_FILTERS = {
   // Recueils : la boîte d'import a son propre filtre (Verso et OpenLyrics).
   // Bibles : format Verso (.vbible, ou .json d'avant ce format) ou Zefania XML.
-  bibles:    { name: 'Verso, Zefania XML', extensions: ['vbible', 'json', 'xml', 'zip'] },
+  bibles:    { name: 'Verso, Zefania XML', extensions: ['vbible', 'json', 'xml'] },
   pdf:       { name: 'PDF', extensions: ['pdf'] },
   images:    { name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp'] },
 };
@@ -422,21 +422,23 @@ async function _exportContent(btn) {
 
 // Import : une seule boîte, vide à l'ouverture, ouverte par « Ajouter ». Elle
 // accepte le format Verso (.vsongs, ou .json d'avant ce format) ou
-// OpenLyrics (.xml, .zip), pas les deux à la fois.
-// - Verso : chaque fichier est un recueil, qui garde son nom et son code ;
-//   les champs Nom et Code sont masqués (même règle que l'ancien « Ajouter »).
+// OpenLyrics (.xml, .zip), pas les deux à la fois. Un import ajoute un seul
+// recueil.
+// - Verso : un seul fichier, qui garde son nom et son code ; les champs Nom
+//   et Code sont masqués (même règle que l'ancien « Ajouter »).
 // - OpenLyrics : « Importer » reste inactif tant que le nom ou le code manque,
 //   ou qu'un recueil porte déjà ce nom ou ce code. L'import crée toujours un
 //   recueil.
 const _olImport = { open: false, paths: [], books: [], busy: false };
 const _VERSO_SONGBOOK_EXTS = ['vsongs', 'json'];
 
-// Format des fichiers choisis : 'verso', 'openlyrics', 'mixed' ou '' (aucun).
+// Format des fichiers choisis : 'verso' (un seul fichier), 'openlyrics',
+// 'mixed' (plusieurs fichiers dont au moins un Verso) ou '' (aucun).
 function _olFormat() {
   const paths = _olImport.paths;
   if (!paths.length) return '';
   const verso = paths.filter(p => _VERSO_SONGBOOK_EXTS.includes(p.split('.').pop().toLowerCase())).length;
-  return verso === paths.length ? 'verso' : verso ? 'mixed' : 'openlyrics';
+  return !verso ? 'openlyrics' : paths.length === 1 ? 'verso' : 'mixed';
 }
 
 async function openOpenLyricsImport() {
@@ -557,32 +559,26 @@ async function runOpenLyricsImport() {
   _setContentStatus(msg, 'ok');
 }
 
-// Recueils au format Verso : un recueil par fichier, ajouté comme par l'ancien
-// « Ajouter » (un recueil de même code est remplacé). Si rien n'a pu être
-// ajouté, l'erreur reste dans la boîte ; sinon le bilan passe dans la modale
-// « Recueils ».
+// Recueil au format Verso, ajouté comme par l'ancien « Ajouter » (un recueil
+// de même code est remplacé). En cas d'échec, l'erreur reste dans la boîte ;
+// sinon le bilan passe dans la modale « Recueils ».
 async function _runVersoSongbookImport() {
-  const paths = _olImport.paths.slice();
   _olImport.busy = true;
   _setOlStatus('', '');
   _renderOpenLyricsImport();
-  let ok = 0;
-  let lastErr = '';
-  for (const path of paths) {
-    try { await apiImportContent('songbooks', path); ok++; }
-    catch (err) { lastErr = String(err); }
-  }
-  _olImport.busy = false;
-  _renderOpenLyricsImport();
-  if (!ok) {
-    _setOlStatus(t('settings.importError', { err: lastErr }), 'error');
+  try {
+    await apiImportContent('songbooks', _olImport.paths[0]);
+  } catch (err) {
+    _setOlStatus(t('settings.importError', { err: String(err) }), 'error');
     return;
+  } finally {
+    _olImport.busy = false;
+    _renderOpenLyricsImport();
   }
   closeOpenLyricsImport();
   await refreshContentList();
   await _notifyContentChanged('songbooks');
-  if (lastErr) _setContentStatus(t('settings.importError', { err: lastErr }), 'error');
-  else _setContentStatus(t('settings.imported', { count: String(ok) }), 'ok');
+  _setContentStatus(t('openlyrics.addedOne'), 'ok');
 }
 
 document.getElementById('olImportModal')?.addEventListener('input', e => {
@@ -596,24 +592,22 @@ document.getElementById('olImportModal')?.addEventListener('keydown', e => {
   }
 });
 
-// Import Zefania : « Ajouter » ouvre la boîte, vide. « Choisir un fichier… »
-// lit les fichiers choisis (une archive peut réunir plusieurs Bibles), puis la
-// boîte présente chaque Bible, l'une après l'autre, préremplie avec le nom et
-// le code proposés par le fichier. Mêmes règles que l'import OpenLyrics : nom
-// et code requis, ni l'un ni l'autre déjà pris. « Passer » saute une Bible,
-// « Annuler » arrête l'import des suivantes.
-// Fichiers au format Verso (.vbible, ou .json d'avant ce format) : pas de
-// file d'attente, les champs Nom et Code sont masqués, chaque Bible garde le
-// nom et le code de son fichier (un fichier de même code est remplacé, comme
-// pour les recueils). Verso et Zefania ne se mélangent pas.
-const _bibleImport = { open: false, queue: [], index: 0, bibles: [], imported: 0, busy: false, verso: [], mixed: false };
+// Import d'une Bible : « Ajouter » ouvre la boîte, vide. « Choisir un
+// fichier… » prend un seul fichier, donc une seule Bible par import.
+// - Zefania XML (.xml) : la boîte est préremplie avec le nom et le code
+//   proposés par le fichier. Mêmes règles que l'import OpenLyrics : nom et
+//   code requis, ni l'un ni l'autre déjà pris.
+// - Format Verso (.vbible, ou .json d'avant ce format) : les champs Nom et
+//   Code sont masqués, la Bible garde le nom et le code de son fichier (un
+//   fichier de même code est remplacé, comme pour les recueils).
+const _bibleImport = { open: false, candidate: null, verso: '', bibles: [], busy: false };
 const _VERSO_BIBLE_EXTS = ['vbible', 'json'];
 
 async function openBibleImport() {
   const modal = document.getElementById('zefImportModal');
   if (!modal) return;
   _setContentStatus('', '');
-  Object.assign(_bibleImport, { open: true, queue: [], index: 0, bibles: [], imported: 0, busy: false, verso: [], mixed: false });
+  Object.assign(_bibleImport, { open: true, candidate: null, verso: '', bibles: [], busy: false });
   document.getElementById('zefName').value = '';
   document.getElementById('zefCode').value = '';
   _setZefStatus('', '');
@@ -628,80 +622,53 @@ async function pickBibleFiles() {
   let selected;
   try {
     selected = await window.__TAURI__.dialog.open({
-      multiple: true,
+      multiple: false,
       filters: [CONTENT_FILTERS.bibles],
     });
   } catch (_) { return; }
   if (!selected) return;
-  const paths = Array.isArray(selected) ? selected : [selected];
-  const verso = paths.filter(p => _VERSO_BIBLE_EXTS.includes(p.split('.').pop().toLowerCase()));
-  Object.assign(_bibleImport, { queue: [], index: 0, verso: [], mixed: false });
+  const source = Array.isArray(selected) ? selected[0] : selected;
+  Object.assign(_bibleImport, { candidate: null, verso: '' });
   _setZefStatus('', '');
-  if (verso.length) {
-    if (verso.length === paths.length) _bibleImport.verso = paths;
-    else _bibleImport.mixed = true;
+  if (_VERSO_BIBLE_EXTS.includes(source.split('.').pop().toLowerCase())) {
+    _bibleImport.verso = source;
     _renderBibleImport();
     return;
   }
   _bibleImport.busy = true;
-  _setZefStatus('', '');
   _renderBibleImport();
-  const queue = [];
+  let candidate = null;
   let readErr = '';
-  for (const source of paths) {
-    try {
-      for (const c of await apiZefaniaCandidates(source)) queue.push({ source, ...c });
-    } catch (err) { readErr = String(err); }
-  }
+  try {
+    const found = await apiZefaniaCandidates(source);
+    if (found.length) candidate = { source, ...found[0] };
+  } catch (err) { readErr = String(err); }
   _bibleImport.busy = false;
   if (!_bibleImport.open) return;
-  if (queue.length) {
-    Object.assign(_bibleImport, { queue, index: 0 });
-    _showBibleCandidate();
-  } else {
-    _renderBibleImport();
+  _bibleImport.candidate = candidate;
+  if (candidate) {
+    document.getElementById('zefName').value = candidate.name || '';
+    document.getElementById('zefCode').value = candidate.code || '';
   }
+  _renderBibleImport();
+  if (candidate) document.getElementById(candidate.name ? 'zefCode' : 'zefName')?.focus();
   if (readErr) _setZefStatus(t('zefania.readError', { err: readErr }), 'error');
 }
 
-function _showBibleCandidate() {
-  const c = _bibleImport.queue[_bibleImport.index];
-  document.getElementById('zefName').value = c.name || '';
-  document.getElementById('zefCode').value = c.code || '';
-  _setZefStatus('', '');
-  _renderBibleImport();
-  document.getElementById(c.name ? 'zefCode' : 'zefName')?.focus();
-}
-
-// Bible suivante, ou fin de l'import (bilan dans la modale « Bibles »).
-async function _nextBibleCandidate() {
-  _bibleImport.index++;
-  if (_bibleImport.index < _bibleImport.queue.length) {
-    _showBibleCandidate();
-    return;
-  }
-  await _finishBibleImport();
-}
-
-async function _finishBibleImport() {
+// Ferme la boîte ; après un import réussi, bilan dans la modale « Bibles ».
+async function _finishBibleImport(imported) {
   const modal = document.getElementById('zefImportModal');
   if (modal) modal.hidden = true;
-  const imported = _bibleImport.imported;
-  Object.assign(_bibleImport, { open: false, queue: [], index: 0, imported: 0, verso: [], mixed: false });
+  Object.assign(_bibleImport, { open: false, candidate: null, verso: '' });
   if (!imported) return;
   await refreshContentList();
   await _notifyContentChanged('bibles');
-  _setContentStatus(_countMsg('settings.importedBibles', imported), 'ok');
+  _setContentStatus(t('settings.importedBiblesOne'), 'ok');
 }
 
 function closeBibleImport() {
   if (!_bibleImport.open || _bibleImport.busy) return;
-  _finishBibleImport();
-}
-
-function skipBibleImport() {
-  if (!_bibleImport.open || _bibleImport.busy) return;
-  _nextBibleCandidate();
+  _finishBibleImport(false);
 }
 
 function _setZefStatus(text, kind) {
@@ -727,26 +694,19 @@ function _bibleConflicts() {
 
 function _renderBibleImport() {
   if (!_bibleImport.open) return;
-  const c = _bibleImport.queue[_bibleImport.index];
-  const count = _bibleImport.queue.length;
+  const c = _bibleImport.candidate;
   const verso = _bibleImport.verso;
-  document.getElementById('zefFields').hidden = verso.length > 0;
-  document.getElementById('zefFromFile').hidden = !verso.length;
+  document.getElementById('zefFields').hidden = !!verso;
+  document.getElementById('zefFromFile').hidden = !verso;
   const picked = document.getElementById('zefPicked');
-  picked.textContent = c ? c.label
-    : verso.length === 1 ? verso[0].split(/[\\/]/).pop()
-    : verso.length ? t('openlyrics.pickedMany', { count: String(verso.length) })
-    : t('openlyrics.nothingPicked');
-  picked.title = c ? c.entry : verso.length === 1 ? verso[0] : '';
-  document.getElementById('zefProgress').textContent = count > 1
-    ? t('zefania.progress', { index: String(_bibleImport.index + 1), count: String(count) }) : '';
+  picked.textContent = c ? c.label : verso ? verso.split(/[\\/]/).pop() : t('openlyrics.nothingPicked');
+  picked.title = c ? c.entry : verso;
   const nameInput = document.getElementById('zefName');
   const codeInput = document.getElementById('zefCode');
-  const taken = verso.length ? { name: false, code: '', invalid: false } : _bibleConflicts();
+  const taken = verso ? { name: false, code: '', invalid: false } : _bibleConflicts();
   nameInput.classList.toggle('error', taken.name);
   codeInput.classList.toggle('error', !!taken.code || taken.invalid);
-  const msg = _bibleImport.mixed ? t('zefania.mixed')
-    : taken.name && taken.code ? t('zefania.bothTaken')
+  const msg = taken.name && taken.code ? t('zefania.bothTaken')
     : taken.code ? t('zefania.codeTaken', { code: taken.code })
     : taken.name ? t('zefania.nameTaken', { name: nameInput.value.trim() })
     : taken.invalid ? t('zefania.codeInvalid')
@@ -758,27 +718,25 @@ function _renderBibleImport() {
   const importBtn = document.getElementById('zefImportBtn');
   const span = importBtn.querySelector('span');
   if (span) span.textContent = t(busy ? 'openlyrics.importing' : 'openlyrics.import');
-  importBtn.disabled = busy || (verso.length ? false : (!c || !nameInput.value.trim()
+  importBtn.disabled = busy || (verso ? false : (!c || !nameInput.value.trim()
     || !codeInput.value.trim() || taken.name || !!taken.code || taken.invalid));
   document.getElementById('zefPickBtn').disabled = busy;
-  const skipBtn = document.getElementById('zefSkipBtn');
-  skipBtn.hidden = count < 2;
-  skipBtn.disabled = busy;
 }
 
 async function runBibleImport() {
   const btn = document.getElementById('zefImportBtn');
   if (!btn || btn.disabled || !_bibleImport.open) return;
-  if (_bibleImport.verso.length) { await _runVersoBibleImport(); return; }
-  const c = _bibleImport.queue[_bibleImport.index];
-  if (!c) return;
+  const c = _bibleImport.candidate;
+  const verso = _bibleImport.verso;
+  if (!c && !verso) return;
   const name = document.getElementById('zefName').value.trim();
   const code = document.getElementById('zefCode').value.trim();
   _bibleImport.busy = true;
   _setZefStatus('', '');
   _renderBibleImport();
   try {
-    await apiImportZefania(c.source, c.entry, name, code);
+    if (verso) await apiImportContent('bibles', verso);
+    else await apiImportZefania(c.source, c.entry, name, code);
   } catch (err) {
     _setZefStatus(t('openlyrics.importError', { err: String(err) }), 'error');
     return;
@@ -786,32 +744,7 @@ async function runBibleImport() {
     _bibleImport.busy = false;
     _renderBibleImport();
   }
-  _bibleImport.imported++;
-  _bibleImport.bibles.push({ code, name });
-  await _nextBibleCandidate();
-}
-
-// Bibles au format Verso : une Bible par fichier, ajoutée sous le nom et le
-// code de son fichier. Si rien n'a pu être ajouté, l'erreur reste dans la
-// boîte ; sinon le bilan passe dans la modale « Bibles ».
-async function _runVersoBibleImport() {
-  const paths = _bibleImport.verso.slice();
-  _bibleImport.busy = true;
-  _setZefStatus('', '');
-  _renderBibleImport();
-  let lastErr = '';
-  for (const path of paths) {
-    try { await apiImportContent('bibles', path); _bibleImport.imported++; }
-    catch (err) { lastErr = String(err); }
-  }
-  _bibleImport.busy = false;
-  _renderBibleImport();
-  if (!_bibleImport.imported) {
-    _setZefStatus(t('settings.importError', { err: lastErr }), 'error');
-    return;
-  }
-  await _finishBibleImport();
-  if (lastErr) _setContentStatus(t('settings.importError', { err: lastErr }), 'error');
+  await _finishBibleImport(true);
 }
 
 document.getElementById('zefImportModal')?.addEventListener('input', e => {
