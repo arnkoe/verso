@@ -164,8 +164,7 @@ tauriEvent.listen('language-changed', e => {
 
 const CONTENT_KINDS = ['songbooks', 'bibles', 'pdf', 'images'];
 const CONTENT_FILTERS = {
-  // Format Verso ; les .json d'avant ce format restent acceptés.
-  songbooks: { name: 'Recueils', extensions: ['vsongs', 'json'] },
+  // Recueils : la boîte d'import a son propre filtre (Verso et OpenLyrics).
   // Bibles : seul le Zefania XML est proposé (le JSON déposé dans le dossier
   // reste lu, mais n'est pas annoncé).
   bibles:    { name: 'Zefania XML', extensions: ['xml', 'zip'] },
@@ -193,8 +192,6 @@ async function manageContent(kind) {
   _contentKind = kind;
   document.getElementById('contentModalTitle').textContent = t(CONTENT_TITLE_KEY[kind]);
   _setContentStatus('', '');
-  const importBtn = document.getElementById('contentImportBtn');
-  if (importBtn) importBtn.hidden = kind !== 'songbooks';
   const list = document.getElementById('contentModalList');
   list.innerHTML = `<li class="content-mgr-empty">${esc(t('list.loading'))}</li>`;
   document.getElementById('contentModal').hidden = false;
@@ -287,8 +284,9 @@ async function _importPaths(paths) {
 
 async function addCurrentContent() {
   if (!_contentKind) return;
-  // Bibles : « Ajouter » ouvre directement la boîte d'import, qui porte le
-  // choix du fichier.
+  // Recueils et Bibles : « Ajouter » ouvre directement la boîte d'import, qui
+  // porte le choix des fichiers.
+  if (_contentKind === 'songbooks') { await openOpenLyricsImport(); return; }
   if (_contentKind === 'bibles') { await openBibleImport(); return; }
   let selected;
   try {
@@ -423,10 +421,24 @@ async function _exportContent(btn) {
 
 // ─── OPENLYRICS ─────────────────────────────────────────────────────────────
 
-// Import : une seule boîte, vide à l'ouverture. « Importer » reste inactif
-// tant qu'aucun fichier n'est choisi, que le nom ou le code manque, ou qu'un
-// recueil porte déjà ce nom ou ce code. L'import crée toujours un recueil.
+// Import : une seule boîte, vide à l'ouverture, ouverte par « Ajouter ». Elle
+// accepte le format Verso (.vsongs, ou .json d'avant ce format) ou
+// OpenLyrics (.xml, .zip), pas les deux à la fois.
+// - Verso : chaque fichier est un recueil, qui garde son nom et son code ;
+//   les champs Nom et Code sont masqués (même règle que l'ancien « Ajouter »).
+// - OpenLyrics : « Importer » reste inactif tant que le nom ou le code manque,
+//   ou qu'un recueil porte déjà ce nom ou ce code. L'import crée toujours un
+//   recueil.
 const _olImport = { open: false, paths: [], books: [], busy: false };
+const _VERSO_SONGBOOK_EXTS = ['vsongs', 'json'];
+
+// Format des fichiers choisis : 'verso', 'openlyrics', 'mixed' ou '' (aucun).
+function _olFormat() {
+  const paths = _olImport.paths;
+  if (!paths.length) return '';
+  const verso = paths.filter(p => _VERSO_SONGBOOK_EXTS.includes(p.split('.').pop().toLowerCase())).length;
+  return verso === paths.length ? 'verso' : verso ? 'mixed' : 'openlyrics';
+}
 
 async function openOpenLyricsImport() {
   const modal = document.getElementById('olImportModal');
@@ -476,14 +488,19 @@ function _renderOpenLyricsImport() {
   const errorLine = document.getElementById('olError');
   const importBtn = document.getElementById('olImportBtn');
   const paths = _olImport.paths;
+  const format = _olFormat();
+  const verso = format === 'verso';
+  document.getElementById('olFields').hidden = verso;
+  document.getElementById('olFromFile').hidden = !verso;
   picked.textContent = !paths.length ? t('openlyrics.nothingPicked')
     : paths.length === 1 ? paths[0].split(/[\\/]/).pop()
     : t('openlyrics.pickedMany', { count: String(paths.length) });
   picked.title = paths.length === 1 ? paths[0] : '';
-  const taken = _olConflicts();
+  const taken = verso ? { name: false, code: '' } : _olConflicts();
   nameInput.classList.toggle('error', taken.name);
   codeInput.classList.toggle('error', !!taken.code);
-  const msg = taken.name && taken.code ? t('openlyrics.bothTaken')
+  const msg = format === 'mixed' ? t('openlyrics.mixed')
+    : taken.name && taken.code ? t('openlyrics.bothTaken')
     : taken.code ? t('openlyrics.codeTaken', { code: taken.code })
     : taken.name ? t('openlyrics.nameTaken', { name: nameInput.value.trim() })
     : '';
@@ -491,8 +508,8 @@ function _renderOpenLyricsImport() {
   errorLine.hidden = !msg;
   const span = importBtn.querySelector('span');
   if (span) span.textContent = t(_olImport.busy ? 'openlyrics.importing' : 'openlyrics.import');
-  importBtn.disabled = _olImport.busy || !paths.length || !nameInput.value.trim()
-    || !codeInput.value.trim() || taken.name || !!taken.code;
+  importBtn.disabled = _olImport.busy || !paths.length || format === 'mixed'
+    || (!verso && (!nameInput.value.trim() || !codeInput.value.trim() || taken.name || !!taken.code));
   document.getElementById('olPickBtn').disabled = _olImport.busy;
 }
 
@@ -501,7 +518,7 @@ async function pickOpenLyricsFiles() {
   try {
     selected = await window.__TAURI__.dialog.open({
       multiple: true,
-      filters: [{ name: 'OpenLyrics', extensions: ['xml', 'zip'] }],
+      filters: [{ name: 'Verso, OpenLyrics', extensions: ['vsongs', 'json', 'xml', 'zip'] }],
     });
   } catch (_) { return; }
   if (!selected) return;
@@ -513,6 +530,7 @@ async function pickOpenLyricsFiles() {
 async function runOpenLyricsImport() {
   const btn = document.getElementById('olImportBtn');
   if (!btn || btn.disabled) return;
+  if (_olFormat() === 'verso') { await _runVersoSongbookImport(); return; }
   const name = document.getElementById('olName').value.trim();
   const code = document.getElementById('olCode').value.trim();
   _olImport.busy = true;
@@ -538,6 +556,34 @@ async function runOpenLyricsImport() {
   await refreshContentList();
   await _notifyContentChanged('songbooks');
   _setContentStatus(msg, 'ok');
+}
+
+// Recueils au format Verso : un recueil par fichier, ajouté comme par l'ancien
+// « Ajouter » (un recueil de même code est remplacé). Si rien n'a pu être
+// ajouté, l'erreur reste dans la boîte ; sinon le bilan passe dans la modale
+// « Recueils ».
+async function _runVersoSongbookImport() {
+  const paths = _olImport.paths.slice();
+  _olImport.busy = true;
+  _setOlStatus('', '');
+  _renderOpenLyricsImport();
+  let ok = 0;
+  let lastErr = '';
+  for (const path of paths) {
+    try { await apiImportContent('songbooks', path); ok++; }
+    catch (err) { lastErr = String(err); }
+  }
+  _olImport.busy = false;
+  _renderOpenLyricsImport();
+  if (!ok) {
+    _setOlStatus(t('settings.importError', { err: lastErr }), 'error');
+    return;
+  }
+  closeOpenLyricsImport();
+  await refreshContentList();
+  await _notifyContentChanged('songbooks');
+  if (lastErr) _setContentStatus(t('settings.importError', { err: lastErr }), 'error');
+  else _setContentStatus(t('settings.imported', { count: String(ok) }), 'ok');
 }
 
 document.getElementById('olImportModal')?.addEventListener('input', e => {
