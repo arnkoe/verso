@@ -37,4 +37,16 @@
     <xhtml:link rel="alternate" hreflang="fr" href="https://verso.akurba.com/fr/privacy.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://verso.akurba.com/privacy.html"/>
   </url>
+  <url>
+    <loc>https://verso.akurba.com/contact.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://verso.akurba.com/contact.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://verso.akurba.com/fr/contact.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://verso.akurba.com/contact.html"/>
+  </url>
+  <url>
+    <loc>https://verso.akurba.com/fr/contact.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://verso.akurba.com/contact.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://verso.akurba.com/fr/contact.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://verso.akurba.com/contact.html"/>
+  </url>
 </urlset>

@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Contact the Verso author</title>
+  <meta name="description" content="Ask a question about Verso, report a problem or suggest an idea. Your message goes straight to the author.">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="canonical" href="https://verso.akurba.com/contact.html">
+  <link rel="alternate" hreflang="en" href="https://verso.akurba.com/contact.html">
+  <link rel="alternate" hreflang="fr" href="https://verso.akurba.com/fr/contact.html">
+  <link rel="alternate" hreflang="x-default" href="https://verso.akurba.com/contact.html">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..700&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="./">
+      <img src="icon.svg" alt="" width="34" height="34">
+      <span>Verso</span>
+    </a>
+    <nav class="nav">
+      <a href="./#download">Download</a>
+      <a href="guide.html">User guide</a>
+      <span class="lang" role="group" aria-label="Langue / Language">
+        <a href="fr/contact.html" hreflang="fr" lang="fr">FR</a>
+        <a href="./contact.html" hreflang="en" lang="en" aria-current="true">EN</a>
+      </span>
+    </nav>
+  </header>
+
+  <main class="contact">
+    <h1 class="guide-title">Contact</h1>
+    <p class="contact-lead">A question, a problem, an idea? Write to the author.</p>
+
+    <form class="contact-form" id="contact-form" action="feedback.php" method="post" enctype="multipart/form-data" novalidate>
+      <fieldset class="kinds">
+        <legend>Subject</legend>
+        <div class="kind-options">
+          <label><input type="radio" name="kind" value="question" checked> <span>Question</span></label>
+          <label><input type="radio" name="kind" value="bug"> <span>Problem</span></label>
+          <label><input type="radio" name="kind" value="idea"> <span>Idea</span></label>
+        </div>
+      </fieldset>
+
+      <div class="field">
+        <label for="cf-email">Email</label>
+        <input id="cf-email" name="email" type="email" autocomplete="email" maxlength="254" required>
+        <small>Only used to reply.</small>
+      </div>
+
+      <div class="field">
+        <label for="cf-message">Message</label>
+        <textarea id="cf-message" name="message" rows="8" maxlength="5000" required></textarea>
+      </div>
+
+      <div class="field">
+        <label for="cf-files">Attachments <span class="optional">(optional)</span></label>
+        <input id="cf-files" name="attachments[]" type="file" multiple
+               accept=".png,.jpg,.jpeg,.webp,.pdf,.txt,.log,.xml,.json,.vsongs,.vbible,.zip">
+      </div>
+
+      <div class="hp" aria-hidden="true">
+        <label for="cf-website">Website</label>
+        <input id="cf-website" name="website" type="text" tabindex="-1" autocomplete="off">
+      </div>
+
+      <div class="contact-actions">
+        <button class="button" type="submit">Send</button>
+        <p class="contact-status" id="contact-status" role="status" aria-live="polite"></p>
+      </div>
+    </form>
+  </main>
+
+  <footer class="bottom">
+    <div class="foot-main">
+      <div class="foot-brand">
+        <a class="brand" href="./">
+          <img src="icon.svg" alt="" width="28" height="28">
+          <span>Verso</span>
+        </a>
+        <p>Free software to project songs, Bible passages, PDFs and images during worship. For Windows and Mac.</p>
+      </div>
+      <nav class="foot-links" aria-label="Footer">
+        <ul>
+          <li><a href="https://github.com/arnkoe/verso/releases">Release notes</a></li>
+          <li><a href="https://github.com/arnkoe/verso">GitHub</a></li>
+          <li><a href="contact.html" aria-current="page">Contact</a></li>
+          <li><a href="privacy.html">Privacy</a></li>
+        </ul>
+      </nav>
+    </div>
+    <div class="foot-legal">
+      <span class="copyright">© <span id="year">2026</span> AKurba</span>
+    </div>
+  </footer>
+
+  <script src="contact.js"></script>
+</body>
+</html>

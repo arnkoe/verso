@@ -2,7 +2,7 @@
 
 Static download page for Verso, meant for https://verso.akurba.com.
 
-No build step: the pages, `style.css`, `app.js`, `guide.js`, `sitemap.xml`,
+No build step: the pages, `style.css`, `app.js`, `guide.js`, `contact.js`, `sitemap.xml`,
 `robots.txt`, the images and the icons are served as is. The user guide page
 loads `marked` and `DOMPurify` from cdnjs (pinned versions with SRI hashes). The only
 server-side file is `feedback.php` (see below).
@@ -47,15 +47,16 @@ point to either one:
 | Home | `/` (`index.html`) | `/fr/` (`fr/index.html`) |
 | User guide | `/guide.html` | `/fr/guide.html` |
 | Privacy policy | `/privacy.html` | `/fr/privacy.html` |
+| Contact | `/contact.html` | `/fr/contact.html` |
 
 The two versions of a page are plain HTML files with the same structure: edit
 both when changing the text or the layout. Pages under `fr/` reach the shared
 files with `../`. Each page declares its `canonical` URL and its
 `hreflang` alternates (English is also `x-default`). Only the strings built by
-JavaScript (download labels, file sizes, guide errors) are in `app.js` and
-`guide.js`, keyed by the page's `<html lang>`.
+JavaScript (download labels, file sizes, guide errors, contact form messages)
+are in `app.js`, `guide.js` and `contact.js`, keyed by the page's `<html lang>`.
 
-`sitemap.xml` lists the six pages with the same `hreflang` alternates, and
+`sitemap.xml` lists the eight pages with the same `hreflang` alternates, and
 `robots.txt` points to it. Add any new page to both the pages' `<head>` and
 the sitemap.
 
@@ -96,7 +97,7 @@ the Rust back end from the bundled songbooks and Bibles, then searches,
 selects and projects like an operator. It needs Chrome and `python3`, no npm
 dependency.
 
-## Bug reports and suggestions
+## Bug reports, suggestions and contact form
 
 The **Report a problem** and **Suggest an idea** links of the app's About
 window post a form to `https://verso.akurba.com/feedback.php`
@@ -105,7 +106,13 @@ CSP `connect-src` of `src-tauri/tauri.conf.json`). The script e-mails it to
 `verso@akurba.com` with PHP `mail()`, sender `verso@akurba.com` (covered by the
 domain's SPF and DKIM), `Reply-To` set to the user's address when given.
 
-Fields (multipart/form-data): `kind` (`bug` or `idea`), `message` (required,
+The website's contact page (`contact.html`, `fr/contact.html`) posts to the
+same script from `contact.js`, with `kind` set to `question`, `bug` or `idea`
+and `platform` set to `Website`. There the e-mail address is required, so
+that every message can be answered. The script checks the same attachment
+limits before sending and shows the result under the Send button.
+
+Fields (multipart/form-data): `kind` (`bug`, `idea` or `question`), `message` (required,
 5000 characters max), `email`, `version`, `platform`, `lang`,
 `attachments[]` (up to 5 files, 10 MB each and 20 MB in all) and `website`, a
 honeypot that must stay empty. Attachments must have one of the extensions

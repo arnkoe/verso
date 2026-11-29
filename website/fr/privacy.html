@@ -49,7 +49,7 @@
     </nav>
 
     <article class="guide">
-      <p>Dernière mise à jour&nbsp;: 29 novembre 2026.</p>
+      <p>Dernière mise à jour&nbsp;: 30 novembre 2026.</p>
       <p>Cette politique concerne Verso, le logiciel gratuit de projection de chants et de textes de la Bible pour macOS et Windows (publié sur le Microsoft Store sous le nom «&nbsp;Verso Projection&nbsp;»), ainsi que le site verso.akurba.com. Verso est édité par AKurba.</p>
 
       <h2 id="en-bref">En bref</h2>
@@ -58,6 +58,7 @@
         <li>Il ne contient ni mesure d'audience, ni pistage, ni publicité, ni envoi automatique de rapports de plantage.</li>
         <li>Vos recueils, Bibles, images, PDF et réglages restent sur votre ordinateur.</li>
         <li>L'application ne se connecte que pour rechercher les mises à jour et, si vous le décidez, pour envoyer un signalement ou une suggestion.</li>
+        <li>Le formulaire de contact du site n'envoie votre message que quand vous cliquez sur Envoyer.</li>
         <li>Rien n'est vendu ni partagé à des fins commerciales.</li>
       </ul>
 
@@ -76,8 +77,9 @@
         <li>les fichiers que vous joignez, le cas échéant (5 au plus, par exemple des captures d'écran ou un recueil)&nbsp;;</li>
         <li>la version de Verso, le nom de votre système (macOS ou Windows) et la langue de l'interface.</li>
       </ul>
-      <p>Rien d'autre de votre ordinateur n'est inclus. Pour limiter les abus, le serveur compte les envois par adresse IP sur la dernière heure, à partir d'une empreinte irréversible de l'adresse et non de l'adresse elle-même.</p>
-      <p>Les messages ne sont conservés dans la boîte de réception du développeur que le temps utile au suivi d'un problème ou d'une idée, et ne sont transmis à personne. Vous pouvez demander à tout moment la suppression d'un message que vous avez envoyé (voir <a href="#contact">Contact</a>).</p>
+      <p>Rien d'autre de votre ordinateur n'est inclus. Le <a href="contact.html">formulaire de contact</a> du site passe par le même serveur&nbsp;: il envoie l'objet choisi, votre message, votre adresse e-mail (obligatoire dans ce formulaire), vos pièces jointes et la langue de la page.</p>
+      <p>Pour limiter les abus, le serveur compte les envois par adresse IP sur la dernière heure, à partir d'une empreinte irréversible de l'adresse et non de l'adresse elle-même.</p>
+      <p>Les messages ne sont conservés dans la boîte de réception du développeur que le temps utile au suivi d'une question, d'un problème ou d'une idée, et ne sont transmis à personne. Vous pouvez demander à tout moment la suppression d'un message que vous avez envoyé (voir <a href="#contact">Contact</a>).</p>
 
       <h2 id="synchronisation">Synchronisation des recueils</h2>
       <p>Verso peut partager des recueils par un dépôt Git, mais uniquement sur les ordinateurs où cela a été configuré à la main avec un fichier <code>sync.json</code>. Sinon, cette fonction est inactive. Une fois configurée, Verso utilise le programme Git installé sur l'ordinateur pour télécharger et publier les recueils vers le dépôt indiqué dans ce fichier, avec les identifiants enregistrés par le système&nbsp;; les modifications publiées portent le nom de l'ordinateur. Verso n'enregistre jamais lui-même ces identifiants.</p>
@@ -86,12 +88,13 @@
       <p>verso.akurba.com ne dépose aucun cookie et n'utilise aucune mesure d'audience. Pour fonctionner, ses pages chargent la police Figtree depuis Google Fonts, et&nbsp;:</p>
       <ul>
         <li>la page d'accueil interroge l'API de GitHub pour connaître la dernière version et relier les boutons de téléchargement&nbsp;;</li>
-        <li>le mode d'emploi charge deux bibliothèques depuis cdnjs (Cloudflare) et son texte depuis GitHub.</li>
+        <li>le mode d'emploi charge deux bibliothèques depuis cdnjs (Cloudflare) et son texte depuis GitHub&nbsp;;</li>
+        <li>la page de contact n'envoie votre message qu'au serveur de ce site, et seulement quand vous cliquez sur Envoyer (voir <a href="#signalements">Signalements et suggestions</a>).</li>
       </ul>
       <p>Ces services reçoivent votre adresse IP et les informations habituelles du navigateur quand celui-ci les contacte. Comme pour tout site, l'hébergeur peut conserver des journaux de serveur standard (adresse IP, date, page demandée) pour la sécurité et la maintenance.</p>
 
       <h2 id="contact">Contact et modifications</h2>
-      <p>Pour toute question sur cette politique, ou pour demander la suppression d'un message, utilisez le formulaire <strong>Signaler un problème</strong> de la fenêtre À propos de Verso, ou écrivez à <a href="mailto:verso@akurba.com">verso@akurba.com</a>, l'adresse indiquée dans cette fenêtre.</p>
+      <p>Pour toute question sur cette politique, ou pour demander la suppression d'un message, utilisez le <a href="contact.html">formulaire de contact</a>, le formulaire <strong>Signaler un problème</strong> de la fenêtre À propos de Verso, ou écrivez à <a href="mailto:verso@akurba.com">verso@akurba.com</a>, l'adresse indiquée dans cette fenêtre.</p>
       <p>Si Verso venait à envoyer d'autres données, cette page serait mise à jour avant la publication de la version concernée, et la date ci-dessus changerait.</p>
     </article>
   </main>
@@ -109,6 +112,7 @@
         <ul>
           <li><a href="https://github.com/arnkoe/verso/releases">Notes de version</a></li>
           <li><a href="https://github.com/arnkoe/verso">GitHub</a></li>
+          <li><a href="contact.html">Contact</a></li>
           <li><a href="privacy.html" aria-current="page">Confidentialité</a></li>
         </ul>
       </nav>

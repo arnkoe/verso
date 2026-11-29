@@ -49,7 +49,7 @@
     </nav>
 
     <article class="guide">
-      <p>Last updated: November 29, 2026.</p>
+      <p>Last updated: November 30, 2026.</p>
       <p>This policy covers Verso, the free song and Bible projection software for macOS and Windows (published on the Microsoft Store as “Verso Projection”), and the website verso.akurba.com. Verso is published by AKurba.</p>
 
       <h2 id="summary">In short</h2>
@@ -58,6 +58,7 @@
         <li>It contains no analytics, no tracking, no advertising and no crash reporting.</li>
         <li>Your songbooks, Bibles, images, PDFs and settings stay on your computer.</li>
         <li>The app only goes online to check for updates and, when you choose to, to send a report or a suggestion.</li>
+        <li>The website’s contact form sends your message only when you click Send.</li>
         <li>Nothing is sold or shared for marketing.</li>
       </ul>
 
@@ -76,8 +77,9 @@
         <li>the files you attach, if any (up to 5, for example screenshots or a songbook);</li>
         <li>the Verso version, the name of your system (macOS or Windows) and the interface language.</li>
       </ul>
-      <p>Nothing else from your computer is included. To limit abuse, the server counts submissions per IP address over the last hour, using a one-way hash of the address rather than the address itself.</p>
-      <p>Messages are kept in the developer’s mailbox only as long as they are useful to follow up on a problem or an idea, and are not shared with anyone. You can ask for a message you sent to be deleted at any time (see <a href="#contact">Contact</a>).</p>
+      <p>Nothing else from your computer is included. The website’s <a href="contact.html">contact form</a> uses the same server: it sends the subject you choose, your message, your e-mail address (required there), your attachments and the page language.</p>
+      <p>To limit abuse, the server counts submissions per IP address over the last hour, using a one-way hash of the address rather than the address itself.</p>
+      <p>Messages are kept in the developer’s mailbox only as long as they are useful to follow up on a question, a problem or an idea, and are not shared with anyone. You can ask for a message you sent to be deleted at any time (see <a href="#contact">Contact</a>).</p>
 
       <h2 id="sync">Songbook sync</h2>
       <p>Verso can share songbooks through a Git repository, but only on computers where this has been set up by hand with a <code>sync.json</code> file. It is off otherwise. When set up, Verso uses the Git program installed on the computer to download and publish songbooks to the repository named in that file, with the credentials stored by the system; published changes are labeled with the computer’s name. Verso itself never stores these credentials.</p>
@@ -86,12 +88,13 @@
       <p>verso.akurba.com sets no cookies and uses no analytics. To work, its pages load the Figtree font from Google Fonts, and:</p>
       <ul>
         <li>the home page asks the GitHub API for the latest release, to link the download buttons;</li>
-        <li>the user guide loads two libraries from cdnjs (Cloudflare) and the guide text from GitHub.</li>
+        <li>the user guide loads two libraries from cdnjs (Cloudflare) and the guide text from GitHub;</li>
+        <li>the contact page sends your message to this website’s own server only when you click Send (see <a href="#feedback">Reports and suggestions</a>).</li>
       </ul>
       <p>These services receive your IP address and standard browser details when your browser contacts them. As on any website, the hosting provider may keep standard server logs (IP address, date, page requested) for security and maintenance.</p>
 
       <h2 id="contact">Contact and changes</h2>
-      <p>For any question about this policy, or to ask for a message to be deleted, use the <strong>Report a problem</strong> form in Verso’s About window, or write to <a href="mailto:verso@akurba.com">verso@akurba.com</a>, the address shown in that window.</p>
+      <p>For any question about this policy, or to ask for a message to be deleted, use the <a href="contact.html">contact form</a>, the <strong>Report a problem</strong> form in Verso’s About window, or write to <a href="mailto:verso@akurba.com">verso@akurba.com</a>, the address shown in that window.</p>
       <p>If Verso starts sending other data, this page will be updated before that version is released, and the date above will change.</p>
     </article>
   </main>
@@ -109,6 +112,7 @@
         <ul>
           <li><a href="https://github.com/arnkoe/verso/releases">Release notes</a></li>
           <li><a href="https://github.com/arnkoe/verso">GitHub</a></li>
+          <li><a href="contact.html">Contact</a></li>
           <li><a href="privacy.html" aria-current="page">Privacy</a></li>
         </ul>
       </nav>

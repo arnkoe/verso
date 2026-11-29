@@ -1,12 +1,14 @@
 <?php
 // Receives bug reports and suggestions sent from the Verso app (About panel)
-// and forwards them by e-mail. Deployed with the website on verso.akurba.com.
+// and messages from the website contact form (contact.html), and forwards
+// them by e-mail. Deployed with the website on verso.akurba.com.
 //
 // Request: POST multipart/form-data with
-//   kind        "bug" or "idea"
+//   kind        "bug", "idea" or "question" (website contact form)
 //   message     free text, required
 //   email       optional, used as Reply-To
-//   version     app version, platform: OS name, lang: interface language
+//   version     app version, platform: OS name ("Website" from the contact
+//               form), lang: interface language
 //   attachments[]  up to 5 files: images (PNG, JPEG, WebP), PDF, text, XML,
 //               JSON, Verso files (.vsongs, .vbible) or ZIP
 //   website     honeypot, must stay empty
@@ -120,7 +122,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') reply(405, 'method');
 // Bots fill every field; pretend it worked so they do not retry.
 if (field('website', 200) !== '') reply(200);
 
-$kind = field('kind', 10) === 'idea' ? 'idea' : 'bug';
+$kind = match (field('kind', 10)) { 'idea' => 'idea', 'question' => 'question', default => 'bug' };
 $message = field('message', MAX_MESSAGE);
 if ($message === '') reply(400, 'empty');
 
@@ -159,7 +161,7 @@ if (!withinLimit('day', MAX_PER_DAY, 86400) || !withinLimit('ip:' . $ip, MAX_PER
     reply(429, 'rate');
 }
 
-$label = $kind === 'idea' ? 'Suggestion' : 'Bug';
+$label = ['bug' => 'Bug', 'idea' => 'Suggestion', 'question' => 'Question'][$kind];
 $summary = oneLine(mb_substr(strtok($message, "\n") ?: $message, 0, 60));
 $subject = "[Verso] $label: $summary";
 
