@@ -1,3 +1,4 @@
+<?php $lang = 'en'; $page = 'guide'; ?>
 <!doctype html>
 <html lang="en">
 <head>
@@ -17,20 +18,7 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="top">
-    <a class="brand" href="./">
-      <img src="icon.svg" alt="" width="34" height="34">
-      <span>Verso</span>
-    </a>
-    <nav class="nav">
-      <a href="./#download">Download</a>
-      <a href="guide.html" aria-current="page">User guide</a>
-      <span class="lang" role="group" aria-label="Langue / Language">
-        <a href="fr/guide.html" hreflang="fr" lang="fr">FR</a>
-        <a href="./guide.html" hreflang="en" lang="en" aria-current="true">EN</a>
-      </span>
-    </nav>
-  </header>
+  <?php include __DIR__ . '/_partials/header.php'; ?>
 
   <main class="guide-layout">
     <h1 class="guide-title">User guide</h1>
@@ -50,28 +38,7 @@
     </article>
   </main>
 
-  <footer class="bottom">
-    <div class="foot-main">
-      <div class="foot-brand">
-        <a class="brand" href="./">
-          <img src="icon.svg" alt="" width="28" height="28">
-          <span>Verso</span>
-        </a>
-        <p>Free software to project songs, Bible passages, PDFs and images during worship. For Windows and Mac.</p>
-      </div>
-      <nav class="foot-links" aria-label="Footer">
-        <ul>
-          <li><a href="https://github.com/arnkoe/verso/releases">Release notes</a></li>
-          <li><a href="https://github.com/arnkoe/verso">GitHub</a></li>
-          <li><a href="contact.html">Contact</a></li>
-          <li><a href="privacy.html">Privacy</a></li>
-        </ul>
-      </nav>
-    </div>
-    <div class="foot-legal">
-      <span class="copyright">© <span id="year">2026</span> AKurba</span>
-    </div>
-  </footer>
+  <?php include __DIR__ . '/_partials/footer.php'; ?>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/15.0.12/marked.min.js" integrity="sha384-948ahk4ZmxYVYOc+rxN1H2gM1EJ2Duhp7uHtZ4WSLkV4Vtx5MUqnV+l7u9B+jFv+" crossorigin="anonymous"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.2.6/purify.min.js" integrity="sha384-JEyTNhjM6R1ElGoJns4U2Ln4ofPcqzSsynQkmEc/KGy6336qAZl70tDLufbkla+3" crossorigin="anonymous"></script>

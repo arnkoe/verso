@@ -1,3 +1,4 @@
+<?php $lang = 'fr'; $page = 'index'; ?>
 <!doctype html>
 <html lang="fr">
 <head>
@@ -23,20 +24,7 @@
   <link rel="stylesheet" href="../style.css">
 </head>
 <body>
-  <header class="top">
-    <a class="brand" href="./">
-      <img src="../icon.svg" alt="" width="34" height="34">
-      <span>Verso</span>
-    </a>
-    <nav class="nav">
-      <a href="#telecharger">Télécharger</a>
-      <a href="guide.html">Mode d'emploi</a>
-      <span class="lang" role="group" aria-label="Langue / Language">
-        <a href="./" hreflang="fr" lang="fr" aria-current="true">FR</a>
-        <a href="../" hreflang="en" lang="en">EN</a>
-      </span>
-    </nav>
-  </header>
+  <?php include __DIR__ . '/../_partials/header.php'; ?>
 
   <main>
     <section class="hero">
@@ -181,28 +169,7 @@
     </section>
   </main>
 
-  <footer class="bottom">
-    <div class="foot-main">
-      <div class="foot-brand">
-        <a class="brand" href="./">
-          <img src="../icon.svg" alt="" width="28" height="28">
-          <span>Verso</span>
-        </a>
-        <p>Logiciel gratuit pour projeter chants, textes de la Bible, PDF et images pendant le culte. Pour Windows et Mac.</p>
-      </div>
-      <nav class="foot-links" aria-label="Pied de page">
-        <ul>
-          <li><a href="https://github.com/arnkoe/verso/releases">Notes de version</a></li>
-          <li><a href="https://github.com/arnkoe/verso">GitHub</a></li>
-          <li><a href="contact.html">Contact</a></li>
-          <li><a href="privacy.html">Confidentialité</a></li>
-        </ul>
-      </nav>
-    </div>
-    <div class="foot-legal">
-      <span class="copyright">© <span id="year">2026</span> AKurba</span>
-    </div>
-  </footer>
+  <?php include __DIR__ . '/../_partials/footer.php'; ?>
 
   <script src="../app.js"></script>
 </body>

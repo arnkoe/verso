@@ -2,10 +2,33 @@
 
 Static download page for Verso, meant for https://verso.akurba.com.
 
-No build step: the pages, `style.css`, `app.js`, `guide.js`, `contact.js`, `sitemap.xml`,
+No build step: `style.css`, `app.js`, `guide.js`, `contact.js`, `sitemap.xml`,
 `robots.txt`, the images and the icons are served as is. The user guide page
-loads `marked` and `DOMPurify` from cdnjs (pinned versions with SRI hashes). The only
-server-side file is `feedback.php` (see below).
+loads `marked` and `DOMPurify` from cdnjs (pinned versions with SRI hashes).
+The pages are PHP files that only include the shared header and footer (see
+[Pages, header and footer](#pages-header-and-footer)); `feedback.php` handles
+the forms (see below).
+
+## Pages, header and footer
+
+Each page is a `.php` file served at its `.html` URL: `guide.html` runs
+`guide.php`. The site header and footer are written once, in
+`_partials/header.php` and `_partials/footer.php`, for both languages. A page
+starts by naming its language and itself, then includes them:
+
+```php
+<?php $lang = 'fr'; $page = 'guide'; ?>
+...
+  <?php include __DIR__ . '/../_partials/header.php'; ?>
+```
+
+`$lang` is `en` or `fr`; `$page` is `index`, `guide`, `contact` or `privacy`.
+From these the partials build the relative paths, the link to the same page in
+the other language and the `aria-current` marks. Change the header or the
+footer only in `_partials/`.
+
+`.htaccess` maps the `.html` URLs to the `.php` files, makes `index.php` the
+directory index and refuses direct requests to `_partials/`.
 
 ## Test locally before deploying
 
@@ -16,10 +39,12 @@ https://verso.test (certificate in `/opt/homebrew/etc/httpd/certs/`,
 `/etc/hosts` entry for `verso.test`). Edits are live: save, reload the page,
 check, then deploy.
 
-Without Apache:
+Without Apache, from the repository root, use PHP's built-in server with the
+router that stands in for `.htaccess` (a plain static server such as
+`python3 -m http.server` would send the PHP code instead of running it):
 
 ```bash
-python3 -m http.server 4180 --bind 127.0.0.1 --directory website
+php -S 127.0.0.1:4180 -t website scripts/website-router.php
 ```
 
 Then open http://127.0.0.1:4180.
@@ -44,13 +69,14 @@ point to either one:
 
 | Page | English | French |
 | --- | --- | --- |
-| Home | `/` (`index.html`) | `/fr/` (`fr/index.html`) |
-| User guide | `/guide.html` | `/fr/guide.html` |
-| Privacy policy | `/privacy.html` | `/fr/privacy.html` |
-| Contact | `/contact.html` | `/fr/contact.html` |
+| Home | `/` (`index.php`) | `/fr/` (`fr/index.php`) |
+| User guide | `/guide.html` (`guide.php`) | `/fr/guide.html` (`fr/guide.php`) |
+| Privacy policy | `/privacy.html` (`privacy.php`) | `/fr/privacy.html` (`fr/privacy.php`) |
+| Contact | `/contact.html` (`contact.php`) | `/fr/contact.html` (`fr/contact.php`) |
 
-The two versions of a page are plain HTML files with the same structure: edit
-both when changing the text or the layout. Pages under `fr/` reach the shared
+The two versions of a page have the same structure: edit both when changing
+their text or layout (the header and footer are shared, see above). Pages
+under `fr/` reach the shared
 files with `../`. Each page declares its `canonical` URL and its
 `hreflang` alternates (English is also `x-default`). Only the strings built by
 JavaScript (download labels, file sizes, guide errors, contact form messages)
@@ -67,7 +93,7 @@ and the guide's sections follow each README's headings).
 
 ## How the user guide works
 
-`guide.html` and `fr/guide.html` are the user guide. `guide.js` fetches
+`guide.php` and `fr/guide.php` are the user guide. `guide.js` fetches
 `README.md` or `README.fr.md` from the `master` branch on `raw.githubusercontent.com`, renders it
 with `marked`, sanitizes it with `DOMPurify` and builds the table of contents
 from its `##` and `###` headings. Every push to `master` that changes the README
@@ -106,7 +132,7 @@ CSP `connect-src` of `src-tauri/tauri.conf.json`). The script e-mails it to
 `verso@akurba.com` with PHP `mail()`, sender `verso@akurba.com` (covered by the
 domain's SPF and DKIM), `Reply-To` set to the user's address when given.
 
-The website's contact page (`contact.html`, `fr/contact.html`) posts to the
+The website's contact page (`contact.php`, `fr/contact.php`) posts to the
 same script from `contact.js`, with `kind` set to `question`, `bug` or `idea`
 and `platform` set to `Website`. There the e-mail address is required, so
 that every message can be answered. The script checks the same attachment
@@ -148,10 +174,14 @@ redirects to HTTPS (cPanel "Force HTTPS Redirect").
 To publish a change to the site, from the repository root:
 
 ```bash
-rsync -rtv --exclude README.md website/ akurba:projects/verso/
+rsync -rtv --exclude README.md --exclude .htaccess website/ akurba:projects/verso/
 ```
 
 `-rt` (not `-a`) leaves the folder's permissions alone: like the other
 projects it is `750`, group `nobody`. Do not pass `--delete`: the folder also holds files generated by cPanel
 (`.htaccess`, `.user.ini`, `php.ini`, `cgi-bin`). New Verso releases do not
 need a redeploy.
+
+The server's `.htaccess` belongs to cPanel, hence `--exclude .htaccess`: the
+rules of `website/.htaccess` are copied into it by hand, once, and again only
+if they change. Without them every `.html` URL returns 404.

@@ -1,0 +1,7 @@
+# Verso pages: each page is a PHP file (shared header and footer in
+# _partials/) served at its .html URL, so guide.html runs guide.php.
+# On the server these lines go into the cPanel .htaccess (see README.md).
+DirectoryIndex index.php index.html
+RewriteEngine On
+RewriteRule ^_partials/ - [F]
+RewriteRule ^(.+)\.html$ $1.php [L]

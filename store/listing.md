@@ -5,8 +5,8 @@ Contenu à saisir dans Partner Center (produit « Application MSIX ou PWA », ID
 doit être remplie dans les deux langues (Store listings → ajouter les deux
 langues, puis remplir chacune).
 
-Sources : `README.md`, `README.fr.md`, `website/index.html`,
-`website/fr/index.html`, et le code (`src-tauri/`, `src/`). Aucune fonctionnalité
+Sources : `README.md`, `README.fr.md`, `website/index.php`,
+`website/fr/index.php`, et le code (`src-tauri/`, `src/`). Aucune fonctionnalité
 n'est inventée. Les limites indiquées entre parenthèses sont celles de Partner
 Center ; les longueurs ont été vérifiées par script.
 
