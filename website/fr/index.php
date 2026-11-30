@@ -166,15 +166,53 @@
       </div>
     </section>
 
-    <section class="feedback" aria-labelledby="fb-title">
+    <section class="feedback" id="contact" aria-labelledby="fb-title">
       <h2 id="fb-title">Une question, un problème, une idée&nbsp;?</h2>
-      <p>Écrivez à l'auteur depuis la page de contact. Si Verso est installé, vous pouvez aussi ouvrir <strong>À propos de Verso</strong> depuis le menu <strong>Aide</strong>, puis cliquer sur <strong>Signaler un problème</strong> ou <strong>Suggérer une idée</strong>.</p>
-      <a class="button button-secondary" href="contact.html">Contacter l'auteur</a>
+      <p>Écrivez à l'auteur avec le formulaire ci-dessous. Si Verso est installé, vous pouvez aussi ouvrir <strong>À propos de Verso</strong> depuis le menu <strong>Aide</strong>, puis cliquer sur <strong>Signaler un problème</strong> ou <strong>Suggérer une idée</strong>.</p>
+
+      <form class="contact-form" id="contact-form" action="../feedback.php" method="post" enctype="multipart/form-data" novalidate>
+        <fieldset class="kinds">
+          <legend>Objet</legend>
+          <div class="kind-options">
+            <label><input type="radio" name="kind" value="question" checked> <span>Question</span></label>
+            <label><input type="radio" name="kind" value="bug"> <span>Problème</span></label>
+            <label><input type="radio" name="kind" value="idea"> <span>Idée</span></label>
+          </div>
+        </fieldset>
+
+        <div class="field">
+          <label for="cf-email">Email</label>
+          <input id="cf-email" name="email" type="email" autocomplete="email" maxlength="254" required>
+          <small>Uniquement pour vous répondre.</small>
+        </div>
+
+        <div class="field">
+          <label for="cf-message">Message</label>
+          <textarea id="cf-message" name="message" rows="8" maxlength="5000" required></textarea>
+        </div>
+
+        <div class="field">
+          <label for="cf-files">Pièces jointes <span class="optional">(facultatif)</span></label>
+          <input id="cf-files" name="attachments[]" type="file" multiple
+                 accept=".png,.jpg,.jpeg,.webp,.pdf,.txt,.log,.xml,.json,.vsongs,.vbible,.zip">
+        </div>
+
+        <div class="hp" aria-hidden="true">
+          <label for="cf-website">Site web</label>
+          <input id="cf-website" name="website" type="text" tabindex="-1" autocomplete="off">
+        </div>
+
+        <div class="contact-actions">
+          <button class="button" type="submit">Envoyer</button>
+          <p class="contact-status" id="contact-status" role="status" aria-live="polite"></p>
+        </div>
+      </form>
     </section>
   </main>
 
   <?php include __DIR__ . '/../_partials/footer.php'; ?>
 
   <script src="../app.js"></script>
+  <script src="../contact.js"></script>
 </body>
 </html>

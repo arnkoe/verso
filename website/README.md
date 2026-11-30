@@ -22,13 +22,15 @@ starts by naming its language and itself, then includes them:
   <?php include __DIR__ . '/../_partials/header.php'; ?>
 ```
 
-`$lang` is `en` or `fr`; `$page` is `index`, `guide`, `contact` or `privacy`.
+`$lang` is `en` or `fr`; `$page` is `index`, `guide` or `privacy`.
 From these the partials build the relative paths, the link to the same page in
 the other language and the `aria-current` marks. Change the header or the
 footer only in `_partials/`.
 
 `.htaccess` maps the `.html` URLs to the `.php` files, makes `index.php` the
-directory index and refuses direct requests to `_partials/`.
+directory index, refuses direct requests to `_partials/` and redirects the
+former contact page (`/contact.html`, `/fr/contact.html`) to the home page's
+`#contact` form.
 
 ## Test locally before deploying
 
@@ -76,7 +78,6 @@ point to either one:
 | Home | `/` (`index.php`) | `/fr/` (`fr/index.php`) |
 | User guide | `/guide.html` (`guide.php`) | `/fr/guide.html` (`fr/guide.php`) |
 | Privacy policy | `/privacy.html` (`privacy.php`) | `/fr/privacy.html` (`fr/privacy.php`) |
-| Contact | `/contact.html` (`contact.php`) | `/fr/contact.html` (`fr/contact.php`) |
 
 The two versions of a page have the same structure: edit both when changing
 their text or layout (the header and footer are shared, see above). Pages
@@ -86,7 +87,7 @@ files with `../`. Each page declares its `canonical` URL and its
 JavaScript (download labels, file sizes, guide errors, contact form messages)
 are in `app.js`, `guide.js` and `contact.js`, keyed by the page's `<html lang>`.
 
-`sitemap.xml` lists the eight pages with the same `hreflang` alternates, and
+`sitemap.xml` lists the six pages with the same `hreflang` alternates, and
 `robots.txt` points to it. Add any new page to both the pages' `<head>` and
 the sitemap.
 
@@ -136,7 +137,8 @@ CSP `connect-src` of `src-tauri/tauri.conf.json`). The script e-mails it to
 `verso@akurba.com` with PHP `mail()`, sender `verso@akurba.com` (covered by the
 domain's SPF and DKIM), `Reply-To` set to the user's address when given.
 
-The website's contact page (`contact.php`, `fr/contact.php`) posts to the
+The contact form at the bottom of the home page (`#contact` in `index.php`
+and `fr/index.php`, also linked from the footer) posts to the
 same script from `contact.js`, with `kind` set to `question`, `bug` or `idea`
 and `platform` set to `Website`. There the e-mail address is required, so
 that every message can be answered. The script checks the same attachment

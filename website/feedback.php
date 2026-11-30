@@ -1,6 +1,6 @@
 <?php
 // Receives bug reports and suggestions sent from the Verso app (About panel)
-// and messages from the website contact form (contact.html), and forwards
+// and messages from the website contact form (home page), and forwards
 // them by e-mail. Deployed with the website on verso.akurba.com.
 //
 // Request: POST multipart/form-data with

@@ -3,6 +3,7 @@
 $fr = $lang === 'fr';
 $root = $fr ? '../' : '';
 $current = fn($p) => $page === $p ? ' aria-current="page"' : '';
+$contact = ($page === 'index' ? '' : './') . '#contact';
 ?>
 <footer class="bottom">
     <div class="foot-main">
@@ -19,7 +20,7 @@ $current = fn($p) => $page === $p ? ' aria-current="page"' : '';
         <ul>
           <li><a href="https://github.com/arnkoe/verso/releases"><?= $fr ? 'Notes de version' : 'Release notes' ?></a></li>
           <li><a href="https://github.com/arnkoe/verso">GitHub</a></li>
-          <li><a href="contact.html"<?= $current('contact') ?>>Contact</a></li>
+          <li><a href="<?= $contact ?>">Contact</a></li>
           <li><a href="privacy.html"<?= $current('privacy') ?>><?= $fr ? 'Confidentialité' : 'Privacy' ?></a></li>
         </ul>
       </nav>

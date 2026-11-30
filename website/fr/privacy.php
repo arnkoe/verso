@@ -64,7 +64,7 @@
         <li>les fichiers joints, le cas échéant (5 au plus, par exemple des captures d'écran ou un recueil)&nbsp;;</li>
         <li>la version de Verso, le nom du système (macOS ou Windows) et la langue de l'interface.</li>
       </ul>
-      <p>Rien d'autre de l'ordinateur n'est inclus. Le <a href="contact.html">formulaire de contact</a> du site passe par le même serveur&nbsp;: il envoie l'objet choisi, le message, l'adresse e-mail (obligatoire dans ce formulaire), les pièces jointes et la langue de la page.</p>
+      <p>Rien d'autre de l'ordinateur n'est inclus. Le <a href="./#contact">formulaire de contact</a> du site passe par le même serveur&nbsp;: il envoie l'objet choisi, le message, l'adresse e-mail (obligatoire dans ce formulaire), les pièces jointes et la langue de la page.</p>
       <p>Pour limiter les abus, le serveur compte les envois par adresse IP sur la dernière heure, à partir d'une empreinte irréversible de l'adresse et non de l'adresse elle-même.</p>
       <p>Les messages ne sont conservés dans la boîte de réception du développeur que le temps utile au suivi d'une question, d'un problème ou d'une idée, et ne sont transmis à personne. La suppression d'un message envoyé peut être demandée à tout moment (voir <a href="#contact">Contact</a>).</p>
 
@@ -76,12 +76,12 @@
       <ul>
         <li>la page d'accueil interroge l'API de GitHub pour connaître la dernière version et relier les boutons de téléchargement&nbsp;;</li>
         <li>le mode d'emploi charge deux bibliothèques depuis cdnjs (Cloudflare) et son texte depuis GitHub&nbsp;;</li>
-        <li>la page de contact n'envoie le message qu'au serveur de ce site, et seulement après un clic sur Envoyer (voir <a href="#signalements">Signalements et suggestions</a>).</li>
+        <li>le formulaire de contact de l'accueil n'envoie le message qu'au serveur de ce site, et seulement après un clic sur Envoyer (voir <a href="#signalements">Signalements et suggestions</a>).</li>
       </ul>
       <p>Ces services reçoivent l'adresse IP et les informations habituelles du navigateur quand celui-ci les contacte. Comme pour tout site, l'hébergeur peut conserver des journaux de serveur standard (adresse IP, date, page demandée) pour la sécurité et la maintenance.</p>
 
       <h2 id="contact">Contact et modifications</h2>
-      <p>Pour toute question sur cette politique, ou pour demander la suppression d'un message, trois voies sont possibles&nbsp;: le <a href="contact.html">formulaire de contact</a>, le formulaire <strong>Signaler un problème</strong> de la fenêtre À propos de Verso, ou l'adresse <a href="mailto:verso@akurba.com">verso@akurba.com</a> indiquée dans cette fenêtre.</p>
+      <p>Pour toute question sur cette politique, ou pour demander la suppression d'un message, trois voies sont possibles&nbsp;: le <a href="./#contact">formulaire de contact</a>, le formulaire <strong>Signaler un problème</strong> de la fenêtre À propos de Verso, ou l'adresse <a href="mailto:verso@akurba.com">verso@akurba.com</a> indiquée dans cette fenêtre.</p>
       <p>Si Verso venait à envoyer d'autres données, cette page serait mise à jour avant la publication de la version concernée, et la date ci-dessus changerait.</p>
     </article>
   </main>

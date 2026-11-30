@@ -64,7 +64,7 @@
         <li>the attached files, if any (up to 5, for example screenshots or a songbook);</li>
         <li>the Verso version, the name of the system (macOS or Windows) and the interface language.</li>
       </ul>
-      <p>Nothing else from the computer is included. The website’s <a href="contact.html">contact form</a> uses the same server: it sends the chosen subject, the message, the e-mail address (required there), the attachments and the page language.</p>
+      <p>Nothing else from the computer is included. The website’s <a href="./#contact">contact form</a> uses the same server: it sends the chosen subject, the message, the e-mail address (required there), the attachments and the page language.</p>
       <p>To limit abuse, the server counts submissions per IP address over the last hour, using a one-way hash of the address rather than the address itself.</p>
       <p>Messages are kept in the developer’s mailbox only as long as they are useful to follow up on a question, a problem or an idea, and are not shared with anyone. A message that has been sent can be deleted on request at any time (see <a href="#contact">Contact</a>).</p>
 
@@ -76,12 +76,12 @@
       <ul>
         <li>the home page asks the GitHub API for the latest release, to link the download buttons;</li>
         <li>the user guide loads two libraries from cdnjs (Cloudflare) and the guide text from GitHub;</li>
-        <li>the contact page sends the message to this website’s own server only when Send is clicked (see <a href="#feedback">Reports and suggestions</a>).</li>
+        <li>the contact form on the home page sends the message to this website’s own server only when Send is clicked (see <a href="#feedback">Reports and suggestions</a>).</li>
       </ul>
       <p>These services receive the IP address and standard browser details when the browser contacts them. As on any website, the hosting provider may keep standard server logs (IP address, date, page requested) for security and maintenance.</p>
 
       <h2 id="contact">Contact and changes</h2>
-      <p>For any question about this policy, or to ask for a message to be deleted, there are three routes: the <a href="contact.html">contact form</a>, the <strong>Report a problem</strong> form in Verso’s About window, or <a href="mailto:verso@akurba.com">verso@akurba.com</a>, the address shown in that window.</p>
+      <p>For any question about this policy, or to ask for a message to be deleted, there are three routes: the <a href="./#contact">contact form</a>, the <strong>Report a problem</strong> form in Verso’s About window, or <a href="mailto:verso@akurba.com">verso@akurba.com</a>, the address shown in that window.</p>
       <p>If Verso starts sending other data, this page will be updated before that version is released, and the date above will change.</p>
     </article>
   </main>

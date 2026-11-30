@@ -1,4 +1,4 @@
-// Contact form (contact.html, fr/contact.html): sends the message to
+// Contact form (home page, #contact): sends the message to
 // feedback.php, the same endpoint as the app's About window, and shows the
 // result without leaving the page.
 (function () {
@@ -34,9 +34,6 @@
   const MAX_FILES = 5;
   const MAX_FILE_BYTES = 10 * 1024 * 1024;
   const MAX_TOTAL_BYTES = 20 * 1024 * 1024;
-
-  const year = document.getElementById("year");
-  if (year) year.textContent = new Date().getFullYear();
 
   const form = document.getElementById("contact-form");
   if (!form) return;

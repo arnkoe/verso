@@ -1,6 +1,6 @@
 <?php
 // Site header, shared by every page. The page sets $lang ('en' or 'fr') and
-// $page ('index', 'guide', 'contact' or 'privacy') before including it.
+// $page ('index', 'guide' or 'privacy') before including it.
 $fr = $lang === 'fr';
 $root = $fr ? '../' : '';
 $file = $page === 'index' ? '' : "$page.html";

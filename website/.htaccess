@@ -4,4 +4,6 @@
 DirectoryIndex index.php index.html
 RewriteEngine On
 RewriteRule ^_partials/ - [F]
+# The contact form moved to the home page.
+RewriteRule ^(fr/)?contact\.html$ /$1#contact [R=301,NE,L]
 RewriteRule ^(.+)\.html$ $1.php [L]
