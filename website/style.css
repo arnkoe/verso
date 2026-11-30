@@ -328,6 +328,8 @@ kbd {
 .platforms span { color: var(--muted); }
 .platforms small { margin-top: 10px; color: var(--muted); font-size: .875rem; }
 .platforms small:empty { display: none; }
+.platforms-alt { margin: 16px 0 0; color: var(--muted); }
+.install-grid p { margin: 0 0 12px; }
 
 .install-title { font-size: 1.25rem; margin: 64px 0 10px; }
 .install-lead { max-width: 44em; margin: 0 0 32px; }

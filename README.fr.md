@@ -14,7 +14,7 @@ L'interface existe en **anglais** (par défaut) et en **français** ; vous pouve
 
 ## Installer Verso
 
-Le plus simple : allez sur **[verso.akurba.com](https://verso.akurba.com/fr/)** et cliquez sur le bouton de téléchargement, qui choisit le bon fichier pour votre ordinateur. Passez ensuite directement à l'étape 3.
+Le plus simple : allez sur **[verso.akurba.com](https://verso.akurba.com/fr/)** et cliquez sur le bouton de téléchargement, qui choisit la bonne option pour votre ordinateur. Sur Windows, il ouvre le **[Microsoft Store](https://apps.microsoft.com/detail/9NWQB0RHD7SQ)**, où Verso s'appelle **Verso Projection** : il s'installe sans avertissement et le Store le tient à jour. Sur Mac, il télécharge le bon fichier : passez ensuite directement à l'étape 3.
 
 Vous pouvez aussi télécharger les fichiers depuis GitHub :
 
@@ -28,7 +28,7 @@ Vous pouvez aussi télécharger les fichiers depuis GitHub :
 
 3. Ouvrez le fichier téléchargé, puis suivez les indications ci-dessous pour votre système.
 
-> Sur Windows, un avertissement inquiétant s'affiche au premier lancement de l'installateur. **C'est normal : ce n'est pas un virus.** Verso est un petit logiciel gratuit, qui n'a pas acheté le coûteux certificat de Microsoft. Cette étape ne se présente qu'une fois.
+> Sur Windows, un avertissement inquiétant s'affiche au premier lancement de l'installateur téléchargé depuis GitHub (pas avec le Microsoft Store). **C'est normal : ce n'est pas un virus.** Verso est un petit logiciel gratuit, qui n'a pas acheté le coûteux certificat de Microsoft. Cette étape ne se présente qu'une fois.
 
 ### Sur Windows
 

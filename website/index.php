@@ -139,16 +139,19 @@
         <p id="dl-meta">Free, for Windows (10 and 11) and Mac.</p>
       </div>
       <ul class="platforms">
-        <li><a data-asset="win" href="https://github.com/arnkoe/verso/releases/latest"><strong>Windows</strong><span>10 and 11</span><small data-size="win"></small></a></li>
-        <li><a data-asset="macArm" href="https://github.com/arnkoe/verso/releases/latest"><strong>Mac</strong><span>Apple chip (M1 and later)</span><small data-size="macArm"></small></a></li>
-        <li><a data-asset="macIntel" href="https://github.com/arnkoe/verso/releases/latest"><strong>Mac</strong><span>Intel processor</span><small data-size="macIntel"></small></a></li>
+        <li><a data-platform="win" href="https://apps.microsoft.com/detail/9NWQB0RHD7SQ"><strong>Windows</strong><span>10 and 11</span><small>Microsoft Store</small></a></li>
+        <li><a data-platform="macArm" data-asset="macArm" href="https://github.com/arnkoe/verso/releases/latest"><strong>Mac</strong><span>Apple chip (M1 and later)</span><small data-size="macArm"></small></a></li>
+        <li><a data-platform="macIntel" data-asset="macIntel" href="https://github.com/arnkoe/verso/releases/latest"><strong>Mac</strong><span>Intel processor</span><small data-size="macIntel"></small></a></li>
       </ul>
+      <p class="platforms-alt">Rather not use the Store? <a data-asset="win" href="https://github.com/arnkoe/verso/releases/latest">Download the Windows installer</a>.</p>
 
       <h3 class="install-title">First install</h3>
-      <p class="install-lead">The first time, Windows shows a warning. This is expected: Verso is free and does not have the paid Microsoft certificate. You only do this once; after that, updates install directly from within Verso.</p>
+      <p class="install-lead">From the Microsoft Store, Verso installs without any warning and the Store keeps it up to date. Otherwise, updates install directly from within Verso.</p>
       <div class="install-grid">
         <div>
           <h4>Windows</h4>
+          <p>On the Microsoft Store page, install Verso Projection: it then appears in the Start menu.</p>
+          <p>With the installer, Windows shows a warning the first time, because Verso does not have the paid Microsoft certificate:</p>
           <ol>
             <li>Open the downloaded file (it ends with <code>setup.exe</code>).</li>
             <li>If a blue window says “Windows protected your PC”, click <strong>More info</strong>.</li>

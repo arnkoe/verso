@@ -3,6 +3,9 @@
 
   var REPO = "arnkoe/verso";
   var RELEASES_URL = "https://github.com/" + REPO + "/releases/latest";
+  // Windows visitors are sent to the Microsoft Store (no SmartScreen warning,
+  // the Store installs updates); the GitHub installer stays as an alternative.
+  var STORE_URL = "https://apps.microsoft.com/detail/9NWQB0RHD7SQ";
 
   // Asset name patterns produced by .github/workflows/release.yml (tauri-action).
   var ASSETS = {
@@ -71,15 +74,19 @@
       var key = link.getAttribute("data-asset");
       var asset = urls[key];
       link.href = asset ? asset.browser_download_url : RELEASES_URL;
-      link.classList.toggle("recommended", key === platform);
       var size = document.querySelector('[data-size="' + key + '"]');
-      size.textContent = asset ? formatSize(asset.size) : "";
+      if (size) size.textContent = asset ? formatSize(asset.size) : "";
+    });
+
+    document.querySelectorAll("[data-platform]").forEach(function (link) {
+      link.classList.toggle("recommended", link.getAttribute("data-platform") === platform);
     });
 
     var primary = document.getElementById("primary-download");
     var label = document.getElementById("primary-label");
     label.textContent = LABELS[lang][platform || "generic"];
-    primary.href = platform && urls[platform] ? urls[platform].browser_download_url : RELEASES_URL;
+    if (platform === "win") primary.href = STORE_URL;
+    else primary.href = platform && urls[platform] ? urls[platform].browser_download_url : RELEASES_URL;
 
     var v = document.getElementById("version-line");
     v.textContent = release ? "Version " + release.tag_name.replace(/^verso-v/, "") : "";

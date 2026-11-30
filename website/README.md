@@ -57,6 +57,10 @@ links each button to the matching asset (`*_x64-setup.exe`, `*_aarch64.dmg`,
 therefore shows up on the site without redeploying it. If the API cannot be
 reached, every button falls back to the GitHub "latest release" page.
 
+The Windows card and, on Windows, the main button point to the Microsoft
+Store listing (Verso Projection, ID `9NWQB0RHD7SQ`) instead; the
+`setup.exe` stays available through the link below the cards.
+
 The visitor's system is detected to highlight the right file. Browsers do not
 expose a Mac's CPU type, so the page guesses from the GPU name and defaults to
 Apple Silicon. Phones and tablets get no recommendation, iPads included (iPadOS

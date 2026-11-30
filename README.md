@@ -14,7 +14,7 @@ The interface is available in **English** (the default) and **French**; you can 
 
 ## Installing Verso
 
-The simplest way: go to **[verso.akurba.com](https://verso.akurba.com)** and click the download button, which picks the right file for your computer. Then skip to step 3.
+The simplest way: go to **[verso.akurba.com](https://verso.akurba.com)** and click the download button, which picks the right option for your computer. On Windows, it opens the **[Microsoft Store](https://apps.microsoft.com/detail/9NWQB0RHD7SQ)**, where Verso is called **Verso Projection**: it installs without any warning and the Store keeps it up to date. On Mac, it downloads the right file: then skip to step 3.
 
 You can also download the files from GitHub:
 
@@ -28,7 +28,7 @@ You can also download the files from GitHub:
 
 3. Open the downloaded file, then follow the instructions below for your system.
 
-> On Windows, an alarming warning appears the first time you run the installer. **This is normal: it is not a virus.** Verso is a small, free program that has not bought Microsoft's expensive certificate. You only have to get past it once.
+> On Windows, an alarming warning appears the first time you run the installer downloaded from GitHub (not with the Microsoft Store). **This is normal: it is not a virus.** Verso is a small, free program that has not bought Microsoft's expensive certificate. You only have to get past it once.
 
 ### On Windows
 
