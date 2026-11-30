@@ -5,7 +5,9 @@
 // mock-tauri.js standing in for the Rust back end (real bundled songbooks and
 // Bibles), then driven like an operator would: search, select, project.
 //
-// Usage: node scripts/website-shots/shoot.mjs
+// Usage: node scripts/website-shots/shoot.mjs [shot...]
+//   With no argument every shot is taken; otherwise only the named ones
+//   (songs, edit, bible, pdf, content, slides; slides needs songs and bible).
 // Needs Google Chrome and python3 (static server). No npm dependency.
 
 import { spawn } from 'node:child_process';
@@ -26,6 +28,8 @@ const VERSION = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).ver
 const MOCK = readFileSync(join(HERE, 'mock-tauri.js'), 'utf8');
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+const ONLY = process.argv.slice(2);
+const want = name => !ONLY.length || ONLY.includes(name);
 
 // ─── Processes ──────────────────────────────────────────────────────────────
 
@@ -178,8 +182,11 @@ let songSlide, bibleSlides;
 for (const lang of ['fr', 'en']) {
   const pdfs = [{ filename: LABELS[lang], url: `/scripts/website-shots/build/announcements-${lang}.pdf` }];
 
+  let page;
+
   // Songs: search by words, open "À toi la gloire", project the first verse.
-  let page = await opPage(lang, { pdfs });
+  if (want('songs') || want('slides')) {
+  page = await opPage(lang, { pdfs });
   songSlide = await page.eval(HELPERS + `
     const input = $('#songSearchInput');
     const hit = () => $$('#songList .content-item').find(e => e.textContent.includes('À toi la gloire'));
@@ -190,10 +197,12 @@ for (const lang of ['fr', 'en']) {
     await until(() => $('#previewContent').textContent.trim());
     input.focus();
     return state.projection;`);
-  await page.shot(`songs-${lang}.webp`);
+  if (want('songs')) await page.shot(`songs-${lang}.webp`);
   await page.close();
+  }
 
   // Song editing: the same song, projected, then opened with the Edit button.
+  if (want('edit')) {
   page = await opPage(lang, { pdfs });
   await page.eval(HELPERS + `
     const input = $('#songSearchInput');
@@ -209,8 +218,10 @@ for (const lang of ['fr', 'en']) {
     area.setSelectionRange(0, 0);`);
   await page.shot(`edit-${lang}.webp`);
   await page.close();
+  }
 
   // Bible: type a reference, Enter, project John 3:16.
+  if (want('bible') || want('slides')) {
   page = await opPage(lang, { pdfs });
   bibleSlides = await page.eval(HELPERS + `
     $('#tabBible').click();
@@ -234,10 +245,12 @@ for (const lang of ['fr', 'en']) {
     await sleep(300);
     v16().scrollIntoView({ block: 'center' });
     return { lsg, drb };`);
-  await page.shot(`bible-${lang}.webp`);
+  if (want('bible')) await page.shot(`bible-${lang}.webp`);
   await page.close();
+  }
 
   // PDF: open the deck, project its first page.
+  if (want('pdf')) {
   page = await opPage(lang, { pdfs });
   await page.eval(HELPERS + `
     $('#tabPdf').click();
@@ -251,11 +264,53 @@ for (const lang of ['fr', 'en']) {
     await sleep(800);`);
   await page.shot(`pdf-${lang}.webp`);
   await page.close();
+  }
+
+  // Content: the Settings window, Songbooks manager open, Export menu unfolded.
+  // The window has a native title bar, drawn here like macOS draws it.
+  if (want('content')) {
+  page = await openPage({
+    url: ORIGIN + '/src/utility.html?window=settings', width: 680, height: 748, setup: opSetup(lang),
+  });
+  await page.eval(HELPERS + `
+    const bar = document.createElement('div');
+    bar.textContent = ${JSON.stringify(lang === 'fr' ? 'Réglages' : 'Settings')};
+    bar.style.cssText = 'position:fixed;top:0;left:0;right:0;height:28px;display:flex;align-items:center;justify-content:center;'
+      + 'font:600 13px -apple-system,BlinkMacSystemFont,sans-serif;color:rgba(0,0,0,.85);z-index:99998;'
+      + 'background:' + getComputedStyle(document.body).backgroundColor + ';border-bottom:1px solid rgba(0,0,0,.1)';
+    document.body.appendChild(bar);
+    lights.style.top = '8px';
+    // Verso leaves these controls to the system: WebKit draws macOS push and
+    // pop-up buttons, headless Chrome draws grey boxes. Imitate macOS.
+    const native = document.createElement('style');
+    native.textContent = \`
+      html[data-window-mode="settings"] :is(.settings-row > .hdr-btn, .settings-update-control > .hdr-btn, .content-modal .hdr-btn, .native-select) {
+        appearance: none; border: 0; border-radius: 6px; background-color: #fff; color: rgba(0,0,0,.85);
+        box-shadow: 0 0 0 .5px rgba(0,0,0,.18), 0 .5px 1.5px rgba(0,0,0,.18);
+        padding: 3px 11px; line-height: 1.35; }
+      html[data-window-mode="settings"] .native-select {
+        padding-right: 26px; background-repeat: no-repeat; background-position: right 8px center; background-size: 9px 13px;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 13' fill='none' stroke='%23444' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 4.5 4.5 1.5 7.5 4.5M1.5 8.5 4.5 11.5 7.5 8.5'/%3E%3C/svg%3E"); }\`;
+    document.head.appendChild(native);
+    const app = $('.app');
+    app.style.marginTop = '28px';
+    app.style.height = 'calc(100vh - 28px)';
+    $('#contentModal').style.top = '28px';
+    $('[data-action="manageContent"][data-arg="songbooks"]').click();
+    const exp = await until(() => $('#contentModalList .content-mgr-export'));
+    await document.fonts.ready;
+    exp.click();
+    await until(() => $('.export-menu'));`);
+  await page.shot(`content-${lang}.webp`);
+  await page.close();
+  }
 }
 
-await slide('slide-song.webp', songSlide);
-await slide('slide-bible-lsg.webp', bibleSlides.lsg);
-await slide('slide-bible-drb.webp', bibleSlides.drb);
+if (want('slides')) {
+  await slide('slide-song.webp', songSlide);
+  await slide('slide-bible-lsg.webp', bibleSlides.lsg);
+  await slide('slide-bible-drb.webp', bibleSlides.drb);
+}
 
 ws.close();
 process.exit(0);

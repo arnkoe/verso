@@ -122,11 +122,14 @@
       </div>
     </section>
 
-    <section class="feature feature-solo" aria-labelledby="f-content">
+    <section class="feature feature-flip" aria-labelledby="f-content">
       <div class="feature-text">
         <h2 id="f-content">Ajoutez vos contenus</h2>
         <p>Verso est fourni avec deux recueils de chants, trois traductions de la Bible et quelques images. Vous pouvez y ajouter vos propres recueils, Bibles, PDF et images, et retirer ceux dont vous ne vous servez pas&nbsp;: tout se gère depuis les Réglages, rubrique Contenus.</p>
         <p>Les recueils s'importent et s'exportent au format <a href="https://docs.openlyrics.org">OpenLyrics</a>, et les Bibles au format Zefania XML&nbsp;: deux formats ouverts répandus parmi les logiciels de projection. Pour transmettre un recueil ou une Bible à une autre église qui utilise Verso, il suffit de l'exporter au format Verso (un fichier <code>.vsongs</code> ou <code>.vbible</code>).</p>
+      </div>
+      <div class="feature-visual">
+        <img class="shot" src="../img/content-fr.webp" width="1360" height="1496" loading="lazy" alt="La fenêtre Réglages de Verso, la liste des recueils ouverte&nbsp;: Hymnes et Cantiques (révisés) et Reflets 4, chacun avec les boutons Exporter et Supprimer, le menu d'export proposant les formats Verso et OpenLyrics.">
       </div>
     </section>
 

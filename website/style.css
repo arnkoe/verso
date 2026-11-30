@@ -228,8 +228,6 @@ figcaption {
 .feature-wide { grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); }
 .feature-flip .feature-text { order: 2; }
 .feature-flip { grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); }
-.feature-solo { grid-template-columns: minmax(0, 1fr); }
-.feature-solo .feature-text { max-width: 44em; }
 
 .keys {
   border-collapse: collapse;
@@ -531,7 +529,7 @@ kbd {
 .contact-status.ok { color: var(--success); }
 
 @media (max-width: 980px) {
-  .feature, .feature-wide, .feature-flip, .feature-solo { grid-template-columns: 1fr; gap: 40px; padding: 72px 0; }
+  .feature, .feature-wide, .feature-flip { grid-template-columns: 1fr; gap: 40px; padding: 72px 0; }
   .feature-flip .feature-text { order: 0; }
   .stage-operator { width: 100%; }
   .stage { padding-bottom: 0; }
@@ -559,7 +557,7 @@ kbd {
   .stage { margin-top: 48px; }
   /* No overlap on phones: the slide would hide the window's caption. */
   .stage-screen { width: 82%; margin-top: 20px; }
-  .feature, .feature-wide, .feature-flip, .feature-solo { padding: 56px 0; }
+  .feature, .feature-wide, .feature-flip { padding: 56px 0; }
   .download, .feedback { padding: 56px 0; }
   .contact { padding-top: 24px; padding-bottom: 56px; }
   /* Compact keys so each sequence fits on one line from 360px up. */

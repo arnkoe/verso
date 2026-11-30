@@ -98,7 +98,20 @@
     },
     async list_pdfs() { return (cfg.pdfs || []).map(p => ({ filename: p.filename })); },
     async list_images() { return []; },
-    async list_content() { return []; },
+    // Settings → Content: the bundled songbooks and Bibles, as the manager lists them.
+    async list_content({ kind }) {
+      const byLabel = (a, b) => a.label.localeCompare(b.label);
+      if (kind === 'songbooks') {
+        const { names } = await songs();
+        return names.map(n => ({ filename: n.code.toLowerCase() + '.json', label: n.name, code: n.code })).sort(byLabel);
+      }
+      if (kind === 'bibles') {
+        return Object.values(await bibles())
+          .map(b => ({ filename: b.bible_code.toLowerCase() + '.json', label: b.bible_name || b.bible_code }))
+          .sort(byLabel);
+      }
+      return [];
+    },
     async media_path({ kind, filename }) {
       const pdf = (cfg.pdfs || []).find(p => p.filename === filename);
       return pdf ? pdf.url : RES + kind + '/' + filename;
