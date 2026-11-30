@@ -138,7 +138,7 @@ CSP `connect-src` of `src-tauri/tauri.conf.json`). The script e-mails it to
 domain's SPF and DKIM), `Reply-To` set to the user's address when given.
 
 The contact form at the bottom of the home page (`#contact` in `index.php`
-and `fr/index.php`, also linked from the footer) posts to the
+and `fr/index.php`) posts to the
 same script from `contact.js`, with `kind` set to `question`, `bug` or `idea`
 and `platform` set to `Website`. There the e-mail address is required, so
 that every message can be answered. The script checks the same attachment
