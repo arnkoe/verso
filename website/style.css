@@ -328,16 +328,14 @@ kbd {
 .platforms span { color: var(--muted); }
 .platforms small { margin-top: 10px; color: var(--muted); font-size: .875rem; }
 .platforms small:empty { display: none; }
-.platforms-alt { margin: 16px 0 0; color: var(--muted); }
-.install-grid p { margin: 0 0 12px; }
+.install-steps p { margin: 0 0 12px; }
 
-.install-title { font-size: 1.25rem; margin: 64px 0 10px; }
-.install-lead { max-width: 44em; margin: 0 0 32px; }
-.install-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; }
-.install-grid > div { min-width: 0; }
-.install-grid h4 { margin: 0 0 12px; font-size: 1.125rem; }
-.install-grid ol { margin: 0; padding-left: 1.3em; }
-.install-grid li { margin-bottom: 10px; }
+.install-steps { margin-top: 64px; display: grid; gap: 48px; max-width: 44em; }
+.install-steps > div { min-width: 0; }
+.install-steps h3 { margin: 0 0 12px; font-size: 1.25rem; }
+.install-steps ol { margin: 0; padding-left: 1.3em; }
+.install-steps li { margin-bottom: 10px; }
+.install-steps ol + p { margin-top: 16px; }
 
 /* Feedback */
 .feedback {
@@ -568,9 +566,9 @@ kbd {
   .typed, .typed .pair { gap: 4px; }
   .typed kbd { padding: 3px 6px; font-size: .75rem; }
   .typed .query { min-width: 3.5em; }
-  .install-title { margin-top: 48px; }
+  .install-steps { margin-top: 48px; }
   .button { width: 100%; justify-content: center; }
-  .compare, .platforms, .install-grid { grid-template-columns: 1fr; }
+  .compare, .platforms { grid-template-columns: 1fr; }
   /* Label and keys share a line when they fit, keys wrap below otherwise. */
   .keys, .keys tbody { display: block; }
   .keys tr {

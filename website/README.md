@@ -59,7 +59,7 @@ reached, every button falls back to the GitHub "latest release" page.
 
 The Windows card and, on Windows, the main button point to the Microsoft
 Store listing (Verso Projection, ID `9NWQB0RHD7SQ`) instead; the
-`setup.exe` stays available through the link below the cards.
+`setup.exe` stays available through a link in the Windows install steps.
 
 The visitor's system is detected to highlight the right file. Browsers do not
 expose a Mac's CPU type, so the page guesses from the GPU name and defaults to

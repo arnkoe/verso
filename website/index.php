@@ -143,15 +143,12 @@
         <li><a data-platform="macArm" data-asset="macArm" href="https://github.com/arnkoe/verso/releases/latest"><strong>Mac</strong><span>Apple chip (M1 and later)</span><small data-size="macArm"></small></a></li>
         <li><a data-platform="macIntel" data-asset="macIntel" href="https://github.com/arnkoe/verso/releases/latest"><strong>Mac</strong><span>Intel processor</span><small data-size="macIntel"></small></a></li>
       </ul>
-      <p class="platforms-alt">Rather not use the Store? <a data-asset="win" href="https://github.com/arnkoe/verso/releases/latest">Download the Windows installer</a>.</p>
 
-      <h3 class="install-title">First install</h3>
-      <p class="install-lead">From the Microsoft Store, Verso installs without any warning and the Store keeps it up to date. Otherwise, updates install directly from within Verso.</p>
-      <div class="install-grid">
+      <div class="install-steps">
         <div>
-          <h4>Windows</h4>
-          <p>On the Microsoft Store page, install Verso Projection: it then appears in the Start menu.</p>
-          <p>With the installer, Windows shows a warning the first time, because Verso does not have the paid Microsoft certificate:</p>
+          <h3>Installing on Windows</h3>
+          <p>The Windows card above opens the Microsoft Store, where Verso is called “Verso Projection”. Install it like any other app, then open it from the Start menu. The Store will then install new versions.</p>
+          <p>You can also <a data-asset="win" href="https://github.com/arnkoe/verso/releases/latest">download the installation file</a> without going through the Store. The first time, Windows shows a warning: this is expected, Verso does not have the paid Microsoft certificate.</p>
           <ol>
             <li>Open the downloaded file (it ends with <code>setup.exe</code>).</li>
             <li>If a blue window says “Windows protected your PC”, click <strong>More info</strong>.</li>
@@ -159,11 +156,12 @@
           </ol>
         </div>
         <div>
-          <h4>Mac</h4>
+          <h3>Installing on Mac</h3>
           <ol>
             <li>Open the <code>.dmg</code> file, then drag Verso into the <strong>Applications</strong> folder.</li>
             <li>Open Verso from the Applications folder. If macOS asks you to confirm opening an app downloaded from the Internet, click <strong>Open</strong>.</li>
           </ol>
+          <p>Afterwards, Verso tells you when a new version is available.</p>
         </div>
       </div>
     </section>

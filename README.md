@@ -14,7 +14,7 @@ The interface is available in **English** (the default) and **French**; you can 
 
 ## Installing Verso
 
-The simplest way: go to **[verso.akurba.com](https://verso.akurba.com)** and click the download button, which picks the right option for your computer. On Windows, it opens the **[Microsoft Store](https://apps.microsoft.com/detail/9NWQB0RHD7SQ)**, where Verso is called **Verso Projection**: it installs without any warning and the Store keeps it up to date. On Mac, it downloads the right file: then skip to step 3.
+The simplest way: go to **[verso.akurba.com](https://verso.akurba.com)** and click the download button, which picks the right option for your computer. On Windows, it opens the **[Microsoft Store](https://apps.microsoft.com/detail/9NWQB0RHD7SQ)**, where Verso is called **Verso Projection**: no warning, and the Store takes care of updates. On Mac, it downloads the right file: then skip to step 3.
 
 You can also download the files from GitHub:
 
