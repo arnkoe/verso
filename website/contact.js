@@ -42,6 +42,17 @@
   const email = form.elements.email;
   const message = form.elements.message;
   const files = form.elements["attachments[]"];
+  const fileNames = document.getElementById("cf-files-names");
+  const noFile = fileNames.textContent;
+
+  // The native file input is hidden behind a styled button; list the chosen
+  // files next to it, as text that can wrap.
+  function showFileNames() {
+    const names = Array.from(files.files, (file) => file.name);
+    fileNames.textContent = names.length ? names.join(", ") : noFile;
+  }
+  files.addEventListener("change", showFileNames);
+  showFileNames();
 
   function show(text, kind) {
     status.textContent = text;
@@ -104,6 +115,7 @@
       return fail(error, field);
     }
     form.reset();
+    showFileNames();
     show(t.sent, "ok");
   });
 })();

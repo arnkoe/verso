@@ -477,9 +477,9 @@ kbd {
 .kinds { margin: 0; padding: 0; border: 0; min-width: 0; }
 .kinds legend, .field > label { display: block; margin-bottom: 8px; padding: 0; font-weight: 600; }
 .kind-options { display: flex; flex-wrap: wrap; gap: 10px; }
-.kinds label { position: relative; }
-.kinds input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
-.kinds span, .field input[type=file]::file-selector-button {
+.kinds label, .file-button { position: relative; }
+.kinds input, .file-button input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.kinds span, .file-button span {
   display: inline-block;
   padding: 10px 20px;
   font: 600 1rem/1.4 var(--font);
@@ -489,9 +489,10 @@ kbd {
   border-radius: 10px;
   cursor: pointer;
 }
-.kinds label:hover span, .field input[type=file]:hover::file-selector-button { border-color: var(--text); }
+.kinds label:hover span, .file-button:hover span { border-color: var(--text); }
 .kinds input:checked + span { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
-.kinds input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 3px; }
+.kinds input:focus-visible + span, .file-button input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 3px; }
+.file-button input[aria-invalid="true"] + span { border-color: var(--error-line); }
 .field small { display: block; margin-top: 8px; color: var(--muted); font-size: .875rem; }
 .optional { font-weight: 400; color: var(--muted); }
 .field input[type=email], .field textarea {
@@ -508,8 +509,9 @@ kbd {
 .field input:focus-visible, .field textarea:focus-visible { outline-offset: 0; border-color: var(--accent); }
 .field textarea { min-height: 10em; resize: vertical; }
 .field input[aria-invalid="true"], .field textarea[aria-invalid="true"] { border-color: var(--error-line); }
-.field input[type=file] { display: block; max-width: 100%; font: 1rem var(--font); color: var(--muted); }
-.field input[type=file]::file-selector-button { margin-right: 14px; }
+/* Custom file picker: the native control's "No file selected" text cannot wrap on narrow screens. */
+.file-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.file-names { min-width: 0; color: var(--muted); overflow-wrap: anywhere; }
 .hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
 .contact-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 28px; }
 .contact-form .button { border: 0; font-family: inherit; line-height: inherit; cursor: pointer; }

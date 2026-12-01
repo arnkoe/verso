@@ -193,8 +193,14 @@
 
         <div class="field">
           <label for="cf-files">Attachments <span class="optional">(optional)</span></label>
-          <input id="cf-files" name="attachments[]" type="file" multiple
-                 accept=".png,.jpg,.jpeg,.webp,.pdf,.txt,.log,.xml,.json,.vsongs,.vbible,.zip">
+          <div class="file-picker">
+            <span class="file-button">
+              <input id="cf-files" name="attachments[]" type="file" multiple aria-describedby="cf-files-names"
+                     accept=".png,.jpg,.jpeg,.webp,.pdf,.txt,.log,.xml,.json,.vsongs,.vbible,.zip">
+              <span aria-hidden="true">Choose files</span>
+            </span>
+            <span class="file-names" id="cf-files-names">No file selected</span>
+          </div>
         </div>
 
         <div class="hp" aria-hidden="true">
