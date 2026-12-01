@@ -473,7 +473,7 @@ kbd {
 .guide-more[hidden] { display: none; }
 
 /* Contact form (home page, #contact). Same radius, borders and buttons as the download cards. */
-.contact-form { display: grid; gap: 28px; max-width: 720px; }
+.contact-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; max-width: 720px; }
 .kinds { margin: 0; padding: 0; border: 0; min-width: 0; }
 .kinds legend, .field > label { display: block; margin-bottom: 8px; padding: 0; font-weight: 600; }
 .kind-options { display: flex; flex-wrap: wrap; gap: 10px; }
