@@ -233,11 +233,18 @@ fn list_content(app: AppHandle, kind: String) -> Result<Vec<storage::ContentEntr
 }
 
 /// Importe un fichier (chemin source absolu) dans le dossier du type donné.
+/// Renvoie le recueil ou la Bible de même code déjà en place, sans rien écrire,
+/// tant que `replace` est faux.
 #[tauri::command]
-async fn import_content(app: AppHandle, kind: String, source: String) -> Result<(), String> {
+async fn import_content(
+    app: AppHandle,
+    kind: String,
+    source: String,
+    replace: bool,
+) -> Result<Option<storage::ContentName>, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
-        storage::import_content(&app, &state, &kind, &source)
+        storage::import_content(&app, &state, &kind, &source, replace)
     })
     .await
     .map_err(|e| format!("Import interrompu : {e}"))?

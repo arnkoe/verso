@@ -153,7 +153,7 @@ Les deux se font dans **Réglages → Contenus → Recueils → Gérer** (ou **B
 
 **Ajouter** : **Ajouter** ouvre la fenêtre **Importer un recueil** ou **Importer une Bible**, qui ajoute un seul recueil ou une seule Bible à la fois. Cliquez sur **Choisir les fichiers…** (**Choisir un fichier…** pour une Bible) ; les formats acceptés sont indiqués juste en dessous.
 
-- **Fichier Verso** (`.vsongs` pour un recueil, `.vbible` pour une Bible) : le recueil ou la Bible garde le nom et le code de son fichier, les champs **Nom** et **Code** sont donc masqués. S'il en existe déjà un avec le même code, il est remplacé, sauf s'il fait partie de la bibliothèque Verso : l'ajout est alors refusé.
+- **Fichier Verso** (`.vsongs` pour un recueil, `.vbible` pour une Bible) : le recueil ou la Bible garde le nom et le code de son fichier, les champs **Nom** et **Code** sont donc masqués. S'il en existe déjà un avec le même code, Verso demande avant de le remplacer, sauf s'il fait partie de la bibliothèque Verso : l'ajout est alors refusé.
 - **Recueil au format OpenLyrics** : sélectionnez les fichiers `.xml` du recueil (plusieurs à la fois) ou une archive `.zip` qui les contient, puis tapez le **Nom** et le **Code** du nouveau recueil.
 - **Bible au format Zefania XML** : sélectionnez un seul fichier `.xml` (les archives `.zip` ne sont pas acceptées). Le **Nom** et le **Code** sont préremplis à partir du fichier quand il les indique ; vérifiez-les ou complétez-les.
 

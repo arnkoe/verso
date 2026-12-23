@@ -77,8 +77,11 @@ async function apiUpdateLibrary() {
   return await invoke('update_library');
 }
 
-async function apiImportContent(kind, source) {
-  return await invoke('import_content', { kind, source });
+/** Importe un fichier dans le dossier du type. Si un recueil ou une Bible de
+ *  même code existe, renvoie { code, name } de l'existant sans rien écrire, sauf
+ *  avec `replace`. */
+async function apiImportContent(kind, source, replace = false) {
+  return await invoke('import_content', { kind, source, replace });
 }
 
 /** Supprime un contenu (par nom de fichier) du dossier du type. */

@@ -143,6 +143,7 @@ function _retranslateDynamic() {
   }
   _renderOpenLyricsImport();
   _renderBibleImport();
+  _renderReplaceConfirm();
   _renderAvailableUpdate();
 }
 
@@ -200,6 +201,7 @@ async function manageContent(kind) {
 
 function closeContentManager() {
   _closeExportMenu(false);
+  closeReplaceConfirm();
   closeOpenLyricsImport();
   closeBibleImport();
   const modal = document.getElementById('contentModal');
@@ -665,15 +667,16 @@ async function runOpenLyricsImport() {
   _setContentStatus(msg, 'ok');
 }
 
-// Recueil au format Verso, ajouté comme par l'ancien « Ajouter » (un recueil
-// de même code est remplacé). En cas d'échec, l'erreur reste dans la boîte ;
-// sinon le bilan passe dans la modale « Recueils ».
-async function _runVersoSongbookImport() {
+// Recueil au format Verso, ajouté comme par l'ancien « Ajouter ». Si un recueil
+// de même code existe, rien n'est importé avant confirmation. En cas d'échec,
+// l'erreur reste dans la boîte ; sinon le bilan passe dans la modale « Recueils ».
+async function _runVersoSongbookImport(replace = false) {
   _olImport.busy = true;
   _setOlStatus('', '');
   _renderOpenLyricsImport();
+  let existing;
   try {
-    await apiImportContent('songbooks', _olImport.paths[0]);
+    existing = await apiImportContent('songbooks', _olImport.paths[0], replace);
   } catch (err) {
     _setOlStatus(t('settings.importError', { err: String(err) }), 'error');
     return;
@@ -681,10 +684,48 @@ async function _runVersoSongbookImport() {
     _olImport.busy = false;
     _renderOpenLyricsImport();
   }
+  if (existing) {
+    _openReplaceConfirm('songbooks', existing, () => _runVersoSongbookImport(true));
+    return;
+  }
   closeOpenLyricsImport();
   await refreshContentList();
   await _notifyContentChanged('songbooks');
   _setContentStatus(t('openlyrics.addedOne'), 'ok');
+}
+
+// Confirmation avant de remplacer un recueil ou une Bible de même code, par-
+// dessus la boîte d'import. Fermée sans « Remplacer », elle laisse celle-ci
+// telle quelle.
+let _replaceConfirm = null;
+
+function _openReplaceConfirm(kind, existing, onConfirm) {
+  _replaceConfirm = { kind, existing, onConfirm };
+  _renderReplaceConfirm();
+  document.getElementById('replaceModal').hidden = false;
+  document.getElementById('replaceCancelBtn').focus();
+}
+
+function _renderReplaceConfirm() {
+  if (!_replaceConfirm) return;
+  const { kind, existing } = _replaceConfirm;
+  const suffix = kind === 'bibles' ? 'Bible' : 'Songbook';
+  document.getElementById('replaceTitle').textContent = t('replace.title' + suffix);
+  document.getElementById('replaceText').textContent = t('replace.text' + suffix, existing);
+}
+
+function closeReplaceConfirm() {
+  if (!_replaceConfirm) return;
+  const importBtn = _replaceConfirm.kind === 'bibles' ? 'zefImportBtn' : 'olImportBtn';
+  _replaceConfirm = null;
+  document.getElementById('replaceModal').hidden = true;
+  document.getElementById(importBtn)?.focus();
+}
+
+function confirmReplace() {
+  const onConfirm = _replaceConfirm?.onConfirm;
+  closeReplaceConfirm();
+  onConfirm?.();
 }
 
 document.getElementById('olImportModal')?.addEventListener('input', e => {
@@ -704,8 +745,8 @@ document.getElementById('olImportModal')?.addEventListener('keydown', e => {
 //   proposés par le fichier. Mêmes règles que l'import OpenLyrics : nom et
 //   code requis, ni l'un ni l'autre déjà pris.
 // - Format Verso (.vbible, ou .json d'avant ce format) : les champs Nom et
-//   Code sont masqués, la Bible garde le nom et le code de son fichier (un
-//   fichier de même code est remplacé, comme pour les recueils).
+//   Code sont masqués, la Bible garde le nom et le code de son fichier (une
+//   Bible de même code est remplacée après confirmation, comme un recueil).
 const _bibleImport = { open: false, candidate: null, verso: '', bibles: [], busy: false };
 const _VERSO_BIBLE_EXTS = ['vbible', 'json'];
 
@@ -828,7 +869,7 @@ function _renderBibleImport() {
   document.getElementById('zefPickBtn').disabled = busy;
 }
 
-async function runBibleImport() {
+async function runBibleImport(replace = false) {
   const btn = document.getElementById('zefImportBtn');
   if (!btn || btn.disabled || !_bibleImport.open) return;
   const c = _bibleImport.candidate;
@@ -839,8 +880,9 @@ async function runBibleImport() {
   _bibleImport.busy = true;
   _setZefStatus('', '');
   _renderBibleImport();
+  let existing = null;
   try {
-    if (verso) await apiImportContent('bibles', verso);
+    if (verso) existing = await apiImportContent('bibles', verso, replace);
     else await apiImportZefania(c.source, name, code);
   } catch (err) {
     _setZefStatus(t('openlyrics.importError', { err: String(err) }), 'error');
@@ -848,6 +890,10 @@ async function runBibleImport() {
   } finally {
     _bibleImport.busy = false;
     _renderBibleImport();
+  }
+  if (existing) {
+    _openReplaceConfirm('bibles', existing, () => runBibleImport(true));
+    return;
   }
   await _finishBibleImport(true);
 }
@@ -1262,7 +1308,8 @@ document.addEventListener('mousedown', e => { _backdropPressTarget = e.target; }
 
 document.addEventListener('click', e => {
   if (e.target !== _backdropPressTarget) return;
-  if (e.target.id === 'olImportModal') closeOpenLyricsImport();
+  if (e.target.id === 'replaceModal') closeReplaceConfirm();
+  else if (e.target.id === 'olImportModal') closeOpenLyricsImport();
   else if (e.target.id === 'zefImportModal') closeBibleImport();
   else if (e.target.id === 'feedbackModal') closeFeedback();
   else if (e.target.id === 'contentModal') closeContentManager();
@@ -1284,6 +1331,10 @@ document.addEventListener('keydown', e => {
     e.preventDefault();
     e.stopImmediatePropagation();
     closeFeedback();
+  } else if (_replaceConfirm) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    closeReplaceConfirm();
   } else if (importModal && !importModal.hidden) {
     e.preventDefault();
     e.stopImmediatePropagation();

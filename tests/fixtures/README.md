@@ -41,6 +41,8 @@ Par défaut, « Choisir les fichiers… » rend une archive OpenLyrics ;
 `['/Users/demo/abc.vsongs']`) simule des fichiers Verso, ou un mélange ;
 `window.__fixtureBiblePick` (un chemin) fait de même pour la boîte « Importer
 une Bible » (par défaut `ostervald.xml` ; `segond.xml` reprend le code LSG).
+Le code d'un fichier Verso simulé est son nom : `mr.vsongs` et `mar.vbible`
+existent déjà et ouvrent la confirmation « Remplacer ».
 `window.__fixtureCalls` liste les appels simulés ; `window.__fixtureFail`
 (`import`, `export`, `visible`) force les messages d'échec.
 

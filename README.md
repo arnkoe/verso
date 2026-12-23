@@ -153,7 +153,7 @@ Both are done in **Settings → Content → Songbooks → Manage** (or **Bibles 
 
 **Adding**: **Add** opens the **Import a songbook** or **Import a Bible** window, which adds one songbook or one Bible at a time. Click **Choose files…** (**Choose a file…** for a Bible); the accepted formats are listed just below.
 
-- **Verso file** (`.vsongs` for a songbook, `.vbible` for a Bible): the songbook or Bible keeps the name and code from its file, so the **Name** and **Code** fields are hidden. If one with the same code is already installed, it is replaced, unless it is part of the Verso library: the file is then refused.
+- **Verso file** (`.vsongs` for a songbook, `.vbible` for a Bible): the songbook or Bible keeps the name and code from its file, so the **Name** and **Code** fields are hidden. If one with the same code is already installed, Verso asks before replacing it, unless it is part of the Verso library: the file is then refused.
 - **Songbook in OpenLyrics format**: select the songbook's `.xml` files (several at once) or a `.zip` archive containing them, then type the **Name** and **Code** of the new songbook.
 - **Bible in Zefania XML format**: select one `.xml` file (`.zip` archives are not accepted). The **Name** and **Code** are prefilled from the file when it gives them; check or complete them.
 
