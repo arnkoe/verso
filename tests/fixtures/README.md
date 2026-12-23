@@ -41,6 +41,8 @@ Par défaut, « Choisir les fichiers… » rend une archive OpenLyrics ;
 `['/Users/demo/abc.vsongs']`) simule des fichiers Verso, ou un mélange ;
 `window.__fixtureBiblePick` (un chemin) fait de même pour la boîte « Ajouter
 une Bible » (par défaut `ostervald.xml` ; `segond.xml` reprend le code LSG).
+Les champs Nom et Code n'apparaissent qu'après le choix de fichiers OpenLyrics ou la
+lecture d'un fichier Zefania.
 `window.__fixtureCalls` liste les appels simulés ; `window.__fixtureFail`
 (`import`, `export`, `visible`, `zefania`) force les messages d'échec ;
 `__fixtureFail.import = 'nom'` ne refuse que les fichiers dont le chemin contient

@@ -223,10 +223,11 @@
       </div>
       <p class="zef-formats" data-i18n="zefania.formats">Formats acceptés : Verso (.vbible), Zefania XML (.xml)</p>
       <p class="zef-formats" id="zefFromFile" data-i18n="zefania.fromFile" hidden>Le nom et le code de la Bible viennent du fichier.</p>
-      <div class="ol-fields" id="zefFields">
+      <div class="ol-fields" id="zefFields" hidden>
         <label><span data-i18n="openlyrics.name">Nom</span><input class="ol-input zef-input" id="zefName" type="text" autocomplete="off" spellcheck="false"></label>
-        <label><span data-i18n="openlyrics.code">Code</span><input class="ol-input zef-input" id="zefCode" type="text" autocomplete="off" spellcheck="false" autocapitalize="characters"></label>
+        <label><span data-i18n="openlyrics.code">Code</span><input class="ol-input zef-input" id="zefCode" type="text" placeholder="Ex. : S21" data-i18n-placeholder="zefania.codeExample" autocomplete="off" spellcheck="false" autocapitalize="characters"></label>
       </div>
+      <p class="zef-formats" id="zefCodeHelp" data-i18n="zefania.codeHelp" hidden>Le code sert à choisir la traduction dans l'onglet Bible : S21.</p>
       <p class="ol-line error" id="zefError" role="alert" hidden></p>
     </div>
     <div class="content-modal-foot">
@@ -256,10 +257,11 @@
       </div>
       <p class="zef-formats" data-i18n="openlyrics.formats">Formats acceptés : Verso (.vsongs), OpenLyrics (.xml ou .zip)</p>
       <p class="zef-formats" id="olFromFile" data-i18n="openlyrics.fromFile" hidden>Le nom et le code du recueil viennent du fichier.</p>
-      <div class="ol-fields" id="olFields">
+      <div class="ol-fields" id="olFields" hidden>
         <label><span data-i18n="openlyrics.name">Nom</span><input class="ol-input" id="olName" type="text" autocomplete="off" spellcheck="false"></label>
-        <label><span data-i18n="openlyrics.code">Code</span><input class="ol-input" id="olCode" type="text" autocomplete="off" spellcheck="false" autocapitalize="characters"></label>
+        <label><span data-i18n="openlyrics.code">Code</span><input class="ol-input" id="olCode" type="text" placeholder="Ex. : ALF" data-i18n-placeholder="openlyrics.codeExample" autocomplete="off" spellcheck="false" autocapitalize="characters"></label>
       </div>
+      <p class="zef-formats" id="olCodeHelp" data-i18n="openlyrics.codeHelp" hidden>Le code s'affiche devant le numéro des chants : ALF 12.</p>
       <p class="ol-line error" id="olError" role="alert" hidden></p>
     </div>
     <div class="content-modal-foot">

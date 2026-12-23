@@ -186,10 +186,11 @@ function _closeModal(modal) {
   if (top) opener?.focus();
 }
 
-// Un bouton désactivé pendant l'attente perd le focus : après un échec, on le
-// remet dans la modale.
+// Un bouton désactivé pendant l'attente, ou un champ qui vient d'être masqué,
+// perd le focus : on le remet dans la modale.
 function _restoreModalFocus(modal, el) {
-  if (!modal.hidden && !modal.contains(document.activeElement)) el.focus();
+  const active = document.activeElement;
+  if (!modal.hidden && !(modal.contains(active) && active.getClientRects().length)) el.focus();
 }
 
 // Boîte de fichiers du système (`null` si elle est annulée). Sur macOS, sa
@@ -588,10 +589,11 @@ async function _exportContent(btn, format) {
 // recueil.
 // - Verso : un seul fichier, qui garde son nom et son code ; les champs Nom
 //   et Code sont masqués (même règle que l'ancien « Ajouter »).
-// - OpenLyrics : « Ajouter » reste inactif tant que le nom ou le code manque,
-//   ou qu'un recueil porte déjà ce nom ou ce code. L'import crée toujours un
-//   recueil.
-const _olImport = { open: false, paths: [], books: [], busy: false };
+// - OpenLyrics : les champs apparaissent après le choix ; le nom d'un fichier
+//   seul est proposé comme nom (`autoName`). « Ajouter » reste inactif tant
+//   que le nom ou le code manque, ou qu'un recueil porte déjà ce nom ou ce
+//   code. L'import crée toujours un recueil.
+const _olImport = { open: false, paths: [], books: [], busy: false, autoName: '' };
 const _VERSO_SONGBOOK_EXTS = ['vsongs', 'json'];
 
 // Format des fichiers choisis : 'verso' (un seul fichier), 'openlyrics',
@@ -606,7 +608,7 @@ function _olFormat() {
 async function openOpenLyricsImport() {
   const modal = document.getElementById('olImportModal');
   if (!modal) return;
-  Object.assign(_olImport, { open: true, paths: [], books: [], busy: false });
+  Object.assign(_olImport, { open: true, paths: [], books: [], busy: false, autoName: '' });
   document.getElementById('olName').value = '';
   document.getElementById('olCode').value = '';
   _setOlStatus('', '');
@@ -658,13 +660,15 @@ function _renderOpenLyricsImport() {
   const paths = _olImport.paths;
   const format = _olFormat();
   const verso = format === 'verso';
-  document.getElementById('olFields').hidden = verso;
+  const fields = format === 'openlyrics';
+  document.getElementById('olFields').hidden = !fields;
+  document.getElementById('olCodeHelp').hidden = !fields;
   document.getElementById('olFromFile').hidden = !verso;
   picked.textContent = !paths.length ? t('openlyrics.nothingPicked')
     : paths.length === 1 ? paths[0].split(/[\\/]/).pop()
     : t('openlyrics.pickedMany', { count: String(paths.length) });
   picked.title = paths.length === 1 ? paths[0] : '';
-  const taken = verso ? { name: false, code: '' } : _olConflicts();
+  const taken = fields ? _olConflicts() : { name: false, code: '' };
   nameInput.classList.toggle('error', taken.name);
   codeInput.classList.toggle('error', !!taken.code);
   const msg = format === 'mixed' ? t('openlyrics.mixed')
@@ -690,8 +694,20 @@ async function pickOpenLyricsFiles() {
   if (!selected) return;
   _olImport.paths = Array.isArray(selected) ? selected : [selected];
   _setOlStatus('', '');
+  const nameInput = document.getElementById('olName');
+  const openlyrics = _olFormat() === 'openlyrics';
+  // Un nom tapé par l'utilisateur est gardé d'un choix de fichiers à l'autre.
+  const suggest = openlyrics && [_olImport.autoName, ''].includes(nameInput.value.trim());
+  if (suggest) {
+    const paths = _olImport.paths;
+    _olImport.autoName = paths.length === 1
+      ? paths[0].split(/[\\/]/).pop().replace(/\.[^.]+$/, '').trim() : '';
+    nameInput.value = _olImport.autoName;
+  }
   _renderOpenLyricsImport();
-  if (_olFormat() === 'openlyrics') document.getElementById('olName').focus();
+  if (openlyrics) nameInput.focus();
+  else _restoreModalFocus(document.getElementById('olImportModal'), document.getElementById('olPickBtn'));
+  if (suggest) nameInput.select();
 }
 
 async function runOpenLyricsImport() {
@@ -800,6 +816,7 @@ async function pickBibleFiles() {
   if (_VERSO_BIBLE_EXTS.includes(source.split('.').pop().toLowerCase())) {
     _bibleImport.verso = source;
     _renderBibleImport();
+    _restoreModalFocus(document.getElementById('zefImportModal'), document.getElementById('zefPickBtn'));
     return;
   }
   const reading = _bibleImport.reading = {};
@@ -865,14 +882,15 @@ function _renderBibleImport() {
   if (!_bibleImport.open) return;
   const c = _bibleImport.candidate;
   const verso = _bibleImport.verso;
-  document.getElementById('zefFields').hidden = !!verso;
+  document.getElementById('zefFields').hidden = !c;
+  document.getElementById('zefCodeHelp').hidden = !c;
   document.getElementById('zefFromFile').hidden = !verso;
   const picked = document.getElementById('zefPicked');
   picked.textContent = c ? c.label : verso ? verso.split(/[\\/]/).pop() : t('openlyrics.nothingPicked');
   picked.title = c ? c.source : verso;
   const nameInput = document.getElementById('zefName');
   const codeInput = document.getElementById('zefCode');
-  const taken = verso ? { name: false, code: '', invalid: false } : _bibleConflicts();
+  const taken = c ? _bibleConflicts() : { name: false, code: '', invalid: false };
   nameInput.classList.toggle('error', taken.name);
   codeInput.classList.toggle('error', !!taken.code || taken.invalid);
   const msg = taken.name && taken.code ? t('zefania.bothTaken')
