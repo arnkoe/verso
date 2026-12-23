@@ -767,7 +767,7 @@ async function _runVersoSongbookImport(replace = false) {
   closeOpenLyricsImport();
   await refreshContentList();
   await _notifyContentChanged('songbooks');
-  _setContentStatus(t('openlyrics.addedOne'), 'ok');
+  _setContentStatus(t(replace ? 'openlyrics.replacedOne' : 'openlyrics.addedOne'), 'ok');
 }
 
 // Confirmation avant de remplacer un recueil ou une Bible de même code, par-
@@ -879,15 +879,16 @@ async function pickBibleFiles() {
   if (readErr) _setZefStatus(t('zefania.readError', { err: readErr }), 'error');
 }
 
-// Ferme la boîte ; après un import réussi, bilan dans la modale « Bibles ».
-async function _finishBibleImport(imported) {
+// Ferme la boîte ; après un import réussi, bilan dans la modale « Bibles »
+// (`replaced` : une Bible de même code vient d'être remplacée).
+async function _finishBibleImport(imported, replaced = false) {
   const modal = document.getElementById('zefImportModal');
   if (modal) _closeModal(modal);
   Object.assign(_bibleImport, { open: false, candidate: null, verso: '', reading: null });
   if (!imported) return;
   await refreshContentList();
   await _notifyContentChanged('bibles');
-  _setContentStatus(t('settings.importedBiblesOne'), 'ok');
+  _setContentStatus(t(replaced ? 'settings.replacedBiblesOne' : 'settings.importedBiblesOne'), 'ok');
 }
 
 function closeBibleImport() {
@@ -976,7 +977,7 @@ async function runBibleImport(replace = false) {
     _openReplaceConfirm('bibles', existing, () => runBibleImport(true));
     return;
   }
-  await _finishBibleImport(true);
+  await _finishBibleImport(true, replace);
 }
 
 document.getElementById('zefImportModal')?.addEventListener('input', e => {
