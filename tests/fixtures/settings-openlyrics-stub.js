@@ -58,12 +58,18 @@
       bibles.push({ filename: `bible-${code.toLowerCase()}.json`, label: name, code });
       return null;
     },
-    async import_content({ kind, source }) {
+    // Le code simulé est le nom du fichier : mr.vsongs et mar.vbible existent déjà.
+    async import_content({ kind, source, replace }) {
       await wait(200);
       // Une chaîne ne refuse que les chemins qui la contiennent.
       const fail = window.__fixtureFail.import;
       if (typeof fail === 'string' ? source.includes(fail) : fail) throw 'Écriture : permission refusée';
       const code = source.split(/[\\/]/).pop().replace(/\.[^.]+$/, '').toUpperCase();
+      const list = kind === 'bibles' ? bibles : kind === 'songbooks' ? books : [];
+      const existing = list.find(c => c.code === code);
+      if (existing?.official) throw 'Ce contenu fait partie de la bibliothèque Verso.';
+      if (existing && !replace) return { code, name: existing.label };
+      if (existing) list.splice(list.indexOf(existing), 1);
       if (kind === 'bibles') bibles.push({ filename: `bible-${code.toLowerCase()}.json`, label: code, code });
       if (kind === 'songbooks') books.push({ filename: `songbook-${code.toLowerCase()}.json`, label: code, code, added_at: '2026-11-29T10:00:00Z' });
       return null;

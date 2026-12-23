@@ -153,7 +153,7 @@ Both are done in **Settings → Content → Songbooks → Manage** (or **Bibles 
 
 **Adding**: **Add** opens the **Add a songbook** or **Add a Bible** window, which adds one songbook or one Bible at a time. Click **Choose files…** (**Choose a file…** for a Bible); the accepted formats are listed just below.
 
-- **Verso file** (`.vsongs` for a songbook, `.vbible` for a Bible): the songbook or Bible keeps the name and code from its file, so the **Name** and **Code** fields are hidden. If one with the same code is already installed, it is replaced, unless it is part of the Verso library: the file is then refused.
+- **Verso file** (`.vsongs` for a songbook, `.vbible` for a Bible): the songbook or Bible keeps the name and code from its file, so the **Name** and **Code** fields are hidden. If one with the same code is already installed, Verso asks before replacing it, unless it is part of the Verso library: the file is then refused.
 - **Songbook in OpenLyrics format**: select the songbook's `.xml` files (several at once) or a `.zip` archive containing them, then fill in the **Name** and **Code** of the new songbook, which appear once the files are chosen. With a single file, its name is suggested as the **Name**.
 - **Bible in Zefania XML format**: select one `.xml` file (`.zip` archives are not accepted). The **Name** and **Code** then appear, prefilled from the file when it gives them; check or complete them.
 
@@ -201,7 +201,7 @@ Collections and Bibles are exchanged in Verso format: one `.vsongs` file per col
 - `format`: `verso-songbook` for a collection, `verso-bible` for a Bible. Verso refuses a collection added as a Bible, and the other way around.
 - `format_version`: the format version, `1` for now. Verso refuses a file from a newer version than its own.
 
-Both fields are optional: **Add** also accepts older `.json` files without them. **Add** opens the **Add a songbook** or **Add a Bible** window, which adds a single collection or a single Bible at a time: one Verso file, or files in a standard format (OpenLyrics for collections, Zefania XML for Bibles). With a Verso file, the **Name** and **Code** fields are hidden: the collection or Bible keeps the name and code from its file, and replaces the installed one with the same code (except content from the Verso library, which cannot be replaced: the codes `HEC`, `REF`, `DRB`, `DRR` and `LSG` are reserved). Once added, the content is stored in the Verso folder as a `songbook-<code>.json` or `bible-<code>.json` file, without the two fields. Export does not write `songbook_added_at`, which Verso fills in when the file is added.
+Both fields are optional: **Add** also accepts older `.json` files without them. **Add** opens the **Add a songbook** or **Add a Bible** window, which adds a single collection or a single Bible at a time: one Verso file, or files in a standard format (OpenLyrics for collections, Zefania XML for Bibles). With a Verso file, the **Name** and **Code** fields are hidden: the collection or Bible keeps the name and code from its file, and replaces the installed one with the same code once you confirm (except content from the Verso library, which cannot be replaced: the codes `HEC`, `REF`, `DRB`, `DRR` and `LSG` are reserved). Once added, the content is stored in the Verso folder as a `songbook-<code>.json` or `bible-<code>.json` file, without the two fields. Export does not write `songbook_added_at`, which Verso fills in when the file is added.
 
 ### Adding a song collection
 

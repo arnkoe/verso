@@ -274,6 +274,29 @@
   </div>
 </div>
 
+<!-- Un recueil ou une Bible de même code existe déjà : confirmation superposée à
+     la boîte d'import. Titre et texte remplis par utility.js. -->
+<div class="content-modal" id="replaceModal" role="dialog" aria-modal="true" aria-labelledby="replaceTitle" aria-describedby="replaceText" hidden>
+  <div class="content-modal-dialog content-modal-dialog-fit">
+    <div class="content-modal-head">
+      <h2 class="content-modal-title" id="replaceTitle"></h2>
+      <button class="settings-close" data-action="closeReplaceConfirm" title="Fermer" aria-label="Fermer" data-i18n-title="settings.close" data-i18n-aria-label="settings.close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
+    </div>
+    <div class="content-modal-body ol-body">
+      <p id="replaceText"></p>
+    </div>
+    <div class="content-modal-foot">
+      <div class="settings-update-status"></div>
+      <span class="content-foot-btns">
+        <button class="hdr-btn" id="replaceCancelBtn" data-action="closeReplaceConfirm"><span data-i18n="common.cancel">Annuler</span></button>
+        <button class="hdr-btn" data-action="confirmReplace"><span data-i18n="replace.confirm">Remplacer</span></button>
+      </span>
+    </div>
+  </div>
+</div>
+
 <!-- Signaler un problème / Suggérer une idée : ouverte depuis « À propos ».
      Le message part vers website/feedback.php, qui l'envoie par e-mail. -->
 <div class="content-modal" id="feedbackModal" role="dialog" aria-modal="true" aria-labelledby="feedbackTitle" hidden>

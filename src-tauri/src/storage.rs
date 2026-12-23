@@ -885,16 +885,19 @@ fn bible_content_name(path: &Path) -> Option<ContentName> {
     Some(ContentName { code, name })
 }
 
+/// Code et nom d'un recueil, `None` s'il est illisible ou sans code.
+fn songbook_content_name(path: &Path) -> Option<ContentName> {
+    let code = songbook_code(path)?;
+    let name = songbook_label(path).unwrap_or_else(|| code.clone());
+    Some(ContentName { code, name })
+}
+
 /// Recueils présents : `{ code, nom lisible }`, triés par nom.
 pub fn list_songbooks(app: &AppHandle) -> Vec<ContentName> {
     let dir = songbooks_dir(app);
     let mut out: Vec<ContentName> = songbook_files(&dir)
         .into_iter()
-        .filter_map(|p| {
-            let code = songbook_code(&p)?;
-            let name = songbook_label(&p).unwrap_or_else(|| code.clone());
-            Some(ContentName { code, name })
-        })
+        .filter_map(|p| songbook_content_name(&p))
         .collect();
     out.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
     out
@@ -941,13 +944,17 @@ fn bible_files_named(dir: &Path) -> Vec<ContentName> {
 /// les recueils et les Bibles (format Verso `.vsongs` / `.vbible`, ou `.json`
 /// historique), on vérifie l'en-tête éventuel, puis on installe un fichier
 /// `.json` sans en-tête au nom canonique `songbook-<slug>.json` ou
-/// `bible-<slug>.json` d'après le contenu du fichier.
+/// `bible-<slug>.json` d'après le contenu du fichier. Si ce fichier existe déjà
+/// et que `replace` est faux, rien n'est écrit : le contenu en place est renvoyé
+/// pour que l'interface demande confirmation. Les PDF et images ignorent
+/// `replace`.
 pub fn import_content(
     app: &AppHandle,
     state: &AppState,
     kind: &str,
     source: &str,
-) -> Result<(), String> {
+    replace: bool,
+) -> Result<Option<ContentName>, String> {
     let (sub, _) = content_kind(kind).ok_or_else(|| msg!("Type de contenu invalide", "Invalid content type"))?;
     let exts = import_exts(kind).ok_or_else(|| msg!("Type de contenu invalide", "Invalid content type"))?;
     let src = Path::new(source);
@@ -990,7 +997,9 @@ pub fn import_content(
                 );
             }
             let json = serde_json::to_vec(&value).map_err(|e| msg!("Sérialisation : {e}", "Serialization error: {e}"))?;
-            write_atomic(&dest, &json)?;
+            if let Some(existing) = write_unless_taken(&dest, &json, replace, code, songbook_content_name)? {
+                return Ok(Some(existing));
+            }
         }
         "bibles" => {
             let bytes = fs::read(src).map_err(|e| msg!("Lecture : {e}", "Read error: {e}"))?;
@@ -1004,7 +1013,11 @@ pub fn import_content(
             crate::library::check_writable(app, &fname)?;
             let dest = content_dir(app, sub).join(fname);
             let json = serde_json::to_vec(&bible).map_err(|e| msg!("Sérialisation : {e}", "Serialization error: {e}"))?;
-            write_atomic(&dest, &json)?;
+            if let Some(existing) =
+                write_unless_taken(&dest, &json, replace, &bible.bible_code, bible_content_name)?
+            {
+                return Ok(Some(existing));
+            }
         }
         _ => {
             let name = sanitize_filename(orig).ok_or_else(|| msg!("Nom de fichier invalide", "Invalid file name"))?;
@@ -1012,7 +1025,27 @@ pub fn import_content(
         }
     }
     invalidate_caches(state, kind);
-    Ok(())
+    Ok(None)
+}
+
+/// Écrit `json` dans `dest`, sauf si le fichier existe et que `replace` est
+/// faux : renvoie alors le code et le nom du contenu en place, lus par
+/// `read_name` (à défaut, `code`, celui du fichier importé).
+fn write_unless_taken(
+    dest: &Path,
+    json: &[u8],
+    replace: bool,
+    code: &str,
+    read_name: fn(&Path) -> Option<ContentName>,
+) -> Result<Option<ContentName>, String> {
+    if !replace && dest.exists() {
+        return Ok(Some(read_name(dest).unwrap_or_else(|| ContentName {
+            code: code.to_string(),
+            name: code.to_string(),
+        })));
+    }
+    write_atomic(dest, json)?;
+    Ok(None)
 }
 
 // ─── Zefania XML ────────────────────────────────────────────────────────────
@@ -1278,8 +1311,9 @@ mod tests {
     use std::time::{SystemTime, UNIX_EPOCH};
 
     use super::{
-        bible_export_bytes, bible_files_named, check_format, find_bible_path, import_zefania_into,
-        parse_songbook, read_songbook_files, songbook_export_bytes, write_songbook, zefania_candidate, Bible,
+        bible_content_name, bible_export_bytes, bible_files_named, check_format, find_bible_path,
+        import_zefania_into, parse_songbook, read_songbook_files, songbook_content_name,
+        songbook_export_bytes, write_songbook, write_unless_taken, zefania_candidate, Bible,
         BIBLE_FORMAT, SONGBOOK_FORMAT,
     };
 
@@ -1382,6 +1416,39 @@ mod tests {
         assert_eq!(book.songs.len(), 1);
         assert_eq!(book.songs[0].verses[0].text, "corrigé");
         assert_eq!(fs::read(&hec).unwrap(), official);
+    }
+
+    /// Un contenu en place n'est remplacé que sur demande explicite.
+    #[test]
+    fn import_never_replaces_without_being_asked() {
+        let dir = test_dir("replace");
+        let new = br#"{"songs":[]}"#;
+
+        let book = dir.join("songbook-abc.json");
+        assert!(write_unless_taken(&book, new, false, "ABC", songbook_content_name).unwrap().is_none());
+        assert_eq!(fs::read(&book).unwrap(), new);
+
+        let old = br#"{"songbook_code":"ABC","songbook_name":"Mon recueil","songs":[]}"#;
+        fs::write(&book, old).unwrap();
+        let found = write_unless_taken(&book, new, false, "abc", songbook_content_name).unwrap().unwrap();
+        assert_eq!((found.code.as_str(), found.name.as_str()), ("ABC", "Mon recueil"));
+        assert_eq!(fs::read(&book).unwrap(), old);
+        assert!(write_unless_taken(&book, new, true, "ABC", songbook_content_name).unwrap().is_none());
+        assert_eq!(fs::read(&book).unwrap(), new);
+
+        let bible = dir.join("bible-mar.json");
+        let old = br#"{"bible_code":"MAR","bible_name":"Martin","books":[]}"#;
+        fs::write(&bible, old).unwrap();
+        let found = write_unless_taken(&bible, b"{}", false, "MAR", bible_content_name).unwrap().unwrap();
+        assert_eq!((found.code.as_str(), found.name.as_str()), ("MAR", "Martin"));
+        assert_eq!(fs::read(&bible).unwrap(), old);
+
+        // Fichier en place illisible : la question est posée quand même.
+        fs::write(&bible, "cassé").unwrap();
+        let found = write_unless_taken(&bible, b"{}", false, "MAR", bible_content_name).unwrap().unwrap();
+        assert_eq!(found.name, "MAR");
+
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
