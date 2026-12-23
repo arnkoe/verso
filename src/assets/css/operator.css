@@ -1378,6 +1378,7 @@ html[data-window-mode="shortcuts"] .utility-section + .utility-section {
   cursor: pointer;
 }
 .settings-close:hover { background: var(--hover); color: var(--ink); }
+.settings-close:disabled { opacity: 0.5; cursor: default; background: transparent; }
 .settings-close svg { width: 18px; height: 18px; }
 
 /* ─── MODALE DE GESTION D'UN CONTENU ─────────────────────────────────────────

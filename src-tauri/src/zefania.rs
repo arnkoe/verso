@@ -20,6 +20,7 @@ use std::path::Path;
 
 use roxmltree::{Document, Node, ParsingOptions};
 
+use crate::lang::msg;
 use crate::storage::{Bible, BibleBook};
 
 /// Taille maximale lue pour un fichier Zefania : une Bible complète annotée
@@ -239,18 +240,19 @@ fn pick_code(candidates: &[Option<String>]) -> Option<String> {
 /// `<identifier>` tel quel, pour proposer un code à l'import.
 pub fn parse_full(bytes: &[u8], source_name: &str) -> Result<(Bible, Option<String>), String> {
     if bytes.is_empty() {
-        return Err("Fichier vide ou illisible.".into());
+        return Err(msg!("Fichier vide ou illisible.", "Empty or unreadable file."));
     }
     if bytes.len() as u64 >= MAX_XML_BYTES {
-        return Err("Fichier trop volumineux.".into());
+        return Err(msg!("Fichier trop volumineux.", "The file is too large."));
     }
     let text = decode(bytes);
     let opts = ParsingOptions { allow_dtd: true, ..Default::default() };
-    let doc = Document::parse_with_options(&text, opts).map_err(|e| format!("XML illisible : {e}"))?;
+    let doc = Document::parse_with_options(&text, opts).map_err(|e| msg!("XML illisible : {e}", "Unreadable XML: {e}"))?;
     let root = doc.root_element();
     if !name_is(&root, &["XMLBIBLE", "X"]) {
-        return Err(format!(
+        return Err(msg!(
             "Ce fichier n'est pas une Bible au format Zefania XML (élément racine <{}>).",
+            "This file is not a Bible in Zefania XML format (root element <{}>).",
             root.tag_name().name()
         ));
     }
@@ -285,7 +287,7 @@ pub fn parse_full(bytes: &[u8], source_name: &str) -> Result<(Bible, Option<Stri
         books.push(BibleBook { name, chapters });
     }
     if books.is_empty() {
-        return Err("Aucun verset trouvé dans ce fichier Zefania.".into());
+        return Err(msg!("Aucun verset trouvé dans ce fichier Zefania.", "No verse found in this Zefania file."));
     }
 
     let stem = Path::new(source_name)
@@ -295,7 +297,7 @@ pub fn parse_full(bytes: &[u8], source_name: &str) -> Result<(Bible, Option<Stri
         .and_then(non_empty);
     let identifier = field("identifier");
     let bible_code = pick_code(&[identifier.clone(), biblename.clone(), stem])
-        .ok_or("Impossible de déduire un code pour cette Bible.")?;
+        .ok_or_else(|| msg!("Impossible de déduire un code pour cette Bible.", "Cannot work out a code for this Bible."))?;
     let bible = Bible {
         bible_code,
         bible_name: field("title").or(biblename),
@@ -503,8 +505,8 @@ mod tests {
     fn rejects_other_roots_and_empty_bibles() {
         let err = parse(b"<song><title>t</title></song>", "x.xml").unwrap_err();
         assert!(err.contains("Zefania"), "{err}");
-        assert!(parse(b"pas du xml", "x.xml").unwrap_err().contains("XML illisible"));
-        assert!(parse(b"<XMLBIBLE biblename=\"A\"/>", "x.xml").unwrap_err().contains("Aucun verset"));
+        assert!(parse(b"pas du xml", "x.xml").unwrap_err().contains("Unreadable XML"));
+        assert!(parse(b"<XMLBIBLE biblename=\"A\"/>", "x.xml").unwrap_err().contains("No verse"));
     }
 
     #[test]

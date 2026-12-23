@@ -23,6 +23,8 @@ use std::sync::Mutex;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
+use crate::lang::msg;
+
 // ─── Modèles ────────────────────────────────────────────────────────────────
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -505,7 +507,7 @@ fn write_songbook(path: &Path, songs: &[Song], file: &str) -> Result<(), String>
         songbook_added_at: existing.and_then(|b| b.songbook_added_at),
         songs,
     };
-    let json = serde_json::to_vec(&book).map_err(|e| format!("Sérialisation : {e}"))?;
+    let json = serde_json::to_vec(&book).map_err(|e| msg!("Sérialisation : {e}", "Serialization error: {e}"))?;
     write_atomic(path, &json)
 }
 
@@ -592,19 +594,19 @@ fn check_format(bytes: &[u8], expected: &str) -> Result<(), String> {
     match header.format.as_deref() {
         None => {}
         Some(f) if f == expected => {}
-        Some(SONGBOOK_FORMAT) => return Err("Ce fichier contient un recueil, pas une Bible.".into()),
-        Some(BIBLE_FORMAT) => return Err("Ce fichier contient une Bible, pas un recueil.".into()),
-        Some(_) => return Err("Format de fichier inconnu.".into()),
+        Some(SONGBOOK_FORMAT) => return Err(msg!("Ce fichier contient un recueil, pas une Bible.", "This file contains a songbook, not a Bible.")),
+        Some(BIBLE_FORMAT) => return Err(msg!("Ce fichier contient une Bible, pas un recueil.", "This file contains a Bible, not a songbook.")),
+        Some(_) => return Err(msg!("Format de fichier inconnu.", "Unknown file format.")),
     }
     if header.format_version.is_some_and(|v| v > FORMAT_VERSION) {
-        return Err("Ce fichier vient d'une version plus récente de Verso.".into());
+        return Err(msg!("Ce fichier vient d'une version plus récente de Verso.", "This file comes from a newer version of Verso."));
     }
     Ok(())
 }
 
 /// JSON indenté de `value`, précédé de l'en-tête du format Verso.
 fn with_format_header<T: Serialize>(format: &str, value: &T) -> Result<Vec<u8>, String> {
-    let body = serde_json::to_vec_pretty(value).map_err(|e| format!("Sérialisation : {e}"))?;
+    let body = serde_json::to_vec_pretty(value).map_err(|e| msg!("Sérialisation : {e}", "Serialization error: {e}"))?;
     // `value` est une structure à champs obligatoires : `body` est un objet
     // non vide (`{` suivi d'un saut de ligne et du premier champ).
     let mut out =
@@ -617,7 +619,7 @@ fn with_format_header<T: Serialize>(format: &str, value: &T) -> Result<Vec<u8>, 
 /// Fichier `.vsongs` d'un recueil installé (`bytes` : son JSON). La date
 /// d'ajout à Verso n'est pas exportée : l'ajout la réécrit.
 fn songbook_export_bytes(bytes: &[u8]) -> Result<Vec<u8>, String> {
-    let mut book = parse_songbook(bytes).map_err(|e| format!("Recueil invalide : {e}"))?;
+    let mut book = parse_songbook(bytes).map_err(|e| msg!("Recueil invalide : {e}", "Invalid songbook: {e}"))?;
     if book.songbook_code.is_none() {
         book.songbook_code = book_code(&book);
     }
@@ -627,25 +629,25 @@ fn songbook_export_bytes(bytes: &[u8]) -> Result<Vec<u8>, String> {
 
 /// Fichier `.vbible` d'une Bible installée (`bytes` : son JSON).
 fn bible_export_bytes(bytes: &[u8]) -> Result<Vec<u8>, String> {
-    let bible: Bible = serde_json::from_slice(bytes).map_err(|e| format!("Bible invalide : {e}"))?;
+    let bible: Bible = serde_json::from_slice(bytes).map_err(|e| msg!("Bible invalide : {e}", "Invalid Bible: {e}"))?;
     with_format_header(BIBLE_FORMAT, &bible)
 }
 
 /// Exporte un recueil ou une Bible installés (nom de fichier du dossier) au
 /// format Verso, au chemin `dest` choisi par l'utilisateur.
 pub fn export_content(app: &AppHandle, kind: &str, filename: &str, dest: &str) -> Result<(), String> {
-    let (sub, _) = content_kind(kind).ok_or("Type de contenu invalide")?;
-    let name = sanitize_filename(filename).ok_or("Nom de fichier invalide")?;
+    let (sub, _) = content_kind(kind).ok_or_else(|| msg!("Type de contenu invalide", "Invalid content type"))?;
+    let name = sanitize_filename(filename).ok_or_else(|| msg!("Nom de fichier invalide", "Invalid file name"))?;
     if !name.to_lowercase().ends_with(".json") {
-        return Err("Nom de fichier invalide".into());
+        return Err(msg!("Nom de fichier invalide", "Invalid file name"));
     }
-    let bytes = fs::read(content_dir(app, sub).join(&name)).map_err(|e| format!("Lecture : {e}"))?;
+    let bytes = fs::read(content_dir(app, sub).join(&name)).map_err(|e| msg!("Lecture : {e}", "Read error: {e}"))?;
     let out = match kind {
         "songbooks" => songbook_export_bytes(&bytes)?,
         "bibles" => bible_export_bytes(&bytes)?,
-        _ => return Err("Type de contenu invalide".into()),
+        _ => return Err(msg!("Type de contenu invalide", "Invalid content type")),
     };
-    fs::write(dest, out).map_err(|e| format!("Écriture : {e}"))
+    fs::write(dest, out).map_err(|e| msg!("Écriture : {e}", "Write error: {e}"))
 }
 
 /// Vérifie qu'un fichier officiel téléchargé est un recueil ou une Bible
@@ -707,7 +709,7 @@ pub struct ContentEntry {
 
 /// Liste les contenus d'un type donné pour la modale (triés par libellé).
 pub fn list_content(app: &AppHandle, kind: &str) -> Result<Vec<ContentEntry>, String> {
-    let (sub, exts) = content_kind(kind).ok_or("Type de contenu invalide")?;
+    let (sub, exts) = content_kind(kind).ok_or_else(|| msg!("Type de contenu invalide", "Invalid content type"))?;
     let dir = content_dir(app, sub);
     let hidden = crate::library::hidden_files(app);
     let mut out: Vec<ContentEntry> = Vec::new();
@@ -946,26 +948,26 @@ pub fn import_content(
     kind: &str,
     source: &str,
 ) -> Result<(), String> {
-    let (sub, _) = content_kind(kind).ok_or("Type de contenu invalide")?;
-    let exts = import_exts(kind).ok_or("Type de contenu invalide")?;
+    let (sub, _) = content_kind(kind).ok_or_else(|| msg!("Type de contenu invalide", "Invalid content type"))?;
+    let exts = import_exts(kind).ok_or_else(|| msg!("Type de contenu invalide", "Invalid content type"))?;
     let src = Path::new(source);
     let orig = src
         .file_name()
         .and_then(|n| n.to_str())
-        .ok_or("Chemin source invalide")?;
+        .ok_or_else(|| msg!("Chemin source invalide", "Invalid source path"))?;
     let lower = orig.to_lowercase();
     if !exts.iter().any(|e| lower.ends_with(e)) {
-        return Err("Extension de fichier non autorisée".into());
+        return Err(msg!("Extension de fichier non autorisée", "File extension not allowed"));
     }
 
     match kind {
         "songbooks" => {
-            let bytes = fs::read(src).map_err(|e| format!("Lecture : {e}"))?;
+            let bytes = fs::read(src).map_err(|e| msg!("Lecture : {e}", "Read error: {e}"))?;
             check_format(&bytes, SONGBOOK_FORMAT)?;
             // Nom canonique d'après le recueil contenu dans le fichier (cohérent
             // avec le découpage des ressources et `save_songs`).
             let book: Songbook =
-                serde_json::from_slice(&bytes).map_err(|e| format!("Recueil invalide : {e}"))?;
+                serde_json::from_slice(&bytes).map_err(|e| msg!("Recueil invalide : {e}", "Invalid songbook: {e}"))?;
             let code = book
                 .songbook_code
                 .as_deref()
@@ -978,7 +980,7 @@ pub fn import_content(
             // Copie avec la date d'ajout à Verso, sans l'en-tête du format ; le
             // reste du JSON est conservé tel quel (le parse a validé la structure).
             let mut value: serde_json::Value =
-                serde_json::from_slice(&bytes).map_err(|e| format!("Recueil invalide : {e}"))?;
+                serde_json::from_slice(&bytes).map_err(|e| msg!("Recueil invalide : {e}", "Invalid songbook: {e}"))?;
             if let Some(obj) = value.as_object_mut() {
                 obj.remove("format");
                 obj.remove("format_version");
@@ -987,26 +989,26 @@ pub fn import_content(
                     utc_stamp(std::time::SystemTime::now()).into(),
                 );
             }
-            let json = serde_json::to_vec(&value).map_err(|e| format!("Sérialisation : {e}"))?;
+            let json = serde_json::to_vec(&value).map_err(|e| msg!("Sérialisation : {e}", "Serialization error: {e}"))?;
             write_atomic(&dest, &json)?;
         }
         "bibles" => {
-            let bytes = fs::read(src).map_err(|e| format!("Lecture : {e}"))?;
+            let bytes = fs::read(src).map_err(|e| msg!("Lecture : {e}", "Read error: {e}"))?;
             check_format(&bytes, BIBLE_FORMAT)?;
             // Nom canonique d'après le code de Bible contenu dans le fichier ; le
             // parse valide aussi la structure (évite une traduction illisible).
             // La Bible est réécrite d'après sa structure, ce qui retire l'en-tête.
             let bible: Bible =
-                serde_json::from_slice(&bytes).map_err(|e| format!("Bible invalide : {e}"))?;
+                serde_json::from_slice(&bytes).map_err(|e| msg!("Bible invalide : {e}", "Invalid Bible: {e}"))?;
             let fname = format!("bible-{}.json", bible_slug(&bible.bible_code));
             crate::library::check_writable(app, &fname)?;
             let dest = content_dir(app, sub).join(fname);
-            let json = serde_json::to_vec(&bible).map_err(|e| format!("Sérialisation : {e}"))?;
+            let json = serde_json::to_vec(&bible).map_err(|e| msg!("Sérialisation : {e}", "Serialization error: {e}"))?;
             write_atomic(&dest, &json)?;
         }
         _ => {
-            let name = sanitize_filename(orig).ok_or("Nom de fichier invalide")?;
-            fs::copy(src, content_dir(app, sub).join(&name)).map_err(|e| format!("Copie : {e}"))?;
+            let name = sanitize_filename(orig).ok_or_else(|| msg!("Nom de fichier invalide", "Invalid file name"))?;
+            fs::copy(src, content_dir(app, sub).join(&name)).map_err(|e| msg!("Copie : {e}", "Copy error: {e}"))?;
         }
     }
     invalidate_caches(state, kind);
@@ -1041,12 +1043,12 @@ fn read_zefania_xml(source: &str) -> Result<(String, Vec<u8>), String> {
     let path = Path::new(source);
     let label = path.file_name().and_then(|n| n.to_str()).unwrap_or(source).to_string();
     if !label.to_lowercase().ends_with(".xml") {
-        return Err("Extension de fichier non autorisée".into());
+        return Err(msg!("Extension de fichier non autorisée", "File extension not allowed"));
     }
     let mut bytes = Vec::new();
     fs::File::open(path)
         .and_then(|f| f.take(crate::zefania::MAX_XML_BYTES).read_to_end(&mut bytes))
-        .map_err(|e| format!("Lecture de {label} : {e}"))?;
+        .map_err(|e| msg!("Lecture de {label} : {e}", "Cannot read {label}: {e}"))?;
     Ok((label, bytes))
 }
 
@@ -1081,28 +1083,28 @@ fn import_zefania_into(dir: &Path, source: &str, name: &str, code: &str) -> Resu
     let name = name.trim();
     let code = code.trim();
     if name.is_empty() || code.is_empty() {
-        return Err("Nom et code de la Bible requis.".into());
+        return Err(msg!("Nom et code de la Bible requis.", "The Bible needs a name and a code."));
     }
     if !is_valid_code(code) {
-        return Err("Le code doit contenir au moins une lettre ou un chiffre sans accent.".into());
+        return Err(msg!("Le code doit contenir au moins une lettre ou un chiffre sans accent.", "The code must contain at least one unaccented letter or digit."));
     }
     for bible in bible_files_named(dir) {
         if bible.code.eq_ignore_ascii_case(code) {
-            return Err(format!("Une Bible porte déjà le code {code}."));
+            return Err(msg!("Une Bible porte déjà le code {code}.", "A Bible already uses the code {code}."));
         }
         if bible.name.to_lowercase() == name.to_lowercase() {
-            return Err(format!("Une Bible porte déjà le nom « {name} »."));
+            return Err(msg!("Une Bible porte déjà le nom « {name} ».", "A Bible is already named “{name}”."));
         }
     }
     let path = dir.join(format!("bible-{}.json", bible_slug(code)));
     if path.exists() {
-        return Err(format!("Le fichier {} existe déjà.", path.display()));
+        return Err(msg!("Le fichier {} existe déjà.", "The file {} already exists.", path.display()));
     }
     let (label, bytes) = read_zefania_xml(source)?;
     let (mut bible, _) = crate::zefania::parse_full(&bytes, &label)?;
     bible.bible_code = code.to_string();
     bible.bible_name = Some(name.to_string());
-    let json = serde_json::to_vec(&bible).map_err(|e| format!("Sérialisation : {e}"))?;
+    let json = serde_json::to_vec(&bible).map_err(|e| msg!("Sérialisation : {e}", "Serialization error: {e}"))?;
     write_atomic(&path, &json)
 }
 
@@ -1129,24 +1131,24 @@ pub fn import_openlyrics(
     let name = name.trim();
     let code = code.trim();
     if name.is_empty() || code.is_empty() {
-        return Err("Nom et code du recueil requis.".into());
+        return Err(msg!("Nom et code du recueil requis.", "The songbook needs a name and a code."));
     }
     if !is_valid_code(code) {
-        return Err("Le code doit contenir au moins une lettre ou un chiffre sans accent.".into());
+        return Err(msg!("Le code doit contenir au moins une lettre ou un chiffre sans accent.", "The code must contain at least one unaccented letter or digit."));
     }
     for book in list_songbooks(app) {
         if book.code.eq_ignore_ascii_case(code) {
-            return Err(format!("Un recueil porte déjà le code {code}."));
+            return Err(msg!("Un recueil porte déjà le code {code}.", "A songbook already uses the code {code}."));
         }
         if book.name.to_lowercase() == name.to_lowercase() {
-            return Err(format!("Un recueil porte déjà le nom « {name} »."));
+            return Err(msg!("Un recueil porte déjà le nom « {name} ».", "A songbook is already named “{name}”."));
         }
     }
     let fname = format!("songbook-{}.json", book_slug(code));
     crate::library::check_writable(app, &fname)?;
     let path = songbooks_dir(app).join(fname);
     if path.exists() {
-        return Err(format!("Le fichier {} existe déjà.", path.display()));
+        return Err(msg!("Le fichier {} existe déjà.", "The file {} already exists.", path.display()));
     }
 
     let docs = crate::openlyrics::read_sources(sources)?;
@@ -1159,7 +1161,7 @@ pub fn import_openlyrics(
             songbook_added_at: Some(utc_stamp(std::time::SystemTime::now())),
             songs: converted.songs,
         };
-        let json = serde_json::to_vec(&book).map_err(|e| format!("Sérialisation : {e}"))?;
+        let json = serde_json::to_vec(&book).map_err(|e| msg!("Sérialisation : {e}", "Serialization error: {e}"))?;
         write_atomic(&path, &json)?;
         invalidate_caches(state, "songbooks");
     }
@@ -1170,12 +1172,12 @@ pub fn import_openlyrics(
 /// `.zip` d'un fichier OpenLyrics par chant, au chemin `dest` choisi par
 /// l'utilisateur. Renvoie le nombre de chants exportés.
 pub fn export_openlyrics(app: &AppHandle, filename: &str, dest: &str) -> Result<usize, String> {
-    let fname = sanitize_filename(filename).ok_or("Nom de fichier invalide")?;
+    let fname = sanitize_filename(filename).ok_or_else(|| msg!("Nom de fichier invalide", "Invalid file name"))?;
     if !fname.starts_with("songbook-") || !fname.ends_with(".json") {
-        return Err("Ce n'est pas un recueil.".into());
+        return Err(msg!("Ce n'est pas un recueil.", "This is not a songbook."));
     }
-    let bytes = fs::read(songbooks_dir(app).join(&fname)).map_err(|e| format!("Lecture : {e}"))?;
-    let mut book = parse_songbook(&bytes).map_err(|e| format!("Recueil invalide : {e}"))?;
+    let bytes = fs::read(songbooks_dir(app).join(&fname)).map_err(|e| msg!("Lecture : {e}", "Read error: {e}"))?;
+    let mut book = parse_songbook(&bytes).map_err(|e| msg!("Recueil invalide : {e}", "Invalid songbook: {e}"))?;
     let name = book
         .songbook_name
         .clone()
@@ -1190,19 +1192,19 @@ pub fn export_openlyrics(app: &AppHandle, filename: &str, dest: &str) -> Result<
     let generator = format!("Verso {}", app.package_info().version);
     let modified = chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false);
     let zip = crate::openlyrics::songbook_zip(&book.songs, &name, &generator, &modified)?;
-    fs::write(dest, zip).map_err(|e| format!("Écriture : {e}"))?;
+    fs::write(dest, zip).map_err(|e| msg!("Écriture : {e}", "Write error: {e}"))?;
     Ok(book.songs.len())
 }
 
 /// Exporte une Bible en un fichier Zefania XML (`.xml`).
 pub fn export_zefania(app: &AppHandle, filename: &str, dest: &str) -> Result<(), String> {
-    let fname = sanitize_filename(filename).ok_or("Nom de fichier invalide")?;
+    let fname = sanitize_filename(filename).ok_or_else(|| msg!("Nom de fichier invalide", "Invalid file name"))?;
     if !fname.starts_with("bible-") || !fname.ends_with(".json") {
-        return Err("Ce n'est pas une Bible.".into());
+        return Err(msg!("Ce n'est pas une Bible.", "This is not a Bible."));
     }
-    let bytes = fs::read(bibles_dir(app).join(&fname)).map_err(|e| format!("Lecture : {e}"))?;
-    let bible: Bible = serde_json::from_slice(&bytes).map_err(|e| format!("Bible invalide : {e}"))?;
-    fs::write(dest, crate::zefania::to_xml(&bible)).map_err(|e| format!("Écriture : {e}"))
+    let bytes = fs::read(bibles_dir(app).join(&fname)).map_err(|e| msg!("Lecture : {e}", "Read error: {e}"))?;
+    let bible: Bible = serde_json::from_slice(&bytes).map_err(|e| msg!("Bible invalide : {e}", "Invalid Bible: {e}"))?;
+    fs::write(dest, crate::zefania::to_xml(&bible)).map_err(|e| msg!("Écriture : {e}", "Write error: {e}"))
 }
 
 /// Supprime un contenu de son sous-dossier (nom de fichier assaini).
@@ -1212,14 +1214,14 @@ pub fn delete_content(
     kind: &str,
     filename: &str,
 ) -> Result<(), String> {
-    let (sub, _) = content_kind(kind).ok_or("Type de contenu invalide")?;
-    let name = sanitize_filename(filename).ok_or("Nom de fichier invalide")?;
+    let (sub, _) = content_kind(kind).ok_or_else(|| msg!("Type de contenu invalide", "Invalid content type"))?;
+    let name = sanitize_filename(filename).ok_or_else(|| msg!("Nom de fichier invalide", "Invalid file name"))?;
     if matches!(kind, "songbooks" | "bibles") {
         crate::library::check_deletable(&name)?;
     }
     let path = content_dir(app, sub).join(&name);
     if !path.exists() {
-        return Err("Fichier introuvable".into());
+        return Err(msg!("Fichier introuvable", "File not found"));
     }
     // Soft delete : on archive le fichier en .bak plutôt que de le supprimer,
     // pour pouvoir le restaurer en cas d'erreur.
@@ -1229,7 +1231,7 @@ pub fn delete_content(
         path.file_name().and_then(|n| n.to_str()).unwrap_or(&name)
     );
     backup.set_file_name(&backup_name);
-    fs::rename(&path, &backup).map_err(|e| format!("Suppression : {e}"))?;
+    fs::rename(&path, &backup).map_err(|e| msg!("Suppression : {e}", "Delete error: {e}"))?;
     invalidate_caches(state, kind);
     Ok(())
 }
@@ -1255,8 +1257,8 @@ pub fn write_projection_state(app: &AppHandle, state: &serde_json::Value) -> Res
 /// Écriture atomique : écrit dans un fichier temporaire puis renomme.
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
     let tmp = path.with_extension("tmp");
-    fs::write(&tmp, bytes).map_err(|e| format!("Écriture : {e}"))?;
-    fs::rename(&tmp, path).map_err(|e| format!("Renommage : {e}"))?;
+    fs::write(&tmp, bytes).map_err(|e| msg!("Écriture : {e}", "Write error: {e}"))?;
+    fs::rename(&tmp, path).map_err(|e| msg!("Renommage : {e}", "Rename error: {e}"))?;
     Ok(())
 }
 
@@ -1336,12 +1338,12 @@ mod tests {
         check_format(br#"[{"title":"Chant","verses":[]}]"#, SONGBOOK_FORMAT).unwrap();
         // Mauvais type, format inconnu, version plus récente : refusés.
         let bible = br#"{"format":"verso-bible","format_version":1,"bible_code":"ABC","books":[]}"#;
-        assert!(check_format(bible, SONGBOOK_FORMAT).unwrap_err().contains("Bible"));
+        assert!(check_format(bible, SONGBOOK_FORMAT).unwrap_err().contains("contains a Bible"));
         let songs = br#"{"format":"verso-songbook","format_version":1,"songs":[]}"#;
-        assert!(check_format(songs, BIBLE_FORMAT).unwrap_err().contains("recueil"));
+        assert!(check_format(songs, BIBLE_FORMAT).unwrap_err().contains("contains a songbook"));
         assert!(check_format(br#"{"format":"autre","songs":[]}"#, SONGBOOK_FORMAT).is_err());
         let newer = br#"{"format":"verso-bible","format_version":2,"bible_code":"ABC","books":[]}"#;
-        assert!(check_format(newer, BIBLE_FORMAT).unwrap_err().contains("récente"));
+        assert!(check_format(newer, BIBLE_FORMAT).unwrap_err().contains("newer"));
     }
 
     fn test_dir(name: &str) -> PathBuf {
@@ -1438,7 +1440,7 @@ mod tests {
         let taken = import_zefania_into(&dest, xml, "Autre", "mb").unwrap_err();
         assert!(taken.contains("code"), "{taken}");
         let taken = import_zefania_into(&dest, xml, "ma bible", "ZZ").unwrap_err();
-        assert!(taken.contains("nom"), "{taken}");
+        assert!(taken.contains("named"), "{taken}");
         assert!(import_zefania_into(&dest, xml, "Autre", "--").is_err());
         assert!(import_zefania_into(&dest, xml, "", "ZZ").is_err());
 
@@ -1452,8 +1454,8 @@ mod tests {
         let zip = src.join("bibles.zip");
         fs::write(&zip, b"PK").unwrap();
         let zip = zip.to_str().unwrap();
-        assert!(zefania_candidate(zip).unwrap_err().contains("Extension"));
-        assert!(import_zefania_into(&dest, zip, "Trois", "TRO").unwrap_err().contains("Extension"));
+        assert!(zefania_candidate(zip).unwrap_err().contains("extension"));
+        assert!(import_zefania_into(&dest, zip, "Trois", "TRO").unwrap_err().contains("extension"));
 
         // Un XML qui n'est pas du Zefania, ou une autre extension : erreur claire.
         let song = src.join("song.xml");

@@ -60,7 +60,9 @@
     },
     async import_content({ kind, source }) {
       await wait(200);
-      if (window.__fixtureFail.import) throw 'Écriture : permission refusée';
+      // Une chaîne ne refuse que les chemins qui la contiennent.
+      const fail = window.__fixtureFail.import;
+      if (typeof fail === 'string' ? source.includes(fail) : fail) throw 'Écriture : permission refusée';
       const code = source.split(/[\\/]/).pop().replace(/\.[^.]+$/, '').toUpperCase();
       if (kind === 'bibles') bibles.push({ filename: `bible-${code.toLowerCase()}.json`, label: code, code });
       if (kind === 'songbooks') books.push({ filename: `songbook-${code.toLowerCase()}.json`, label: code, code, added_at: '2026-11-29T10:00:00Z' });

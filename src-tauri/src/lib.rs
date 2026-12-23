@@ -1,4 +1,5 @@
 mod bible_search;
+mod lang;
 mod library;
 mod openlyrics;
 mod storage;
@@ -6,7 +7,6 @@ mod sync;
 mod zefania;
 
 use std::fs;
-use std::sync::atomic::Ordering;
 
 use serde::Serialize;
 use tauri::menu::{
@@ -16,13 +16,11 @@ use tauri::menu::{
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 
 use bible_search::BibleSearchResult;
+use lang::msg;
 use storage::{AppState, Song, SongSummary, Verse};
 
 #[derive(Default)]
 struct UiState {
-    /// Langue courante, nécessaire pour titrer correctement une fenêtre créée
-    /// en arrière-plan après la traduction initiale du menu.
-    french: std::sync::atomic::AtomicBool,
     /// Référence du chant à signaler, en attente de lecture par la fenêtre
     /// « À propos » (voir `open_song_feedback`).
     song_feedback: std::sync::Mutex<Option<String>>,
@@ -214,11 +212,11 @@ fn media_path(app: AppHandle, kind: String, filename: String) -> Result<String, 
     };
     let lower = name.to_lowercase();
     if !exts.iter().any(|e| lower.ends_with(e)) {
-        return Err("Extension de fichier non autorisée".into());
+        return Err(msg!("Extension de fichier non autorisée", "File extension not allowed"));
     }
     let path = storage::media_dir(&app, &kind).join(name);
     if !path.exists() {
-        return Err("Fichier introuvable".into());
+        return Err(msg!("Fichier introuvable", "File not found"));
     }
     Ok(path.to_string_lossy().to_string())
 }
@@ -240,7 +238,7 @@ async fn import_content(app: AppHandle, kind: String, source: String) -> Result<
         storage::import_content(&app, &state, &kind, &source)
     })
     .await
-    .map_err(|e| format!("Import interrompu : {e}"))?
+    .map_err(|e| msg!("Ajout interrompu : {e}", "Adding interrupted: {e}"))?
 }
 
 /// Supprime un contenu (par nom de fichier) du dossier du type donné.
@@ -281,7 +279,7 @@ async fn import_openlyrics(
         storage::import_openlyrics(&app, &state, &sources, &name, &code)
     })
     .await
-    .map_err(|e| format!("Import interrompu : {e}"))?
+    .map_err(|e| msg!("Ajout interrompu : {e}", "Adding interrupted: {e}"))?
 }
 
 /// Bible Zefania d'un fichier `.xml`, avec le nom et le code proposés.
@@ -289,7 +287,7 @@ async fn import_openlyrics(
 async fn zefania_candidate(source: String) -> Result<storage::ZefaniaCandidate, String> {
     tauri::async_runtime::spawn_blocking(move || storage::zefania_candidate(&source))
         .await
-        .map_err(|e| format!("Lecture interrompue : {e}"))?
+        .map_err(|e| msg!("Lecture interrompue : {e}", "Reading interrupted: {e}"))?
 }
 
 /// Importe la Bible Zefania du fichier `.xml` `source` sous le nom et le code
@@ -301,7 +299,7 @@ async fn import_zefania(app: AppHandle, source: String, name: String, code: Stri
         storage::import_zefania(&app, &state, &source, &name, &code)
     })
     .await
-    .map_err(|e| format!("Import interrompu : {e}"))?
+    .map_err(|e| msg!("Ajout interrompu : {e}", "Adding interrupted: {e}"))?
 }
 
 /// Exporte un recueil ou une Bible au format Verso (`.vsongs` / `.vbible`).
@@ -309,7 +307,7 @@ async fn import_zefania(app: AppHandle, source: String, name: String, code: Stri
 async fn export_content(app: AppHandle, kind: String, filename: String, dest: String) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || storage::export_content(&app, &kind, &filename, &dest))
         .await
-        .map_err(|e| format!("Export interrompu : {e}"))?
+        .map_err(|e| msg!("Export interrompu : {e}", "Export interrupted: {e}"))?
 }
 
 /// Exporte un recueil en archive `.zip` d'un fichier OpenLyrics par chant.
@@ -317,7 +315,7 @@ async fn export_content(app: AppHandle, kind: String, filename: String, dest: St
 async fn export_openlyrics(app: AppHandle, filename: String, dest: String) -> Result<usize, String> {
     tauri::async_runtime::spawn_blocking(move || storage::export_openlyrics(&app, &filename, &dest))
         .await
-        .map_err(|e| format!("Export interrompu : {e}"))?
+        .map_err(|e| msg!("Export interrompu : {e}", "Export interrupted: {e}"))?
 }
 
 /// Exporte une Bible en un fichier Zefania XML.
@@ -325,7 +323,7 @@ async fn export_openlyrics(app: AppHandle, filename: String, dest: String) -> Re
 async fn export_zefania(app: AppHandle, filename: String, dest: String) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || storage::export_zefania(&app, &filename, &dest))
         .await
-        .map_err(|e| format!("Export interrompu : {e}"))?
+        .map_err(|e| msg!("Export interrompu : {e}", "Export interrupted: {e}"))?
 }
 
 // ─── SYNCHRONISATION ────────────────────────────────────────────────────────
@@ -966,7 +964,7 @@ fn ensure_auxiliary_window(
         return Ok(window);
     }
 
-    let french = app.state::<UiState>().french.load(Ordering::Relaxed);
+    let french = lang::french();
     let spec = auxiliary_spec(kind, french);
     let builder = WebviewWindowBuilder::new(
         app,
@@ -1066,11 +1064,10 @@ fn set_predefined_text(
 #[tauri::command]
 fn set_menu_language(
     app: AppHandle,
-    state: tauri::State<UiState>,
     lang: String,
 ) -> Result<(), String> {
     let french = lang == "fr";
-    state.french.store(french, Ordering::Relaxed);
+    lang::set_french(french);
     let settings_text = if french {
         "Réglages…"
     } else {

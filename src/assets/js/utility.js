@@ -161,6 +161,52 @@ tauriEvent.listen('language-changed', e => {
   }
 });
 
+// ─── MODALES : FOCUS ────────────────────────────────────────────────────────
+
+// Modales ouvertes, la plus haute en dernier : { modal, opener }. `opener` est le
+// bouton qui l'a ouverte, à qui la fermeture rend le focus. On retient le bouton
+// cliqué (_actionTrigger) : sur macOS, un clic ne donne pas le focus à un bouton.
+const _modalStack = [];
+let _actionTrigger = null;
+
+function _openModal(modal, focusEl) {
+  if (!_modalStack.some(m => m.modal === modal)) {
+    _modalStack.push({ modal, opener: _actionTrigger || document.activeElement });
+  }
+  modal.hidden = false;
+  focusEl?.focus();
+}
+
+function _closeModal(modal) {
+  const i = _modalStack.findIndex(m => m.modal === modal);
+  if (i < 0) return;
+  const top = i === _modalStack.length - 1;
+  const [{ opener }] = _modalStack.splice(i, 1);
+  modal.hidden = true;
+  if (top) opener?.focus();
+}
+
+// Un bouton désactivé pendant l'attente perd le focus : après un échec, on le
+// remet dans la modale.
+function _restoreModalFocus(modal, el) {
+  if (!modal.hidden && !modal.contains(document.activeElement)) el.focus();
+}
+
+// Tab et Maj+Tab bouclent dans la modale la plus haute. Tout le parcours est
+// géré ici : sur macOS, Tab saute les boutons par défaut.
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Tab' || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey) return;
+  const modal = _modalStack[_modalStack.length - 1]?.modal;
+  if (!modal) return;
+  e.preventDefault();
+  const items = [...modal.querySelectorAll('button, input, textarea, select, a[href]')]
+    .filter(el => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length);
+  if (!items.length) return;
+  const i = items.indexOf(document.activeElement);
+  const next = e.shiftKey ? (i <= 0 ? items.length - 1 : i - 1) : (i + 1) % items.length;
+  items[next].focus();
+});
+
 // ─── GESTION DES CONTENUS ───────────────────────────────────────────────────
 
 const CONTENT_KINDS = ['songbooks', 'bibles', 'pdf', 'images'];
@@ -194,7 +240,7 @@ async function manageContent(kind) {
   _setContentStatus('', '');
   const list = document.getElementById('contentModalList');
   list.innerHTML = `<li class="content-mgr-empty">${esc(t('list.loading'))}</li>`;
-  document.getElementById('contentModal').hidden = false;
+  _openModal(document.getElementById('contentModal'), document.getElementById('contentAddBtn'));
   await refreshContentList();
 }
 
@@ -203,7 +249,7 @@ function closeContentManager() {
   closeOpenLyricsImport();
   closeBibleImport();
   const modal = document.getElementById('contentModal');
-  if (modal) modal.hidden = true;
+  if (modal) _closeModal(modal);
   _contentKind = null;
 }
 
@@ -292,10 +338,17 @@ async function _importPaths(paths) {
     await refreshContentList();
     await _notifyContentChanged(kind);
   }
-  if (lastErr && ok < paths.length) {
+  const refused = paths.length - ok;
+  if (refused && ok) {
+    _setContentStatus(t('settings.partial', {
+      added: _countMsg('settings.partialAdded', ok),
+      refused: _countMsg('settings.partialRefused', refused),
+      err: lastErr,
+    }), 'error');
+  } else if (refused) {
     _setContentStatus(t('settings.importError', { err: lastErr }), 'error');
-  } else if (ok) {
-    _setContentStatus(t('settings.imported', { count: String(ok) }), 'ok');
+  } else {
+    _setContentStatus(_countMsg('settings.imported', ok), 'ok');
   }
 }
 
@@ -532,7 +585,7 @@ async function _exportContent(btn, format) {
 // recueil.
 // - Verso : un seul fichier, qui garde son nom et son code ; les champs Nom
 //   et Code sont masqués (même règle que l'ancien « Ajouter »).
-// - OpenLyrics : « Importer » reste inactif tant que le nom ou le code manque,
+// - OpenLyrics : « Ajouter » reste inactif tant que le nom ou le code manque,
 //   ou qu'un recueil porte déjà ce nom ou ce code. L'import crée toujours un
 //   recueil.
 const _olImport = { open: false, paths: [], books: [], busy: false };
@@ -554,8 +607,8 @@ async function openOpenLyricsImport() {
   document.getElementById('olName').value = '';
   document.getElementById('olCode').value = '';
   _setOlStatus('', '');
-  modal.hidden = false;
   _renderOpenLyricsImport();
+  _openModal(modal, document.getElementById('olPickBtn'));
   try { _olImport.books = await apiListSongbooks(); } catch (_) { _olImport.books = []; }
   _renderOpenLyricsImport();
 }
@@ -563,7 +616,7 @@ async function openOpenLyricsImport() {
 function closeOpenLyricsImport() {
   const modal = document.getElementById('olImportModal');
   if (!modal || _olImport.busy) return;
-  modal.hidden = true;
+  _closeModal(modal);
   _olImport.open = false;
   _olImport.paths = [];
 }
@@ -585,6 +638,11 @@ function _olConflicts() {
     // Code existant tel qu'il est écrit dans son recueil, pour le message.
     code: byCode ? byCode.code : '',
   };
+}
+
+// « Annuler » et la croix d'une boîte d'import, inactifs pendant un ajout.
+function _setCloseDisabled(action, disabled) {
+  document.querySelectorAll(`[data-action="${action}"]`).forEach(b => { b.disabled = disabled; });
 }
 
 function _renderOpenLyricsImport() {
@@ -618,6 +676,7 @@ function _renderOpenLyricsImport() {
   importBtn.disabled = _olImport.busy || !paths.length || format === 'mixed'
     || (!verso && (!nameInput.value.trim() || !codeInput.value.trim() || taken.name || !!taken.code));
   document.getElementById('olPickBtn').disabled = _olImport.busy;
+  _setCloseDisabled('closeOpenLyricsImport', _olImport.busy);
 }
 
 async function pickOpenLyricsFiles() {
@@ -632,6 +691,7 @@ async function pickOpenLyricsFiles() {
   _olImport.paths = Array.isArray(selected) ? selected : [selected];
   _setOlStatus('', '');
   _renderOpenLyricsImport();
+  if (_olFormat() === 'openlyrics') document.getElementById('olName').focus();
 }
 
 async function runOpenLyricsImport() {
@@ -652,6 +712,7 @@ async function runOpenLyricsImport() {
   } finally {
     _olImport.busy = false;
     _renderOpenLyricsImport();
+    _restoreModalFocus(document.getElementById('olImportModal'), document.getElementById('olImportBtn'));
   }
   if (!result.imported) {
     _setOlStatus(t('openlyrics.noSongs'), 'error');
@@ -680,6 +741,7 @@ async function _runVersoSongbookImport() {
   } finally {
     _olImport.busy = false;
     _renderOpenLyricsImport();
+    _restoreModalFocus(document.getElementById('olImportModal'), document.getElementById('olImportBtn'));
   }
   closeOpenLyricsImport();
   await refreshContentList();
@@ -706,25 +768,27 @@ document.getElementById('olImportModal')?.addEventListener('keydown', e => {
 // - Format Verso (.vbible, ou .json d'avant ce format) : les champs Nom et
 //   Code sont masqués, la Bible garde le nom et le code de son fichier (un
 //   fichier de même code est remplacé, comme pour les recueils).
-const _bibleImport = { open: false, candidate: null, verso: '', bibles: [], busy: false };
+// `reading` : jeton de la lecture en cours d'un fichier Zefania ; fermer la boîte
+// l'efface, et le résultat est alors ignoré.
+const _bibleImport = { open: false, candidate: null, verso: '', bibles: [], busy: false, reading: null };
 const _VERSO_BIBLE_EXTS = ['vbible', 'json'];
 
 async function openBibleImport() {
   const modal = document.getElementById('zefImportModal');
   if (!modal) return;
   _setContentStatus('', '');
-  Object.assign(_bibleImport, { open: true, candidate: null, verso: '', bibles: [], busy: false });
+  Object.assign(_bibleImport, { open: true, candidate: null, verso: '', bibles: [], busy: false, reading: null });
   document.getElementById('zefName').value = '';
   document.getElementById('zefCode').value = '';
   _setZefStatus('', '');
-  modal.hidden = false;
   _renderBibleImport();
+  _openModal(modal, document.getElementById('zefPickBtn'));
   try { _bibleImport.bibles = await apiListBibles(); } catch (_) { _bibleImport.bibles = []; }
   _renderBibleImport();
 }
 
 async function pickBibleFiles() {
-  if (!_bibleImport.open || _bibleImport.busy) return;
+  if (!_bibleImport.open || _bibleImport.busy || _bibleImport.reading) return;
   let selected;
   try {
     selected = await window.__TAURI__.dialog.open({
@@ -741,15 +805,17 @@ async function pickBibleFiles() {
     _renderBibleImport();
     return;
   }
-  _bibleImport.busy = true;
+  const reading = _bibleImport.reading = {};
+  _setZefStatus(t('zefania.reading'), '');
   _renderBibleImport();
   let candidate = null;
   let readErr = '';
   try {
     candidate = { source, ...await apiZefaniaCandidate(source) };
   } catch (err) { readErr = String(err); }
-  _bibleImport.busy = false;
-  if (!_bibleImport.open) return;
+  if (_bibleImport.reading !== reading) return;
+  _bibleImport.reading = null;
+  _setZefStatus('', '');
   _bibleImport.candidate = candidate;
   if (candidate) {
     document.getElementById('zefName').value = candidate.name || '';
@@ -757,14 +823,15 @@ async function pickBibleFiles() {
   }
   _renderBibleImport();
   if (candidate) document.getElementById(candidate.name ? 'zefCode' : 'zefName')?.focus();
+  else _restoreModalFocus(document.getElementById('zefImportModal'), document.getElementById('zefPickBtn'));
   if (readErr) _setZefStatus(t('zefania.readError', { err: readErr }), 'error');
 }
 
 // Ferme la boîte ; après un import réussi, bilan dans la modale « Bibles ».
 async function _finishBibleImport(imported) {
   const modal = document.getElementById('zefImportModal');
-  if (modal) modal.hidden = true;
-  Object.assign(_bibleImport, { open: false, candidate: null, verso: '' });
+  if (modal) _closeModal(modal);
+  Object.assign(_bibleImport, { open: false, candidate: null, verso: '', reading: null });
   if (!imported) return;
   await refreshContentList();
   await _notifyContentChanged('bibles');
@@ -825,7 +892,8 @@ function _renderBibleImport() {
   if (span) span.textContent = t(busy ? 'openlyrics.importing' : 'openlyrics.import');
   importBtn.disabled = busy || (verso ? false : (!c || !nameInput.value.trim()
     || !codeInput.value.trim() || taken.name || !!taken.code || taken.invalid));
-  document.getElementById('zefPickBtn').disabled = busy;
+  document.getElementById('zefPickBtn').disabled = busy || !!_bibleImport.reading;
+  _setCloseDisabled('closeBibleImport', busy);
 }
 
 async function runBibleImport() {
@@ -848,6 +916,7 @@ async function runBibleImport() {
   } finally {
     _bibleImport.busy = false;
     _renderBibleImport();
+    _restoreModalFocus(document.getElementById('zefImportModal'), document.getElementById('zefImportBtn'));
   }
   await _finishBibleImport(true);
 }
@@ -1027,9 +1096,8 @@ function openFeedback(kind) {
   document.getElementById('fbFile').value = '';
   _setFeedbackStatus('', '');
   _setFeedbackAttachError('');
-  modal.hidden = false;
   _renderFeedback();
-  message.focus();
+  _openModal(modal, message);
 }
 
 // « Signaler une erreur » sur un chant de la bibliothèque Verso : la fenêtre
@@ -1055,7 +1123,7 @@ async function _openPendingSongFeedback() {
 function _closeFeedbackNow() {
   const modal = document.getElementById('feedbackModal');
   clearTimeout(_feedback.closeTimer);
-  if (modal) modal.hidden = true;
+  if (modal) _closeModal(modal);
   for (const item of _feedback.files) if (item.url) URL.revokeObjectURL(item.url);
   modal?.querySelector('.content-modal-dialog')?.classList.remove('fb-drop');
   Object.assign(_feedback, { open: false, files: [], pending: 0, busy: false, sent: false, dragDepth: 0 });
@@ -1451,8 +1519,11 @@ document.addEventListener('click', e => {
   if (!el) return;
   const fn = window[el.dataset.action];
   if (typeof fn !== 'function') return;
-  if (el.dataset.arg !== undefined) fn(el.dataset.arg);
-  else fn();
+  _actionTrigger = el;
+  try {
+    if (el.dataset.arg !== undefined) fn(el.dataset.arg);
+    else fn();
+  } finally { _actionTrigger = null; }
 });
 
 (async function initializeUtility() {

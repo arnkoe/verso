@@ -20,6 +20,7 @@ use std::path::Path;
 
 use roxmltree::Node;
 
+use crate::lang::msg;
 use crate::storage::{Song, Verse};
 
 const NS: &str = "http://openlyrics.info/namespace/2009/song";
@@ -207,7 +208,7 @@ pub fn verse_kind(name: &str) -> (&'static str, Option<i64>) {
 /// Lit un chant OpenLyrics. Erreur si le XML est illisible ou si ce n'est pas
 /// un chant (racine `<song>`, un titre et au moins une section non vide).
 pub fn parse_song(xml: &str) -> Result<ParsedSong, String> {
-    let doc = roxmltree::Document::parse(xml).map_err(|e| format!("XML illisible : {e}"))?;
+    let doc = roxmltree::Document::parse(xml).map_err(|e| msg!("XML illisible : {e}", "Unreadable XML: {e}"))?;
     let root = doc.root_element();
     if !is_el(&root, "song") {
         return Err("Ce n'est pas un chant OpenLyrics.".into());
@@ -382,14 +383,14 @@ pub fn read_sources_limited(paths: &[String], max_bytes: u64) -> Result<Vec<Sour
         let path = Path::new(p);
         let display = path.file_name().and_then(|n| n.to_str()).unwrap_or(p).to_string();
         let is_zip = display.to_lowercase().ends_with(".zip");
-        let file = fs::File::open(path).map_err(|e| format!("Lecture de {display} : {e}"))?;
+        let file = fs::File::open(path).map_err(|e| msg!("Lecture de {display} : {e}", "Cannot read {display}: {e}"))?;
         if is_zip {
             read_zip(file, &display, max_bytes, &mut out)?;
         } else {
             let mut bytes = Vec::new();
             file.take(max_bytes)
                 .read_to_end(&mut bytes)
-                .map_err(|e| format!("Lecture de {display} : {e}"))?;
+                .map_err(|e| msg!("Lecture de {display} : {e}", "Cannot read {display}: {e}"))?;
             out.push(SourceDoc { name: p.clone(), bytes });
         }
     }
@@ -403,11 +404,11 @@ fn read_zip<R: Read + std::io::Seek>(
     out: &mut Vec<SourceDoc>,
 ) -> Result<(), String> {
     let mut archive =
-        zip::ZipArchive::new(reader).map_err(|e| format!("Archive {display} illisible : {e}"))?;
+        zip::ZipArchive::new(reader).map_err(|e| msg!("Archive {display} illisible : {e}", "Unreadable archive {display}: {e}"))?;
     for i in 0..archive.len() {
         let mut entry = archive
             .by_index(i)
-            .map_err(|e| format!("Archive {display} illisible : {e}"))?;
+            .map_err(|e| msg!("Archive {display} illisible : {e}", "Unreadable archive {display}: {e}"))?;
         let name = entry.name().to_string();
         let hidden = name
             .split(['/', '\\'])
@@ -596,11 +597,11 @@ pub fn songbook_zip(songs: &[Song], book_name: &str, generator: &str, modified: 
     let mut used = HashSet::new();
     for song in songs {
         let name = entry_filename(song, &mut used);
-        zip.start_file(name, opts).map_err(|e| format!("Archive : {e}"))?;
+        zip.start_file(name, opts).map_err(|e| msg!("Archive : {e}", "Archive error: {e}"))?;
         zip.write_all(song_to_xml(song, book_name, generator, modified).as_bytes())
-            .map_err(|e| format!("Archive : {e}"))?;
+            .map_err(|e| msg!("Archive : {e}", "Archive error: {e}"))?;
     }
-    let cursor = zip.finish().map_err(|e| format!("Archive : {e}"))?;
+    let cursor = zip.finish().map_err(|e| msg!("Archive : {e}", "Archive error: {e}"))?;
     Ok(cursor.into_inner())
 }
 

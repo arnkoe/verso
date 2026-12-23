@@ -35,14 +35,16 @@ La fixture Réglages OpenLyrics charge la vraie fenêtre Réglages
 
 Ouvrir Contenus > Recueils (ou Bibles) > Gérer : les contenus de la
 bibliothèque Verso portent le cadenas et la case « Afficher », sans Exporter ni
-Supprimer ; ceux de l'utilisateur gardent leur date d'ajout et leurs boutons, et « Ajouter » qui ouvre la boîte « Importer un recueil ».
+Supprimer ; ceux de l'utilisateur gardent leur date d'ajout et leurs boutons, et « Ajouter » qui ouvre la boîte « Ajouter un recueil ».
 Par défaut, « Choisir les fichiers… » rend une archive OpenLyrics ;
 `window.__fixturePick` (tableau de chemins, par exemple
 `['/Users/demo/abc.vsongs']`) simule des fichiers Verso, ou un mélange ;
-`window.__fixtureBiblePick` (un chemin) fait de même pour la boîte « Importer
+`window.__fixtureBiblePick` (un chemin) fait de même pour la boîte « Ajouter
 une Bible » (par défaut `ostervald.xml` ; `segond.xml` reprend le code LSG).
 `window.__fixtureCalls` liste les appels simulés ; `window.__fixtureFail`
-(`import`, `export`, `visible`) force les messages d'échec.
+(`import`, `export`, `visible`, `zefania`) force les messages d'échec ;
+`__fixtureFail.import = 'nom'` ne refuse que les fichiers dont le chemin contient
+`nom` (bilan partiel de plusieurs PDF ou images, choisis avec `__fixturePick`).
 
 Avec `?window=about`, `window.__fixtureSongFeedback = 'HEC 1 – Titre'` puis
 `window.dispatchEvent(new Event('focus'))` simule « Signaler une erreur » depuis

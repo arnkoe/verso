@@ -26,6 +26,7 @@ use serde::{Deserialize, Serialize};
 use sha1::{Digest, Sha1};
 use tauri::{AppHandle, Manager};
 
+use crate::lang::msg;
 use crate::storage::{self, AppState, BIBLE_SEED_FILES, SONGBOOK_SEED_FILES};
 use crate::sync;
 
@@ -40,7 +41,9 @@ const SOURCES: &[(&str, &[SeedFile], &str, &str)] = &[
 /// Taille maximale acceptée pour un fichier téléchargé.
 const MAX_DOWNLOAD_BYTES: u64 = 32 * 1024 * 1024;
 
-const READ_ONLY_ERROR: &str = "Ce contenu fait partie de la bibliothèque Verso.";
+fn read_only_error() -> String {
+    msg!("Ce contenu fait partie de la bibliothèque Verso.", "This content is part of the Verso library.")
+}
 
 // ─── État local ─────────────────────────────────────────────────────────────
 
@@ -67,7 +70,7 @@ fn read_state(data_dir: &Path) -> LibraryState {
 }
 
 fn write_state(data_dir: &Path, state: &LibraryState) -> Result<(), String> {
-    let json = serde_json::to_vec_pretty(state).map_err(|e| format!("Sérialisation : {e}"))?;
+    let json = serde_json::to_vec_pretty(state).map_err(|e| msg!("Sérialisation : {e}", "Serialization error: {e}"))?;
     storage::write_atomic(&data_dir.join("library.json"), &json)
 }
 
@@ -98,7 +101,7 @@ pub fn is_read_only(app: &AppHandle, filename: &str) -> bool {
 /// Refuse la modification ou le remplacement d'un contenu en lecture seule.
 pub fn check_writable(app: &AppHandle, filename: &str) -> Result<(), String> {
     if is_read_only(app, filename) {
-        return Err(READ_ONLY_ERROR.into());
+        return Err(read_only_error());
     }
     Ok(())
 }
@@ -107,7 +110,7 @@ pub fn check_writable(app: &AppHandle, filename: &str) -> Result<(), String> {
 /// synchronisé : la publication suivante le retirerait à tout le monde.
 pub fn check_deletable(filename: &str) -> Result<(), String> {
     if is_official(filename) {
-        return Err(READ_ONLY_ERROR.into());
+        return Err(read_only_error());
     }
     Ok(())
 }
@@ -124,7 +127,7 @@ pub fn set_visible(app: &AppHandle, filename: &str, visible: bool) -> Result<(),
 
 fn set_visible_in(data_dir: &Path, filename: &str, visible: bool) -> Result<(), String> {
     let name = official_name(filename)
-        .ok_or("Ce contenu ne fait pas partie de la bibliothèque Verso.")?;
+        .ok_or_else(|| msg!("Ce contenu ne fait pas partie de la bibliothèque Verso.", "This content is not part of the Verso library."))?;
     let _guard = STATE_LOCK.lock().unwrap();
     let mut state = read_state(data_dir);
     if visible {
