@@ -135,7 +135,7 @@ Des raccourcis clavier permettent de changer d'onglet, de chercher et de projete
 Ouvrez les Réglages par **Verso → Réglages…** (`⌘,`) sur macOS, **Fichier → Réglages…** (`Ctrl+,`) sous Windows, ou le menu **Aide** sous Linux. Ils s'ouvrent dans une fenêtre séparée, avec quatre rubriques :
 
 - **Projection** : l'écran utilisé pour la projection, à choisir dans la liste déroulante. Ce choix est mémorisé.
-- **Contenus** : pour chaque catégorie (recueils, Bibles, PDF, images), vous pouvez **Ajouter** des fichiers, **Gérer** les éléments existants et les **Supprimer**. Chacun de vos recueils indique sa date d'ajout. Les recueils et les Bibles [fournis avec Verso](#les-contenus-fournis-avec-verso) ont leur propre section, avec la date de leur dernière mise à jour sur votre ordinateur ; vous pouvez seulement choisir de les **Afficher** ou non. Les recueils et les Bibles s'ajoutent et s'exportent au format Verso (fichiers `.vsongs` et `.vbible`), les recueils peuvent aussi être importés et exportés au format OpenLyrics, et les Bibles au format Zefania XML (voir plus bas). Vous pouvez aussi ouvrir le dossier Verso.
+- **Contenus** : pour chaque catégorie (recueils, Bibles, PDF, images), **Gérer** ouvre la liste des éléments : vous pouvez les **Supprimer**, et en ajouter avec le bouton placé sous la liste (**Ajouter un recueil…**, **Ajouter une Bible…**, **Ajouter des PDF…** ou **Ajouter des images…**). Chacun de vos recueils indique sa date d'ajout. Les recueils et les Bibles [fournis avec Verso](#les-contenus-fournis-avec-verso) ont leur propre section, avec la date de leur dernière mise à jour sur votre ordinateur ; vous pouvez seulement choisir de les **Afficher** ou non. Les recueils et les Bibles s'ajoutent et s'exportent au format Verso (fichiers `.vsongs` et `.vbible`), les recueils peuvent aussi être importés et exportés au format OpenLyrics, et les Bibles au format Zefania XML (voir plus bas). Vous pouvez aussi ouvrir le dossier Verso.
 - **Langue** : la langue de l'interface.
 - **Mises à jour** : l'état de la mise à jour, la vérification manuelle et l'installation d'une nouvelle version.
 
@@ -151,7 +151,7 @@ Les menus suivent la langue choisie dans les Réglages.
 
 Les deux se font dans **Réglages → Contenus → Recueils → Gérer** (ou **Bibles → Gérer**).
 
-**Ajouter** : **Ajouter** ouvre la fenêtre **Ajouter un recueil** ou **Ajouter une Bible**, qui ajoute un seul recueil ou une seule Bible à la fois. Cliquez sur **Choisir les fichiers…** (**Choisir un fichier…** pour une Bible) ; les formats acceptés sont indiqués juste en dessous.
+**Ajouter** : sous la liste de vos recueils ou de vos Bibles, **Ajouter un recueil…** ou **Ajouter une Bible…** ouvre la fenêtre **Ajouter un recueil** ou **Ajouter une Bible**, qui ajoute un seul recueil ou une seule Bible à la fois. Cliquez sur **Choisir les fichiers…** (**Choisir un fichier…** pour une Bible) ; les formats acceptés sont indiqués juste en dessous.
 
 - **Fichier Verso** (`.vsongs` pour un recueil, `.vbible` pour une Bible) : le recueil ou la Bible garde le nom et le code de son fichier, les champs **Nom** et **Code** sont donc masqués. S'il en existe déjà un avec le même code, Verso demande avant de le remplacer, sauf s'il est fourni avec Verso : l'ajout est alors refusé.
 - **Recueil au format OpenLyrics** : sélectionnez les fichiers `.xml` du recueil (plusieurs à la fois) ou une archive `.zip` qui les contient, puis renseignez le **Nom** et le **Code** du nouveau recueil, qui apparaissent une fois les fichiers choisis. Avec un seul fichier, son nom est proposé comme **Nom**.
@@ -173,7 +173,7 @@ N'importez que des Bibles du domaine public ou dont la licence permet la project
 
 [OpenLyrics](https://docs.openlyrics.org) est un format XML ouvert pour les chants (un fichier `.xml` par chant), utilisé notamment par OpenLP. Verso garde son propre format (voir [Format Verso](#format-verso)) et ne se sert d'OpenLyrics que pour échanger des chants. Les deux actions se trouvent dans **Réglages → Contenus → Recueils → Gérer**.
 
-- **Import** : **Ajouter** ouvre la fenêtre **Ajouter un recueil**. Cliquez sur **Choisir les fichiers…** (les formats acceptés sont rappelés juste en dessous) et sélectionnez les fichiers `.xml` du recueil (plusieurs à la fois) ou une archive `.zip` qui les réunit (sous-dossiers compris), puis renseignez le **Nom** et le **Code** du nouveau recueil, qui apparaissent une fois les fichiers choisis. Avec un seul fichier, son nom sans l'extension est proposé comme **Nom** (« Cantiques-ALF.zip » donne « Cantiques-ALF ») ; un nom que vous avez tapé est gardé si vous choisissez d'autres fichiers. **Ajouter** reste inactif tant que les fichiers ne sont pas choisis et les deux champs remplis, et tant qu'un recueil porte déjà ce nom ou ce code. L'import crée toujours un nouveau recueil ; il n'ajoute jamais de chants à un recueil existant. Le résultat s'affiche au bas de la fenêtre (« 128 chants ajoutés. »), avec le nombre de fichiers ignorés (XML illisible, ou qui n'est pas un chant OpenLyrics).
+- **Import** : **Ajouter un recueil…** ouvre la fenêtre **Ajouter un recueil**. Cliquez sur **Choisir les fichiers…** (les formats acceptés sont rappelés juste en dessous) et sélectionnez les fichiers `.xml` du recueil (plusieurs à la fois) ou une archive `.zip` qui les réunit (sous-dossiers compris), puis renseignez le **Nom** et le **Code** du nouveau recueil, qui apparaissent une fois les fichiers choisis. Avec un seul fichier, son nom sans l'extension est proposé comme **Nom** (« Cantiques-ALF.zip » donne « Cantiques-ALF ») ; un nom que vous avez tapé est gardé si vous choisissez d'autres fichiers. **Ajouter** reste inactif tant que les fichiers ne sont pas choisis et les deux champs remplis, et tant qu'un recueil porte déjà ce nom ou ce code. L'import crée toujours un nouveau recueil ; il n'ajoute jamais de chants à un recueil existant. Le résultat s'affiche au bas de la fenêtre (« 128 chants ajoutés. »), avec le nombre de fichiers ignorés (XML illisible, ou qui n'est pas un chant OpenLyrics).
 - **Export** : **Exporter**, sur la ligne d'un recueil, puis **OpenLyrics (.zip)** ouvre la boîte d'enregistrement. Verso écrit une archive `.zip` contenant un fichier OpenLyrics par chant, quel que soit le nombre de chants.
 
 | OpenLyrics | Verso |
@@ -196,16 +196,16 @@ Cette section s'adresse aux personnes à l'aise avec les fichiers JSON ou le cod
 
 ### Format Verso
 
-Les recueils et les Bibles s'échangent au format Verso : un fichier `.vsongs` par recueil, un fichier `.vbible` par traduction. **Ajouter**, dans **Réglages → Contenus**, accepte ces fichiers, et **Exporter**, sur la ligne d'un recueil ou d'une Bible, puis **Verso (.vsongs)** ou **Verso (.vbible)**, en écrit un. **Exporter** ouvre un menu des deux formats possibles, chacun avec son usage ; Échap ou un clic ailleurs le referme sans rien exporter. Le fichier contient le JSON décrit dans les deux sections suivantes, précédé de deux champs :
+Les recueils et les Bibles s'échangent au format Verso : un fichier `.vsongs` par recueil, un fichier `.vbible` par traduction. **Ajouter un recueil…** et **Ajouter une Bible…**, dans **Réglages → Contenus → Gérer**, acceptent ces fichiers, et **Exporter**, sur la ligne d'un recueil ou d'une Bible, puis **Verso (.vsongs)** ou **Verso (.vbible)**, en écrit un. **Exporter** ouvre un menu des deux formats possibles, chacun avec son usage ; Échap ou un clic ailleurs le referme sans rien exporter. Le fichier contient le JSON décrit dans les deux sections suivantes, précédé de deux champs :
 
 - `format` : `verso-songbook` pour un recueil, `verso-bible` pour une Bible. Verso refuse un recueil ajouté comme Bible, et inversement.
 - `format_version` : version du format, `1` pour l'instant. Verso refuse un fichier d'une version plus récente que la sienne.
 
-Ces deux champs sont facultatifs : **Ajouter** accepte aussi les anciens fichiers `.json`, sans en-tête. **Ajouter** ouvre la fenêtre **Ajouter un recueil** ou **Ajouter une Bible**, qui ajoute un seul recueil ou une seule Bible à la fois : un fichier Verso, ou des fichiers d'un format standard (OpenLyrics pour les recueils, Zefania XML pour les Bibles). Avec un fichier Verso, les champs **Nom** et **Code** disparaissent : le recueil ou la Bible garde le nom et le code de son fichier, et remplace, après confirmation, celui qui est installé avec le même code (sauf un contenu fourni avec Verso, qui ne peut pas être remplacé : les codes `HEC`, `REF`, `DRB`, `DRR` et `LSG` sont réservés). Une fois ajouté, le contenu est rangé dans le dossier Verso dans un fichier `songbook-<code>.json` ou `bible-<code>.json`, sans les deux champs. L'export n'écrit pas `songbook_added_at`, que Verso remplit à l'ajout.
+Ces deux champs sont facultatifs : les anciens fichiers `.json`, sans en-tête, sont aussi acceptés. La fenêtre **Ajouter un recueil** ou **Ajouter une Bible** ajoute un seul recueil ou une seule Bible à la fois : un fichier Verso, ou des fichiers d'un format standard (OpenLyrics pour les recueils, Zefania XML pour les Bibles). Avec un fichier Verso, les champs **Nom** et **Code** disparaissent : le recueil ou la Bible garde le nom et le code de son fichier, et remplace, après confirmation, celui qui est installé avec le même code (sauf un contenu fourni avec Verso, qui ne peut pas être remplacé : les codes `HEC`, `REF`, `DRB`, `DRR` et `LSG` sont réservés). Une fois ajouté, le contenu est rangé dans le dossier Verso dans un fichier `songbook-<code>.json` ou `bible-<code>.json`, sans les deux champs. L'export n'écrit pas `songbook_added_at`, que Verso remplit à l'ajout.
 
 ### Ajouter un recueil de chants
 
-Un recueil est un fichier `songbook-<code>.json` rangé dans `songbooks`. `<code>` est le code du recueil (`songbook_code`) en minuscules, sans accents ni ponctuation, les espaces remplacés par des tirets : pour le code `ABC`, le fichier est `songbook-abc.json`. **Ajouter** donne lui-même ce nom au fichier.
+Un recueil est un fichier `songbook-<code>.json` rangé dans `songbooks`. `<code>` est le code du recueil (`songbook_code`) en minuscules, sans accents ni ponctuation, les espaces remplacés par des tirets : pour le code `ABC`, le fichier est `songbook-abc.json`. Verso donne lui-même ce nom au fichier à l'ajout.
 
 Le fichier contient le code et le nom du recueil, puis la liste des chants :
 
@@ -245,11 +245,11 @@ Le fichier contient le code et le nom du recueil, puis la liste des chants :
     - `number` : numéro de strophe (facultatif).
     - `text` : les paroles. JSON n'acceptant pas de vrai retour à la ligne dans un texte, chaque saut de ligne s'écrit `\n`.
 
-[`examples/songbook-abc.vsongs`](examples/songbook-abc.vsongs) est un fichier complet au format Verso, à copier, à remplir avec vos chants, puis à ajouter avec **Ajouter**.
+[`examples/songbook-abc.vsongs`](examples/songbook-abc.vsongs) est un fichier complet au format Verso, à copier, à remplir avec vos chants, puis à ajouter avec **Ajouter un recueil…**.
 
 ### Ajouter une Bible
 
-Une traduction est un fichier `bible-<code>.json` rangé dans `bibles`. `<code>` est le code de la traduction (`bible_code`) en minuscules, sans accents ni ponctuation, les espaces remplacés par des tirets : pour le code `S21`, le fichier est `bible-s21.json`. **Ajouter** donne lui-même ce nom au fichier. Le bouton **Ajouter** des Réglages accepte un fichier `.vbible` (voir [Format Verso](#format-verso)) ou le Zefania XML (voir plus bas).
+Une traduction est un fichier `bible-<code>.json` rangé dans `bibles`. `<code>` est le code de la traduction (`bible_code`) en minuscules, sans accents ni ponctuation, les espaces remplacés par des tirets : pour le code `S21`, le fichier est `bible-s21.json`. Verso donne lui-même ce nom au fichier à l'ajout. Le bouton **Ajouter une Bible…** des Réglages accepte un fichier `.vbible` (voir [Format Verso](#format-verso)) ou le Zefania XML (voir plus bas).
 
 ```json
 {
@@ -281,7 +281,7 @@ Une traduction est un fichier `bible-<code>.json` rangé dans `bibles`. `<code>`
 }
 ```
 
-[`examples/bible-abc.vbible`](examples/bible-abc.vbible) est un fichier complet au format Verso, à copier, à remplir avec votre traduction, puis à ajouter avec **Ajouter**.
+[`examples/bible-abc.vbible`](examples/bible-abc.vbible) est un fichier complet au format Verso, à copier, à remplir avec votre traduction, puis à ajouter avec **Ajouter une Bible…**.
 
 - `bible_code` : code de la traduction ; le nom du fichier en est dérivé.
 - `bible_name` : *(optionnel)* nom de la traduction (par exemple `Segond 21`), affiché dans la fenêtre opérateur et dans la gestion des contenus. S'il est absent, le code est affiché à la place.
@@ -293,7 +293,7 @@ Une traduction est un fichier `bible-<code>.json` rangé dans `bibles`. `<code>`
 
 #### Importer une Bible au format Zefania XML
 
-Zefania XML est le format d'échange de Bibles le plus courant dans les logiciels de projection libres (OpenLP, FreeShow, Quelea). Verso l'accepte à l'ajout et le convertit en `bible-<code>.json` : dans **Réglages → Contenus → Bibles → Gérer**, le bouton **Ajouter** ouvre la fenêtre **Ajouter une Bible**. Cliquez sur **Choisir un fichier…** (les formats acceptés sont rappelés juste en dessous) et choisissez un fichier `.xml` Zefania : une Bible par import. Les archives `.zip` ne sont pas acceptées. Le format est reconnu au contenu du fichier et non à son nom : certains fichiers présentés comme « OpenSong » sont en fait du Zefania.
+Zefania XML est le format d'échange de Bibles le plus courant dans les logiciels de projection libres (OpenLP, FreeShow, Quelea). Verso l'accepte à l'ajout et le convertit en `bible-<code>.json` : dans **Réglages → Contenus → Bibles → Gérer**, le bouton **Ajouter une Bible…**, sous la liste, ouvre la fenêtre **Ajouter une Bible**. Cliquez sur **Choisir un fichier…** (les formats acceptés sont rappelés juste en dessous) et choisissez un fichier `.xml` Zefania : une Bible par import. Les archives `.zip` ne sont pas acceptées. Le format est reconnu au contenu du fichier et non à son nom : certains fichiers présentés comme « OpenSong » sont en fait du Zefania.
 
 Une fois le fichier lu, les champs **Nom** et **Code** apparaissent. Saisissez le **Nom** de la traduction et son **Code** (par exemple un trigramme comme `OST`), avec les mêmes règles que pour l'import OpenLyrics : le nom est prérempli avec `<title>` (sinon l'attribut `biblename`) et le code avec `<identifier>` s'il contient au moins une lettre ou un chiffre sans accent, sinon le champ reste vide. **Ajouter** reste inactif tant qu'un champ est vide, que le code n'a ni lettre ni chiffre sans accent, ou qu'une Bible porte déjà ce nom ou ce code : l'import ne remplace jamais une traduction existante. Une fois la Bible ajoutée, la fenêtre se ferme et « 1 Bible ajoutée. » s'affiche au bas de la fenêtre « Bibles ».
 

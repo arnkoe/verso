@@ -15,8 +15,8 @@
      les uns des autres. Toute nouvelle valeur doit suivre cette règle, sans quoi
      elle jurera à côté des autres.
      --surface-1 est LE gris des fonds interactifs : piste des contrôles
-     segmentés, ligne de résultat survolée, survol des boutons (qui sont
-     transparents au repos), touches de la page Raccourcis. Ne pas en dériver de
+     segmentés, ligne de résultat survolée, touches de la page
+     Raccourcis (les boutons ont leur propre fond, --btn-bg). Ne pas en dériver de
      variante : ces fonds doivent rester rigoureusement identiques. Seul le
      survol des lignes de la carte de contenu fait exception, avec son propre
      gris (--content-row-hover).
@@ -27,7 +27,7 @@
      carte. Ne pas réintroduire de token --sel. */
   --surface-1: #e9edf2;   /* gris unique des fonds interactifs */
   --row-hover: var(--surface-1); /* survol de contenu/listes et curseur clavier */
-  --hover: var(--surface-1);     /* survol des boutons/contrôles */
+  --hover: var(--surface-1);     /* survol des contrôles sans boîte */
   /* Survol d'une ligne de la carte de contenu, donc aussi fond de sa ligne
      sélectionnée. Bien plus clair que --surface-1 : ces lignes filent sur toute
      la largeur d'une grande surface blanche, où un gris franc pèserait. */
@@ -41,7 +41,6 @@
   --line-strong: #ccd2da; /* bordure au survol */
   --scroll: #dde2e8;      /* pouce d'ascenseur */
   --live: #22c55e;
-  --live-weak: rgba(34,197,94,0.12);
   --live-hover: rgba(34,197,94,0.18);
   /* Le vert du texte est exactement celui du point et du filet : une déclinaison
      plus foncée se lisait comme un second vert au lieu d'un même signal de
@@ -50,20 +49,28 @@
   --live-text: var(--live);
   --accent: #2563eb;
   --danger: #c62828;         /* erreurs, actions destructives */
-  --danger-weak: #fdeaea;    /* fond léger d'un contrôle destructif au survol */
   --radius-sm: 8px;
   --radius: 10px;
   --segmented-pad: 1px;                /* retrait de la piste d'un contrôle segmenté */
   --segmented-track: var(--surface-1); /* piste d'un contrôle segmenté */
-  /* Ombres : btn = relief léger des contrôles (boutons, pills, dropdowns),
+  /* Ombres : btn = relief léger du champ de recherche et des pastilles (les
+     boutons ont le leur, --btn-shadow),
      panel = relief latéral de la sidebar, raised = menus flottants,
      overlay = modales. Ne pas en introduire d'autres. */
   --shadow-btn: 0 1px 2px rgba(0, 0, 0, 0.05);
-  --shadow-btn-hover: 0 1px 3px rgba(0, 0, 0, 0.09);
+  /* Boutons (.hdr-btn) et listes déroulantes (.settings-select), style satiné :
+     dégradé du blanc au gris froid, liseré plus foncé en bas (haut, côtés, bas)
+     et filet de lumière en haut. Enfoncé, le dégradé s'inverse et l'ombre passe
+     à l'intérieur. */
+  --btn-bg: linear-gradient(#fff, #eceff3);
+  --btn-bg-hover: linear-gradient(#fff, #e1e5eb);
+  --btn-bg-active: linear-gradient(#dfe3e9, #eceff3);
+  --btn-line: #c3c9d2 #b9c0ca #a0a8b4;
+  --btn-line-hover: #aeb6c1 #a4acb8 #8b94a1;
+  --btn-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(20, 28, 40, 0.12);
+  --btn-shadow-active: inset 0 1px 3px rgba(20, 28, 40, 0.18);
   /* Pastille active d'un contrôle segmenté : exactement la boîte du champ de
-     recherche (fond --panel, liseré --line, relief --shadow-btn). Un .hdr-btn au
-     repos a la même boîte, au fond près : le sien est celui de la surface qui le
-     porte. Le liseré est ici une ombre interne et non une bordure : il ne prend
+     recherche (fond --panel, liseré --line, relief --shadow-btn). Le liseré est ici une ombre interne et non une bordure : il ne prend
      pas de place, donc les segments ne bougent pas d'un pixel quand la pastille
      change de position. */
   --shadow-segmented: inset 0 0 0 1px var(--line), var(--shadow-btn);
@@ -203,8 +210,8 @@ html[data-window-mode="about"] #panelAbout {
   display: flex;
 }
 /* Les fenêtres utilitaires gardent un seul rendu multiplateforme. Leur fond
-   reprend exactement celui de la sidebar ; seuls les contrôles HTML natifs
-   sont dessinés par le moteur du système. */
+   reprend exactement celui de la sidebar ; seules les cases à cocher
+   sont dessinées par le moteur du système. */
 html[data-window-mode="settings"],
 html[data-window-mode="shortcuts"],
 html[data-window-mode="about"] {
@@ -365,9 +372,8 @@ html[data-window-mode="about"] .main.card {
   gap: var(--sp-2);
 }
 
-/* Le champ de recherche est exactement la boîte d'un bouton au repos : même
-   hauteur (--control-h), même fond blanc, même liseré et même relief que la
-   pastille d'un contrôle segmenté et que .hdr-btn. Le liseré est une vraie
+/* Le champ de recherche a la hauteur d'un bouton (--control-h), avec le fond
+   blanc, le liseré et le relief de la pastille d'un contrôle segmenté. Le liseré est une vraie
    bordure et non une ombre interne, la boîte n'ayant ici rien à contenir de
    concentrique. */
 .field {
@@ -805,13 +811,12 @@ html[data-window-mode="about"] .main.card {
 }
 
 /* Boutons rectangulaires avec texte dans l'en-tête du panneau et en bas de
-   sidebar. Au repos le fond est celui de la surface qui les porte (blanc dans
-   l'en-tête, gris de la sidebar en bas de sidebar) : seuls le liseré et le
-   relief dessinent la boîte. */
+   sidebar, actions des Réglages : même boîte satinée partout (--btn-*). */
 .hdr-btn {
   appearance: none;
-  background: transparent;
-  border: 1px solid var(--line);
+  background: var(--btn-bg);
+  border: 1px solid;
+  border-color: var(--btn-line);
   display: flex;
   align-items: center;
   /* Même écart picto → libellé que dans le champ de recherche. */
@@ -825,8 +830,7 @@ html[data-window-mode="about"] .main.card {
   border-radius: var(--radius-sm);
   cursor: pointer;
   white-space: nowrap;
-  box-shadow: var(--shadow-btn);
-  transition: border-color 0.15s, background 0.15s, color 0.15s, box-shadow 0.15s;
+  box-shadow: var(--btn-shadow);
   text-decoration: none;
 }
 .hdr-btn svg {
@@ -835,19 +839,19 @@ html[data-window-mode="about"] .main.card {
   stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
   flex-shrink: 0;
 }
-.hdr-btn:hover {
-  border-color: var(--line-strong);
-  background: var(--row-hover);
-  box-shadow: var(--shadow-btn-hover);
+.hdr-btn .shortcut-hint { color: var(--ink-2); }
+.hdr-btn:not(:disabled):hover {
+  background: var(--btn-bg-hover);
+  border-color: var(--btn-line-hover);
 }
-.hdr-btn.save { border-color: var(--live); color: var(--live-text); }
-.hdr-btn.save:hover { border-color: var(--live); background: var(--live-weak); color: var(--live-text); }
+.hdr-btn:not(:disabled):active {
+  background: var(--btn-bg-active);
+  border-color: var(--btn-line-hover);
+  box-shadow: var(--btn-shadow-active);
+}
+/* Sauvegarder : seule la coche est verte. */
+.hdr-btn.save svg { stroke: var(--live); stroke-width: 2.4; }
 .hdr-btn:disabled { opacity: 0.5; cursor: default; }
-.hdr-btn:disabled:hover {
-  border-color: var(--line);
-  background: transparent;
-  box-shadow: var(--shadow-btn);
-}
 
 /* Panels */
 .panel { display: none; flex-direction: column; flex: 1; overflow: hidden; }
@@ -1211,8 +1215,8 @@ html[data-window-mode="about"] .main.card {
   border: 1px solid var(--line-strong);
   border-bottom-width: 3px;
   border-radius: 5px;
-  /* Touches non cliquables : leur fond gris les distingue du blanc des boutons
-     (.hdr-btn en --panel), et le bord bas épaissi achève de les lire comme un
+  /* Touches non cliquables : leur fond uni les distingue des boutons, satinés
+     (.hdr-btn), et le bord bas épaissi achève de les lire comme un
      capuchon de clavier plutôt que comme un contrôle actionnable. */
   background: var(--surface-1);
   color: var(--ink);
@@ -1405,14 +1409,21 @@ html[data-window-mode="shortcuts"] .utility-section + .utility-section {
   border-radius: var(--radius);
   box-shadow: var(--shadow-overlay);
 }
-.content-modal-head {
+/* En-tête et pied de même hauteur, quels que soient leurs contrôles (bouton
+   Fermer ou boutons d'action). Minimum et non hauteur fixe : un
+   statut long peut passer sur plusieurs lignes. */
+.content-modal-head,
+.content-modal-foot {
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-3);
-  padding: var(--sp-4) var(--sp-5);
-  border-bottom: 1px solid var(--line);
+  box-sizing: border-box;
+  min-height: calc(var(--control-h) + 2 * var(--sp-3));
+  padding: var(--sp-2) var(--sp-5);
 }
+.content-modal-head { border-bottom: 1px solid var(--line); }
 .content-modal-title {
   margin: 0;
   font-size: var(--fs-lg);
@@ -1428,19 +1439,15 @@ html[data-window-mode="shortcuts"] .utility-section + .utility-section {
   padding: var(--sp-2) var(--sp-3);
   min-height: 0;
 }
-.content-modal-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-3);
-  padding: var(--sp-3) var(--sp-5);
-  border-top: 1px solid var(--line);
-}
+.content-modal-foot { border-top: 1px solid var(--line); }
 .content-modal-foot .settings-update-status {
   margin: 0;
   flex: 1;
   font-size: var(--fs-sm);
 }
+/* Le pied de la modale des contenus ne porte que le message d'état : sans
+   message, il disparaît. */
+#contentModal .content-modal-foot:has(#contentStatus:empty) { display: none; }
 
 .settings-row {
   display: flex;
@@ -1459,36 +1466,36 @@ html[data-window-mode="shortcuts"] .utility-section + .utility-section {
 .settings-row-label { font-size: var(--fs-md); color: var(--ink); }
 .settings-row-desc { font-size: var(--fs-sm); color: var(--mute-2); margin-top: var(--sp-1); }
 
-.native-select {
-  min-width: 130px;
+/* Liste déroulante : la boîte d'un bouton, avec un chevron. Le menu ouvert reste
+   celui du système. */
+.settings-select {
+  appearance: none;
+  flex: none;
   max-width: min(300px, 45vw);
-  font: inherit;
-  /* Même taille que les boutons natifs des réglages : les deux contrôles sont
-     dessinés par le moteur du système et s'alignent sans compensation. */
+  height: var(--control-h);
+  padding: 0 var(--sp-6) 0 var(--row-inset);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: inherit;
   font-size: var(--fs-md);
   color: var(--ink);
+  /* Chevron tracé en --ink-2 (une image ne lit pas les variables CSS). */
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2353585f' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center / 14px 14px;
+  background: var(--chevron), var(--btn-bg);
+  border: 1px solid;
+  border-color: var(--btn-line);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--btn-shadow);
+  cursor: pointer;
 }
-.settings-screen-select { min-width: 190px; }
+.settings-select:hover {
+  background: var(--chevron), var(--btn-bg-hover);
+  border-color: var(--btn-line-hover);
+}
 
-/* Les actions d'une ligne de réglages sont de vrais boutons dessinés par le
-   moteur du système. Les icônes décoratives disparaissent : les boutons natifs
-   sont plus lisibles avec leur seul libellé. */
-:is(
-  html[data-window-mode="settings"] .settings-row > .hdr-btn,
-  html[data-window-mode="settings"] .settings-update-control > .hdr-btn,
-  html[data-window-mode="settings"] .content-modal .hdr-btn
-) {
-  all: revert;
-  box-sizing: border-box;
-  font-family: var(--font);
-  font-size: var(--fs-md);
-  white-space: nowrap;
-}
-:is(
-  html[data-window-mode="settings"] .settings-row > .hdr-btn,
-  html[data-window-mode="settings"] .settings-update-control > .hdr-btn,
-  html[data-window-mode="settings"] .content-modal .hdr-btn
-) svg { display: none; }
+/* Les actions des Réglages se passent de picto : leur libellé suffit. */
+html[data-window-mode="settings"] :is(.settings-row, .content-modal) .hdr-btn svg { display: none; }
 
 .settings-update-control {
   display: flex;
@@ -1581,10 +1588,26 @@ html[data-window-mode="shortcuts"] .utility-section + .utility-section {
 /* Contenu fourni avec Verso : case « Afficher ». */
 .content-mgr-show { display: inline-flex; align-items: center; gap: var(--sp-2); }
 .content-mgr-show input { all: revert; margin: 0; }
+/* Bouton d'ajout : une ligne de plus sous la dernière liste, séparée par un
+   filet. Tant que l'utilisateur n'a rien ajouté ([data-empty]), il se centre
+   sous le message. */
+.content-mgr-add {
+  display: flex;
+  align-items: center;
+  min-height: var(--row-h);
+  padding: var(--sp-2) var(--sp-3);
+  border-top: 1px solid var(--line);
+}
+#contentModalList[data-empty] .content-mgr-list:last-child .content-mgr-empty { padding-bottom: var(--sp-3); }
+#contentModalList[data-empty] + .content-mgr-add {
+  justify-content: center;
+  min-height: 0;
+  padding-top: 0;
+  border-top: 0;
+}
 .content-foot-btns { display: inline-flex; align-items: center; gap: var(--sp-2); flex: none; }
-/* `all: revert` sur les boutons natifs de la fenêtre Réglages annule aussi la
-   règle [hidden] : on la rétablit pour le bouton d'import (recueils seulement). */
-.content-modal .hdr-btn[hidden] { display: none !important; }
+/* Le display de .hdr-btn l'emporte sur l'attribut [hidden] : on le rétablit. */
+.content-modal .hdr-btn[hidden] { display: none; }
 
 /* Import OpenLyrics : petite boîte à hauteur de contenu, superposée à la
    modale « Recueils ». */
@@ -1722,8 +1745,6 @@ html[data-window-mode="shortcuts"] .utility-section + .utility-section {
 /* Boutons de suppression : .hdr-btn standard, teinte rouge pour l'action destructive. */
 .content-mgr-del,
 .content-mgr-confirm-del { color: var(--danger); }
-.content-mgr-del:hover,
-.content-mgr-confirm-del:hover { color: var(--danger); background: var(--danger-weak); }
 .content-mgr-confirm { display: inline-flex; flex-direction: column; align-items: flex-end; gap: var(--sp-2); }
 .content-mgr-confirm-btns { display: inline-flex; align-items: center; gap: var(--sp-2); }
 .content-mgr-confirm-hint { font-size: var(--fs-sm); color: var(--mute-2); text-align: right; }
@@ -1737,8 +1758,6 @@ html[data-window-mode="shortcuts"] .utility-section + .utility-section {
 }
 .content-mgr-confirm-input:focus { border-color: var(--danger); }
 .content-mgr-confirm-input::placeholder { color: var(--mute-2); }
-.content-mgr-confirm-del:disabled { opacity: 0.45; cursor: not-allowed; }
-.content-mgr-confirm-del:disabled:hover { color: var(--danger); background: var(--surface-1); }
 
 /* ─── APPARITION DES SURFACES FLOTTANTES ─────────────────────────────────────
    Fondu + léger scale au montage (le retrait de [hidden] ou l'insertion DOM
@@ -1775,7 +1794,7 @@ html[data-window-mode="shortcuts"] .utility-section + .utility-section {
 }
 
 /* Focus clavier commun à tous les contrôles interactifs. */
-:where(.tab, .hdr-btn, .filter-btn, .settings-close,
+:where(.tab, .hdr-btn, .settings-select, .filter-btn, .settings-close,
   .screen-modal__item, .about-update-link, .empty-state-update,
   .fb-tile-add, .fb-tile-remove):focus-visible {
   outline: 2px solid var(--accent);

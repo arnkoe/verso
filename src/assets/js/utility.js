@@ -138,7 +138,7 @@ function _retranslateDynamic() {
   if (_screenSelectMonitors.length) _renderScreenSelect(_screenSelectMonitors);
   else _renderSavedScreen(_savedScreen());
   if (_contentKind) {
-    document.getElementById('contentModalTitle').textContent = t(CONTENT_TITLE_KEY[_contentKind]);
+    _renderContentLabels();
     refreshContentList();
   }
   _renderOpenLyricsImport();
@@ -231,8 +231,20 @@ const CONTENT_TITLE_KEY = {
   pdf:       'settings.pdfs',
   images:    'settings.images',
 };
+const CONTENT_ADD_KEY = {
+  songbooks: 'settings.addSongbook',
+  bibles:    'settings.addBible',
+  pdf:       'settings.addPdfs',
+  images:    'settings.addImages',
+};
 
 let _contentKind = null;
+
+// Titre de la modale et libellé du bouton d'ajout, selon le type de contenu.
+function _renderContentLabels() {
+  document.getElementById('contentModalTitle').textContent = t(CONTENT_TITLE_KEY[_contentKind]);
+  document.getElementById('contentAddLabel').textContent = t(CONTENT_ADD_KEY[_contentKind]);
+}
 
 function _setContentStatus(text, kind) {
   const el = document.getElementById('contentStatus');
@@ -244,10 +256,9 @@ function _setContentStatus(text, kind) {
 async function manageContent(kind) {
   if (!CONTENT_KINDS.includes(kind)) return;
   _contentKind = kind;
-  document.getElementById('contentModalTitle').textContent = t(CONTENT_TITLE_KEY[kind]);
+  _renderContentLabels();
   _setContentStatus('', '');
-  const list = document.getElementById('contentModalList');
-  list.innerHTML = _contentRows('', 'list.loading');
+  _fillContentList(_contentRows('', 'list.loading'));
   _openModal(document.getElementById('contentModal'), document.getElementById('contentAddBtn'));
   await refreshContentList();
 }
@@ -267,15 +278,22 @@ function _contentRows(rows, emptyKey) {
   return `<ul class="content-mgr-list">${rows || `<li class="content-mgr-empty">${esc(t(emptyKey))}</li>`}</ul>`;
 }
 
+// Remplit la modale. `empty` : l'utilisateur n'a encore rien ajouté, le bouton
+// d'ajout se centre alors sous le message.
+function _fillContentList(html, empty = false) {
+  const list = document.getElementById('contentModalList');
+  list.toggleAttribute('data-empty', empty);
+  list.innerHTML = html;
+}
+
 async function refreshContentList() {
   _closeExportMenu(false);
-  const list = document.getElementById('contentModalList');
-  if (!list || !_contentKind) return;
+  if (!_contentKind) return;
   let items;
   try {
     items = await apiListContent(_contentKind);
   } catch (_) {
-    list.innerHTML = _contentRows('', 'settings.contentError');
+    _fillContentList(_contentRows('', 'settings.contentError'));
     return;
   }
   const songbooks = _contentKind === 'songbooks';
@@ -316,15 +334,16 @@ async function refreshContentList() {
     </li>`;
   // PDF et images : une seule liste, tout vient de l'utilisateur.
   if (!exportable) {
-    list.innerHTML = _contentRows(items.map(userRow).join(''), 'settings.contentEmpty');
+    _fillContentList(_contentRows(items.map(userRow).join(''), 'settings.contentEmpty'), !items.length);
     return;
   }
   const rows = (official, row) => items.filter(it => !!it.official === official).map(row).join('');
-  list.innerHTML = `
+  const yours = rows(false, userRow);
+  _fillContentList(`
     <h3 class="info-h">${esc(t(songbooks ? 'settings.provided' : 'settings.providedBibles'))}</h3>
     ${_contentRows(rows(true, officialRow), 'settings.contentEmpty')}
     <h3 class="info-h content-mgr-yours">${esc(t(songbooks ? 'settings.yourSongbooks' : 'settings.yourBibles'))}</h3>
-    ${_contentRows(rows(false, userRow), songbooks ? 'settings.noSongbooks' : 'settings.noBibles')}`;
+    ${_contentRows(yours, songbooks ? 'settings.noSongbooks' : 'settings.noBibles')}`, !yours);
 }
 
 // Date d'ajout ou de mise à jour, dans la langue de l'interface :
@@ -374,7 +393,7 @@ async function _importPaths(paths) {
 
 async function addCurrentContent() {
   if (!_contentKind) return;
-  // Recueils et Bibles : « Ajouter » ouvre directement la boîte d'import, qui
+  // Recueils et Bibles : le bouton ouvre directement la boîte d'import, qui
   // porte le choix des fichiers.
   if (_contentKind === 'songbooks') { await openOpenLyricsImport(); return; }
   if (_contentKind === 'bibles') { await openBibleImport(); return; }

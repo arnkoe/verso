@@ -38,7 +38,9 @@ Ouvrir Contenus > Recueils (ou Bibles) > Gérer : la section
 « Fournis avec Verso » montre la date de mise à jour et la case « Afficher »,
 sans Exporter ni Supprimer ; sous un filet qui traverse la modale, « Vos
 recueils » garde la date d'ajout et les boutons, ou « Aucun recueil ajouté. ».
-« Ajouter » ouvre la boîte « Ajouter un recueil ».
+« Ajouter un recueil… », sous la liste (centré sous le message quand elle est
+vide), ouvre la boîte « Ajouter un recueil ». Le pied de la modale n'apparaît
+qu'avec un message d'état.
 Par défaut, « Choisir les fichiers… » rend une archive OpenLyrics ;
 `window.__fixturePick` (tableau de chemins, par exemple
 `['/Users/demo/abc.vsongs']`) simule des fichiers Verso, ou un mélange ;

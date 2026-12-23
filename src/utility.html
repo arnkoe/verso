@@ -79,7 +79,7 @@
                   <div class="settings-row-label" data-i18n="settings.projectionScreen">Écran de projection</div>
                   <div class="settings-row-desc" data-i18n="settings.projectionScreenDesc">Choisissez l'écran utilisé pour la projection.</div>
                 </div>
-                <select class="native-select settings-screen-select" id="screenSelect" title="Choisir l'écran de projection" data-i18n-title="monitor.screenTitle" data-i18n-aria-label="monitor.screenTitle">
+                <select class="settings-select" id="screenSelect" title="Choisir l'écran de projection" data-i18n-title="monitor.screenTitle" data-i18n-aria-label="monitor.screenTitle">
                   <option value="" data-i18n="screen.none">Aucun écran sélectionné</option>
                 </select>
               </div>
@@ -150,7 +150,7 @@
                   <div class="settings-row-label" data-i18n="settings.langLabel">Langue de l'interface</div>
                   <div class="settings-row-desc" data-i18n="settings.langDesc">Choisissez la langue d'affichage de Verso.</div>
                 </div>
-                <select class="native-select" id="langSelect" data-i18n-aria-label="settings.langLabel">
+                <select class="settings-select" id="langSelect" data-i18n-aria-label="settings.langLabel">
                   <option value="en">English</option>
                   <option value="fr">Français</option>
                 </select>
@@ -192,15 +192,14 @@
     </div>
     <div class="content-modal-body">
       <div id="contentModalList"></div>
+      <!-- Hors de la liste, réécrite à chaque rafraîchissement : le bouton reste
+           le même élément et garde le focus. Libellé posé par utility.js. -->
+      <div class="content-mgr-add">
+        <button class="hdr-btn" id="contentAddBtn" data-action="addCurrentContent"><span id="contentAddLabel"></span></button>
+      </div>
     </div>
     <div class="content-modal-foot">
       <div class="settings-update-status" id="contentStatus" aria-live="polite"></div>
-      <span class="content-foot-btns">
-        <button class="hdr-btn" id="contentAddBtn" data-action="addCurrentContent">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
-          <span data-i18n="settings.add">Ajouter</span>
-        </button>
-      </span>
     </div>
   </div>
 </div>
