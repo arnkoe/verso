@@ -1,4 +1,4 @@
-//! Bibliothèque Verso : les recueils et les Bibles livrés avec l'app
+//! Contenus fournis avec Verso : les recueils et les Bibles livrés avec l'app
 //! (`SONGBOOK_SEED_FILES`, `BIBLE_SEED_FILES`). Ils sont en lecture seule pour
 //! l'utilisateur, qui peut seulement les masquer, et tenus à jour par l'éditeur.
 //!
@@ -20,7 +20,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use serde::{Deserialize, Serialize};
 use sha1::{Digest, Sha1};
@@ -42,7 +42,7 @@ const SOURCES: &[(&str, &[SeedFile], &str, &str)] = &[
 const MAX_DOWNLOAD_BYTES: u64 = 32 * 1024 * 1024;
 
 fn read_only_error() -> String {
-    msg!("Ce contenu fait partie de la bibliothèque Verso.", "This content is part of the Verso library.")
+    msg!("Ce contenu est fourni avec Verso.", "This content is included with Verso.")
 }
 
 // ─── État local ─────────────────────────────────────────────────────────────
@@ -55,6 +55,9 @@ struct LibraryState {
     app_version: String,
     /// Empreinte de la dernière version installée depuis le build, par fichier.
     bundled: BTreeMap<String, String>,
+    /// Date d'installation sur ce poste de la version actuelle (RFC 3339), par
+    /// fichier.
+    installed: BTreeMap<String, String>,
     /// Fichiers officiels masqués par l'utilisateur.
     hidden: BTreeSet<String>,
 }
@@ -120,6 +123,28 @@ pub fn hidden_files(app: &AppHandle) -> BTreeSet<String> {
     read_state(&storage::data_dir(app)).hidden
 }
 
+/// Date à laquelle la version actuelle d'un contenu officiel a été installée sur
+/// ce poste. Celle du fichier sert pour les recueils d'un poste synchronisé,
+/// écrits par `sync` ou par l'éditeur, et si aucune date n'a été enregistrée.
+pub fn installed_at(app: &AppHandle, path: &Path) -> Option<String> {
+    let name = official_name(path.file_name()?.to_str()?)?;
+    let by_sync = name.starts_with("songbook-") && sync::is_configured(app);
+    installed_at_in(&storage::data_dir(app), path, name, by_sync)
+}
+
+fn installed_at_in(data_dir: &Path, path: &Path, name: &str, by_sync: bool) -> Option<String> {
+    let recorded = if by_sync { None } else { read_state(data_dir).installed.remove(name) };
+    recorded.or_else(|| fs::metadata(path).and_then(|m| m.modified()).ok().map(storage::utc_stamp))
+}
+
+/// Enregistre qu'une nouvelle version d'un contenu vient d'être installée.
+fn record_install(data_dir: &Path, name: &str) -> Result<(), String> {
+    let _guard = STATE_LOCK.lock().unwrap();
+    let mut state = read_state(data_dir);
+    state.installed.insert(name.to_string(), storage::utc_stamp(SystemTime::now()));
+    write_state(data_dir, &state)
+}
+
 /// Affiche ou masque un contenu officiel. Le fichier n'est jamais supprimé.
 pub fn set_visible(app: &AppHandle, filename: &str, visible: bool) -> Result<(), String> {
     set_visible_in(&storage::data_dir(app), filename, visible)
@@ -127,7 +152,7 @@ pub fn set_visible(app: &AppHandle, filename: &str, visible: bool) -> Result<(),
 
 fn set_visible_in(data_dir: &Path, filename: &str, visible: bool) -> Result<(), String> {
     let name = official_name(filename)
-        .ok_or_else(|| msg!("Ce contenu ne fait pas partie de la bibliothèque Verso.", "This content is not part of the Verso library."))?;
+        .ok_or_else(|| msg!("Ce contenu n'est pas fourni avec Verso.", "This content is not included with Verso."))?;
     let _guard = STATE_LOCK.lock().unwrap();
     let mut state = read_state(data_dir);
     if visible {
@@ -162,7 +187,7 @@ pub fn install_bundled(app: &AppHandle) {
         sync::is_configured(app),
     );
     if let Err(error) = result {
-        eprintln!("Bibliothèque Verso : {error}");
+        eprintln!("Contenus fournis avec Verso : {error}");
     }
 }
 
@@ -201,6 +226,14 @@ fn install_bundled_in(
             if exists && state.bundled.get(name) == Some(&sha) {
                 continue;
             }
+            // Version déjà reçue en ligne : sa date d'installation reste juste.
+            if exists
+                && state.installed.contains_key(name)
+                && fs::read(&dest).is_ok_and(|b| blob_sha(&b) == sha)
+            {
+                state.bundled.insert(name.to_string(), sha);
+                continue;
+            }
             // Supprimé par l'utilisateur quand c'était possible (la suppression
             // laisse un `.bak`) : le contenu revient, mais masqué.
             if !exists
@@ -212,6 +245,7 @@ fn install_bundled_in(
             match storage::write_atomic(&dest, &bytes) {
                 Ok(()) => {
                     state.bundled.insert(name.to_string(), sha);
+                    state.installed.insert(name.to_string(), storage::utc_stamp(SystemTime::now()));
                 }
                 Err(e) => errors.push(format!("{} : {e}", dest.display())),
             }
@@ -271,7 +305,7 @@ pub async fn update_online(app: &AppHandle) -> Result<Vec<String>, String> {
         return Err(errors.join(" ; "));
     }
     for error in errors {
-        eprintln!("Bibliothèque Verso : {error}");
+        eprintln!("Contenus fournis avec Verso : {error}");
     }
     Ok(changed)
 }
@@ -316,7 +350,12 @@ async fn update_kind(
             Err(e) => Err(e),
         };
         match result {
-            Ok(()) => updated = true,
+            Ok(()) => {
+                updated = true;
+                if let Err(e) = record_install(data_dir, name) {
+                    errors.push(format!("{name} : {e}"));
+                }
+            }
             Err(e) => errors.push(format!("{name} : {e}")),
         }
     }
@@ -414,6 +453,49 @@ mod tests {
         install_bundled_in(&res, &data, "1.1.0", false).unwrap();
         assert_eq!(fs::read(data.join(HEC)).unwrap(), b"v2");
         assert_eq!(fs::read(data.join(LSG)).unwrap(), b"en ligne");
+    }
+
+    #[test]
+    fn install_date_follows_the_installed_version() {
+        const OLD: &str = "2026-01-02T03:04:05Z";
+        let (res, data) = setup("date");
+        let date = |by_sync| installed_at_in(&data, &data.join(HEC), "songbook-hec.json", by_sync).unwrap();
+        let backdate = || {
+            let mut state = read_state(&data);
+            state.installed.insert("songbook-hec.json".into(), OLD.into());
+            write_state(&data, &state).unwrap();
+        };
+        // Poste déjà installé, sans date enregistrée : celle du passage à cette
+        // version, qui réécrit le fichier.
+        fs::write(data.join(HEC), b"v1").unwrap();
+        install_bundled_in(&res, &data, "1.0.0", false).unwrap();
+        assert!(read_state(&data).installed.contains_key("songbook-hec.json"));
+
+        // Nouvelle version de l'app, même fichier : la date ne bouge pas.
+        backdate();
+        install_bundled_in(&res, &data, "1.1.0", false).unwrap();
+        assert_eq!(date(false), OLD);
+
+        // Fichier livré déjà reçu en ligne : la date ne bouge pas non plus.
+        fs::write(data.join(HEC), b"v2").unwrap();
+        ship(&res, HEC, b"v2");
+        install_bundled_in(&res, &data, "1.2.0", false).unwrap();
+        assert_eq!(date(false), OLD);
+
+        // Autre fichier livré, puis mise à jour en ligne : nouvelle date.
+        ship(&res, HEC, b"v3");
+        install_bundled_in(&res, &data, "1.3.0", false).unwrap();
+        assert_ne!(date(false), OLD);
+        backdate();
+        record_install(&data, "songbook-hec.json").unwrap();
+        assert_ne!(date(false), OLD);
+
+        // Poste synchronisé, ou date jamais enregistrée : date du fichier.
+        backdate();
+        let written = storage::utc_stamp(fs::metadata(data.join(HEC)).unwrap().modified().unwrap());
+        assert_eq!(date(true), written);
+        write_state(&data, &LibraryState::default()).unwrap();
+        assert_eq!(date(false), written);
     }
 
     #[test]

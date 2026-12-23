@@ -247,7 +247,7 @@ async function manageContent(kind) {
   document.getElementById('contentModalTitle').textContent = t(CONTENT_TITLE_KEY[kind]);
   _setContentStatus('', '');
   const list = document.getElementById('contentModalList');
-  list.innerHTML = `<li class="content-mgr-empty">${esc(t('list.loading'))}</li>`;
+  list.innerHTML = _contentRows('', 'list.loading');
   _openModal(document.getElementById('contentModal'), document.getElementById('contentAddBtn'));
   await refreshContentList();
 }
@@ -262,19 +262,20 @@ function closeContentManager() {
   _contentKind = null;
 }
 
+// Liste de la modale, ou message centré (clé i18n) si elle n'a aucune ligne.
+function _contentRows(rows, emptyKey) {
+  return `<ul class="content-mgr-list">${rows || `<li class="content-mgr-empty">${esc(t(emptyKey))}</li>`}</ul>`;
+}
+
 async function refreshContentList() {
   _closeExportMenu(false);
-  const ul = document.getElementById('contentModalList');
-  if (!ul || !_contentKind) return;
+  const list = document.getElementById('contentModalList');
+  if (!list || !_contentKind) return;
   let items;
   try {
     items = await apiListContent(_contentKind);
   } catch (_) {
-    ul.innerHTML = `<li class="content-mgr-empty">${esc(t('settings.contentError'))}</li>`;
-    return;
-  }
-  if (!items.length) {
-    ul.innerHTML = `<li class="content-mgr-empty">${esc(t('settings.contentEmpty'))}</li>`;
+    list.innerHTML = _contentRows('', 'settings.contentError');
     return;
   }
   const songbooks = _contentKind === 'songbooks';
@@ -285,13 +286,12 @@ async function refreshContentList() {
           data-label-key="settings.export">
           <span>${esc(t('settings.export'))}</span>
         </button>`;
-  // Contenu de la bibliothèque Verso : cadenas à la place de la date, et pour
-  // seule action la case « Afficher ».
+  // Contenu fourni avec Verso : pour seule action, la case « Afficher ».
   const officialRow = it => `
     <li class="content-mgr-item" data-file="${esc(it.filename)}">
       <span class="content-mgr-book">
         <span class="content-mgr-name">${esc(it.label)}</span>
-        <span class="content-mgr-date"><svg class="content-mgr-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg> ${esc(t('settings.library'))}</span>
+        ${it.installed_at ? `<span class="content-mgr-date">${esc(_formatDate(songbooks ? 'settings.updatedOn' : 'settings.updatedOnBible', it.installed_at))}</span>` : ''}
       </span>
       <span class="content-mgr-actions">
         <label class="content-mgr-show">
@@ -300,11 +300,11 @@ async function refreshContentList() {
         </label>
       </span>
     </li>`;
-  ul.innerHTML = items.map(it => it.official ? officialRow(it) : `
+  const userRow = it => `
     <li class="content-mgr-item" data-file="${esc(it.filename)}">
       ${songbooks ? `<span class="content-mgr-book">
         <span class="content-mgr-name">${esc(it.label)}</span>
-        ${it.added_at ? `<span class="content-mgr-date">${esc(_formatAddedAt(it.added_at))}</span>` : ''}
+        ${it.added_at ? `<span class="content-mgr-date">${esc(_formatDate('settings.addedOn', it.added_at))}</span>` : ''}
       </span>` : `<span class="content-mgr-name">${esc(it.label)}</span>`}
       <span class="content-mgr-actions">
         ${exportable ? exportBtn(it) : ''}
@@ -313,16 +313,27 @@ async function refreshContentList() {
           <span>${esc(t('settings.delete'))}</span>
         </button>
       </span>
-    </li>`).join('');
+    </li>`;
+  // PDF et images : une seule liste, tout vient de l'utilisateur.
+  if (!exportable) {
+    list.innerHTML = _contentRows(items.map(userRow).join(''), 'settings.contentEmpty');
+    return;
+  }
+  const rows = (official, row) => items.filter(it => !!it.official === official).map(row).join('');
+  list.innerHTML = `
+    <h3 class="info-h">${esc(t(songbooks ? 'settings.provided' : 'settings.providedBibles'))}</h3>
+    ${_contentRows(rows(true, officialRow), 'settings.contentEmpty')}
+    <h3 class="info-h content-mgr-yours">${esc(t(songbooks ? 'settings.yourSongbooks' : 'settings.yourBibles'))}</h3>
+    ${_contentRows(rows(false, userRow), songbooks ? 'settings.noSongbooks' : 'settings.noBibles')}`;
 }
 
-// Date d'ajout d'un recueil, dans la langue de l'interface :
+// Date d'ajout ou de mise à jour, dans la langue de l'interface :
 // « Ajouté le 3 mars 2026 à 18:47 » / « Added March 3, 2026 at 6:47 PM ».
-function _formatAddedAt(iso) {
+function _formatDate(key, iso) {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '';
   const text = new Intl.DateTimeFormat(currentLang(), { dateStyle: 'long', timeStyle: 'short' }).format(date);
-  return t('settings.addedOn', { date: text });
+  return t(key, { date: text });
 }
 
 // Message au singulier ou au pluriel (clé `<key>One` pour 1).
@@ -1159,7 +1170,7 @@ function openFeedback(kind) {
   _openModal(modal, message);
 }
 
-// « Signaler une erreur » sur un chant de la bibliothèque Verso : la fenêtre
+// « Signaler une erreur » sur un chant fourni avec Verso : la fenêtre
 // opérateur a laissé sa référence côté Rust, on ouvre le formulaire avec elle.
 // Un brouillon déjà commencé est gardé, et la référence s'y ajoute.
 async function _openPendingSongFeedback() {

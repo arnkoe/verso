@@ -1376,7 +1376,7 @@ function songReference(song) {
   return prefix + song.title;
 }
 
-// Recueil de la bibliothèque Verso : l'erreur est signalée à l'éditeur, qui la
+// Recueil fourni avec Verso : l'erreur est signalée à l'éditeur, qui la
 // corrige pour tout le monde.
 async function reportSong() {
   if (!state.song) return;
@@ -1767,7 +1767,7 @@ function _reresolveLoadedSongId() {
 }
 
 // Relit les chants après un changement de recueils (synchronisation, Réglages,
-// bibliothèque Verso). Leurs identifiants de session sont alors recalculés côté
+// contenus fournis avec Verso). Leurs identifiants de session sont alors recalculés côté
 // Rust : une liste déjà affichée conserverait sinon des data-song-id périmés et
 // un clic aboutirait à un panneau vide. Reconstruit immédiatement les résultats
 // visibles ; un recueil masqué en disparaît.
@@ -1819,7 +1819,7 @@ function _scheduleOnLaunch(task) {
   _scheduleOnLaunch(_runSyncPullOnLaunch);
 })();
 
-// ─── BIBLIOTHÈQUE VERSO ───────────────────────────────────────────────────────
+// ─── CONTENUS FOURNIS AVEC VERSO ──────────────────────────────────────────────
 // Corrections des recueils et Bibles officiels, téléchargées au lancement sans
 // interface. Un échec (hors ligne le plus souvent) est silencieux : les
 // contenus installés restent utilisables. Le chant ou le chapitre affiché n'est

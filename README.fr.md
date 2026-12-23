@@ -72,14 +72,14 @@ Il contient quatre dossiers :
 
 Pour ajouter des PDF ou des images, le plus simple est de les faire glisser sur la fenêtre opérateur, quel que soit l'onglet affiché, ou de cliquer sur le bouton **+** à droite du champ de recherche des onglets **PDF** et **Images**. Verso les copie dans le dossier `pdf` ou `images`, affiche l'onglet du premier fichier ajouté et le sélectionne, sans changer ce qui est projeté. Les fichiers d'un autre type sont ignorés. Un fichier qui porte le même nom qu'un fichier déjà présent le remplace. Vous pouvez aussi les déposer directement dans le dossier `pdf` ou `images`.
 
-### La bibliothèque Verso
+### Les contenus fournis avec Verso
 
 Verso est livré avec des contenus gratuits, prêts à l'emploi :
 
 - les recueils **Reflets 4** et **Hymnes et Cantiques (révisés)** ;
 - les Bibles **Darby**, **Darby révisée** (Bibles et Publications Chrétiennes, CC BY-NC-ND 4.0) et **Louis Segond 1910**.
 
-Ces recueils et ces Bibles sont les mêmes pour tous et ne peuvent être ni modifiés ni supprimés. Verso les tient à jour lui-même : au lancement, il télécharge depuis GitHub les corrections publiées, sans rien vous demander et sans envoyer d'information sur vous ou vos contenus. Sans connexion Internet, il garde la version déjà installée. Si vous aviez modifié l'un de ces recueils avec une version précédente de Verso, la version officielle remplace la vôtre.
+Ces recueils et ces Bibles sont les mêmes pour tous et ne peuvent être ni modifiés ni supprimés. Verso les tient à jour lui-même : au lancement, il télécharge depuis GitHub les corrections publiées, sans rien vous demander et sans envoyer d'information sur vous ou vos contenus. Sans connexion Internet, il garde la version déjà installée. Si vous aviez modifié l'un de ces recueils avec une version précédente de Verso, la version fournie avec Verso remplace la vôtre.
 
 - **Une faute dans un chant ?** Ouvrez-le et cliquez sur **Signaler une erreur** : la correction profitera à tout le monde.
 - **Un contenu ne vous sert pas ?** Décochez **Afficher** dans **Réglages → Contenus → Recueils** (ou **Bibles**) **→ Gérer** : il disparaît de la recherche et du choix des traductions. Recochez la case pour le retrouver.
@@ -104,7 +104,7 @@ La recherche de chants est tolérante : elle ignore les accents et les apostroph
 
 Quand un chant de l'un de vos recueils est ouvert, le bouton **Modifier** (au-dessus de la liste des strophes) ouvre une zone de texte pour corriger les paroles sans toucher au fichier du recueil. **Sauvegarder** enregistre les changements dans le recueil ; **Annuler** referme la zone sans rien modifier.
 
-Pour un chant de la bibliothèque Verso, le bouton **Signaler une erreur** le remplace : il ouvre le formulaire de signalement avec la référence du chant déjà remplie. Décrivez l'erreur, puis cliquez sur **Envoyer**.
+Pour un chant fourni avec Verso, le bouton **Signaler une erreur** le remplace : il ouvre le formulaire de signalement avec la référence du chant déjà remplie. Décrivez l'erreur, puis cliquez sur **Envoyer**.
 
 Le texte suit une mise en forme simple :
 
@@ -135,7 +135,7 @@ Des raccourcis clavier permettent de changer d'onglet, de chercher et de projete
 Ouvrez les Réglages par **Verso → Réglages…** (`⌘,`) sur macOS, **Fichier → Réglages…** (`Ctrl+,`) sous Windows, ou le menu **Aide** sous Linux. Ils s'ouvrent dans une fenêtre séparée, avec quatre rubriques :
 
 - **Projection** : l'écran utilisé pour la projection, à choisir dans la liste déroulante. Ce choix est mémorisé.
-- **Contenus** : pour chaque catégorie (recueils, Bibles, PDF, images), vous pouvez **Ajouter** des fichiers, **Gérer** les éléments existants et les **Supprimer**. Chacun de vos recueils indique sa date d'ajout. Les contenus de la [bibliothèque Verso](#la-bibliothèque-verso) portent un cadenas ; vous pouvez seulement choisir de les **Afficher** ou non. Les recueils et les Bibles s'ajoutent et s'exportent au format Verso (fichiers `.vsongs` et `.vbible`), les recueils peuvent aussi être importés et exportés au format OpenLyrics, et les Bibles au format Zefania XML (voir plus bas). Vous pouvez aussi ouvrir le dossier Verso.
+- **Contenus** : pour chaque catégorie (recueils, Bibles, PDF, images), vous pouvez **Ajouter** des fichiers, **Gérer** les éléments existants et les **Supprimer**. Chacun de vos recueils indique sa date d'ajout. Les recueils et les Bibles [fournis avec Verso](#les-contenus-fournis-avec-verso) ont leur propre section, avec la date de leur dernière mise à jour sur votre ordinateur ; vous pouvez seulement choisir de les **Afficher** ou non. Les recueils et les Bibles s'ajoutent et s'exportent au format Verso (fichiers `.vsongs` et `.vbible`), les recueils peuvent aussi être importés et exportés au format OpenLyrics, et les Bibles au format Zefania XML (voir plus bas). Vous pouvez aussi ouvrir le dossier Verso.
 - **Langue** : la langue de l'interface.
 - **Mises à jour** : l'état de la mise à jour, la vérification manuelle et l'installation d'une nouvelle version.
 
@@ -153,7 +153,7 @@ Les deux se font dans **Réglages → Contenus → Recueils → Gérer** (ou **B
 
 **Ajouter** : **Ajouter** ouvre la fenêtre **Ajouter un recueil** ou **Ajouter une Bible**, qui ajoute un seul recueil ou une seule Bible à la fois. Cliquez sur **Choisir les fichiers…** (**Choisir un fichier…** pour une Bible) ; les formats acceptés sont indiqués juste en dessous.
 
-- **Fichier Verso** (`.vsongs` pour un recueil, `.vbible` pour une Bible) : le recueil ou la Bible garde le nom et le code de son fichier, les champs **Nom** et **Code** sont donc masqués. S'il en existe déjà un avec le même code, Verso demande avant de le remplacer, sauf s'il fait partie de la bibliothèque Verso : l'ajout est alors refusé.
+- **Fichier Verso** (`.vsongs` pour un recueil, `.vbible` pour une Bible) : le recueil ou la Bible garde le nom et le code de son fichier, les champs **Nom** et **Code** sont donc masqués. S'il en existe déjà un avec le même code, Verso demande avant de le remplacer, sauf s'il est fourni avec Verso : l'ajout est alors refusé.
 - **Recueil au format OpenLyrics** : sélectionnez les fichiers `.xml` du recueil (plusieurs à la fois) ou une archive `.zip` qui les contient, puis renseignez le **Nom** et le **Code** du nouveau recueil, qui apparaissent une fois les fichiers choisis. Avec un seul fichier, son nom est proposé comme **Nom**.
 - **Bible au format Zefania XML** : sélectionnez un seul fichier `.xml` (les archives `.zip` ne sont pas acceptées). Le **Nom** et le **Code** apparaissent alors, préremplis à partir du fichier quand il les indique ; vérifiez-les ou complétez-les.
 
@@ -201,7 +201,7 @@ Les recueils et les Bibles s'échangent au format Verso : un fichier `.vsongs` p
 - `format` : `verso-songbook` pour un recueil, `verso-bible` pour une Bible. Verso refuse un recueil ajouté comme Bible, et inversement.
 - `format_version` : version du format, `1` pour l'instant. Verso refuse un fichier d'une version plus récente que la sienne.
 
-Ces deux champs sont facultatifs : **Ajouter** accepte aussi les anciens fichiers `.json`, sans en-tête. **Ajouter** ouvre la fenêtre **Ajouter un recueil** ou **Ajouter une Bible**, qui ajoute un seul recueil ou une seule Bible à la fois : un fichier Verso, ou des fichiers d'un format standard (OpenLyrics pour les recueils, Zefania XML pour les Bibles). Avec un fichier Verso, les champs **Nom** et **Code** disparaissent : le recueil ou la Bible garde le nom et le code de son fichier, et remplace, après confirmation, celui qui est installé avec le même code (sauf un contenu de la bibliothèque Verso, qui ne peut pas être remplacé : les codes `HEC`, `REF`, `DRB`, `DRR` et `LSG` sont réservés). Une fois ajouté, le contenu est rangé dans le dossier Verso dans un fichier `songbook-<code>.json` ou `bible-<code>.json`, sans les deux champs. L'export n'écrit pas `songbook_added_at`, que Verso remplit à l'ajout.
+Ces deux champs sont facultatifs : **Ajouter** accepte aussi les anciens fichiers `.json`, sans en-tête. **Ajouter** ouvre la fenêtre **Ajouter un recueil** ou **Ajouter une Bible**, qui ajoute un seul recueil ou une seule Bible à la fois : un fichier Verso, ou des fichiers d'un format standard (OpenLyrics pour les recueils, Zefania XML pour les Bibles). Avec un fichier Verso, les champs **Nom** et **Code** disparaissent : le recueil ou la Bible garde le nom et le code de son fichier, et remplace, après confirmation, celui qui est installé avec le même code (sauf un contenu fourni avec Verso, qui ne peut pas être remplacé : les codes `HEC`, `REF`, `DRB`, `DRR` et `LSG` sont réservés). Une fois ajouté, le contenu est rangé dans le dossier Verso dans un fichier `songbook-<code>.json` ou `bible-<code>.json`, sans les deux champs. L'export n'écrit pas `songbook_added_at`, que Verso remplit à l'ajout.
 
 ### Ajouter un recueil de chants
 
@@ -373,11 +373,11 @@ src/                       frontend (HTML/JS, pas d'étape de build)
 src-tauri/                 backend Rust
   src/lib.rs               commandes Tauri + fenêtres
   src/storage.rs           stockage fichiers
-  src/library.rs           bibliothèque Verso (lecture seule, masquage, mise à jour en ligne)
+  src/library.rs           contenus fournis avec Verso (lecture seule, masquage, mise à jour en ligne)
   src/bible_search.rs      résolution de référence biblique
   src/openlyrics.rs        import/export OpenLyrics (XML, .zip)
   src/zefania.rs           import/export de Bibles Zefania XML
-  resources/               bibliothèque Verso (recueils + Bibles) + images empaquetées
+  resources/               recueils et Bibles fournis avec Verso + images empaquetées
   tauri.conf.json          config (fenêtres, CSP, bundle)
 
 website/                   site https://verso.akurba.com (sans étape de build)

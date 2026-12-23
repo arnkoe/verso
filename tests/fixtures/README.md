@@ -31,11 +31,14 @@ La fixture Réglages OpenLyrics charge la vraie fenêtre Réglages
 (`settings-openlyrics-stub.js`, données fixes, aucun accès fichier) :
 
 - `http://127.0.0.1:4173/tests/fixtures/settings-openlyrics.html?window=settings`
-  (ajouter `&lang=en` pour l'anglais)
+  (ajouter `&lang=en` pour l'anglais, `&empty` pour un poste sans recueil ni
+  Bible personnels)
 
-Ouvrir Contenus > Recueils (ou Bibles) > Gérer : les contenus de la
-bibliothèque Verso portent le cadenas et la case « Afficher », sans Exporter ni
-Supprimer ; ceux de l'utilisateur gardent leur date d'ajout et leurs boutons, et « Ajouter » qui ouvre la boîte « Ajouter un recueil ».
+Ouvrir Contenus > Recueils (ou Bibles) > Gérer : la section
+« Fournis avec Verso » montre la date de mise à jour et la case « Afficher »,
+sans Exporter ni Supprimer ; sous un filet qui traverse la modale, « Vos
+recueils » garde la date d'ajout et les boutons, ou « Aucun recueil ajouté. ».
+« Ajouter » ouvre la boîte « Ajouter un recueil ».
 Par défaut, « Choisir les fichiers… » rend une archive OpenLyrics ;
 `window.__fixturePick` (tableau de chemins, par exemple
 `['/Users/demo/abc.vsongs']`) simule des fichiers Verso, ou un mélange ;

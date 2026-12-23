@@ -6,14 +6,18 @@
   if (lang) try { localStorage.setItem('verso.lang', lang); } catch (_) {}
 
   const books = [
-    { filename: 'songbook-hec.json', label: 'Hymnes et Cantiques (révisés)', code: 'HEC', official: true, visible: true },
-    { filename: 'songbook-ref.json', label: 'Reflets 4', code: 'REF', official: true, visible: false },
+    { filename: 'songbook-hec.json', label: 'Hymnes et Cantiques (révisés)', code: 'HEC', official: true, visible: true, installed_at: '2026-12-14T08:12:00Z' },
+    { filename: 'songbook-ref.json', label: 'Reflets 4', code: 'REF', official: true, visible: false, installed_at: '2026-07-02T18:31:00Z' },
     { filename: 'songbook-mr.json', label: 'Mon recueil', code: 'MR', added_at: '2026-03-03T17:47:00Z' },
   ];
   const bibles = [
-    { filename: 'bible-lsg.json', label: 'Louis Segond 1910', code: 'LSG', official: true, visible: true },
+    { filename: 'bible-lsg.json', label: 'Louis Segond 1910', code: 'LSG', official: true, visible: true, installed_at: '2026-12-14T08:12:00Z' },
     { filename: 'bible-mar.json', label: 'Martin', code: 'MAR' },
   ];
+  // `&empty` : poste sans recueil ni Bible ajoutés par l'utilisateur.
+  if (new URLSearchParams(location.search).has('empty')) {
+    for (const list of [books, bibles]) list.splice(0, list.length, ...list.filter(c => c.official));
+  }
   // Fichiers Zefania simulés (un par Bible) : segond.xml reprend le code LSG,
   // martin.xml n'a pas d'<identifier> utilisable (code vide).
   const zefania = [
@@ -67,7 +71,7 @@
       const code = source.split(/[\\/]/).pop().replace(/\.[^.]+$/, '').toUpperCase();
       const list = kind === 'bibles' ? bibles : kind === 'songbooks' ? books : [];
       const existing = list.find(c => c.code === code);
-      if (existing?.official) throw 'Ce contenu fait partie de la bibliothèque Verso.';
+      if (existing?.official) throw 'Ce contenu est fourni avec Verso.';
       if (existing && !replace) return { code, name: existing.label };
       if (existing) list.splice(list.indexOf(existing), 1);
       if (kind === 'bibles') bibles.push({ filename: `bible-${code.toLowerCase()}.json`, label: code, code });

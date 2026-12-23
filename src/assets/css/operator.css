@@ -1289,11 +1289,13 @@ html[data-window-mode="about"] .main.card {
 }
 .about-update-link.about-feedback-link { font-size: var(--fs-md); }
 
-/* En-tête de section des pages Aide et Paramètres. Les deux pages sont bâties
-   pareil — des sections de rangées séparées par des filets — et partagent donc
-   une seule règle : deux règles jumelles avaient fini par diverger. */
+/* En-tête de section des pages Aide et Paramètres, et de la modale des contenus.
+   Toutes sont bâties pareil — des sections de rangées séparées par des filets —
+   et partagent donc une seule règle : deux règles jumelles avaient fini par
+   diverger. */
 .info-pane-help .info-h,
-.info-pane-settings .info-h {
+.info-pane-settings .info-h,
+#contentModalList .info-h {
   margin: 0 0 var(--sp-2);
   padding: 0 var(--sp-3);
   border: 0;
@@ -1564,11 +1566,19 @@ html[data-window-mode="shortcuts"] .utility-section + .utility-section {
 .content-mgr-item:has(.content-mgr-confirm) { align-items: flex-start; }
 .content-mgr-item:has(.content-mgr-confirm) .content-mgr-name { line-height: var(--control-h); }
 .content-mgr-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Recueil : nom puis date d'ajout, sur deux lignes. */
+/* Nom puis date d'ajout ou de mise à jour, sur deux lignes. */
 .content-mgr-book { display: grid; gap: var(--sp-1); min-width: 0; }
 .content-mgr-date { font-size: var(--fs-sm); color: var(--mute-2); }
-/* Contenu de la bibliothèque Verso : cadenas dans la ligne, case « Afficher ». */
-.content-mgr-lock { width: 1em; height: 1em; vertical-align: -0.12em; }
+/* Deux sections : contenus fournis avec Verso, puis ceux de l'utilisateur. Le
+   filet qui les sépare sort de la gouttière du corps pour traverser la modale,
+   comme sous l'en-tête et au-dessus du pied. */
+#contentModalList .info-h { margin-top: var(--sp-2); }
+#contentModalList .content-mgr-yours {
+  margin: var(--sp-3) calc(-1 * var(--sp-3)) var(--sp-2);
+  padding: var(--sp-4) calc(2 * var(--sp-3)) 0;
+  border-top: 1px solid var(--line);
+}
+/* Contenu fourni avec Verso : case « Afficher ». */
 .content-mgr-show { display: inline-flex; align-items: center; gap: var(--sp-2); }
 .content-mgr-show input { all: revert; margin: 0; }
 .content-foot-btns { display: inline-flex; align-items: center; gap: var(--sp-2); flex: none; }

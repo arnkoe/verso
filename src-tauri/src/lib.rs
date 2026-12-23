@@ -54,8 +54,8 @@ fn list_songs(app: AppHandle, state: tauri::State<AppState>) -> Result<Vec<SongS
     })
 }
 
-/// Chant chargé dans l'opérateur. `read_only` : recueil de la bibliothèque
-/// Verso, non modifiable sur ce poste.
+/// Chant chargé dans l'opérateur. `read_only` : recueil fourni avec Verso,
+/// non modifiable sur ce poste.
 #[derive(Serialize)]
 struct LoadedSong {
     #[serde(flatten)]
@@ -259,13 +259,13 @@ fn delete_content(
     storage::delete_content(&app, &state, &kind, &filename)
 }
 
-/// Affiche ou masque un contenu de la bibliothèque Verso.
+/// Affiche ou masque un contenu fourni avec Verso.
 #[tauri::command]
 fn set_content_visible(app: AppHandle, filename: String, visible: bool) -> Result<(), String> {
     library::set_visible(&app, &filename, visible)
 }
 
-/// Télécharge les corrections de la bibliothèque Verso. Renvoie les types de
+/// Télécharge les corrections des contenus fournis avec Verso. Renvoie les types de
 /// contenu modifiés, pour que l'interface ne recharge que ceux-là.
 #[tauri::command]
 async fn update_library(app: AppHandle) -> Result<Vec<String>, String> {
@@ -1293,7 +1293,7 @@ pub fn run() {
             }
         })
         .setup(|app| {
-            // Bibliothèque Verso installée ou mise à jour depuis le build, avant
+            // Contenus fournis avec Verso installés ou mis à jour depuis le build, avant
             // que l'interface ne lise les contenus.
             storage::seed_defaults(app.handle());
             Ok(())

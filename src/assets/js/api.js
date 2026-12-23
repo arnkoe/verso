@@ -65,13 +65,12 @@ async function apiListContent(kind) {
   return await invoke('list_content', { kind });
 }
 
-/** Importe un fichier (chemin source absolu) dans le dossier du type. */
-/** Affiche ou masque un contenu de la bibliothèque Verso (jamais supprimé). */
+/** Affiche ou masque un contenu fourni avec Verso (jamais supprimé). */
 async function apiSetContentVisible(filename, visible) {
   return await invoke('set_content_visible', { filename, visible });
 }
 
-/** Télécharge les corrections de la bibliothèque Verso.
+/** Télécharge les corrections des contenus fournis avec Verso.
  *  Renvoie les types de contenu modifiés, ex. ['songbooks']. */
 async function apiUpdateLibrary() {
   return await invoke('update_library');

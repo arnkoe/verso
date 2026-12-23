@@ -1,6 +1,6 @@
 //! Stockage fichiers : tout l'état applicatif vit dans le dossier de données de
 //! l'app (app data dir). Pas de base SQLite. Les recueils et les Bibles livrés
-//! avec l'app (bibliothèque Verso) y sont installés et tenus à jour par le module
+//! avec l'app (contenus fournis avec Verso) y sont installés et tenus à jour par le module
 //! `library` ; l'utilisateur ne peut que les masquer. Des images d'exemple sont
 //! déposées au premier lancement (voir `seed_defaults`). Tout le reste
 //! appartient à l'utilisateur.
@@ -8,7 +8,7 @@
 //! Arborescence (sous app_data_dir) :
 //!   songbooks/songbook-<recueil>.json — un fichier par recueil (déposés/édités par l'utilisateur)
 //!   bibles/bible-<traduction>.json — une bible par traduction (déposées par l'utilisateur)
-//!   library.json            — état de la bibliothèque Verso (contenus masqués, versions installées)
+//!   library.json            — état des contenus fournis avec Verso (masqués, versions et dates d'installation)
 //!   projection_state.json   — dernier état projeté (repris à l'ouverture de la projection)
 //!   pdf/<fichier>           — PDFs déposés par l'utilisateur
 //!   images/<fichier>        — images déposées par l'utilisateur
@@ -243,7 +243,7 @@ pub fn media_dir(app: &AppHandle, kind: &str) -> PathBuf {
 
 // ─── Seed initial ─────────────────────────────────────────────────────────────
 
-/// Recueils et Bibles de la bibliothèque Verso, empaquetés dans le build (libres
+/// Recueils et Bibles fournis avec Verso, empaquetés dans le build (libres
 /// de droits, ou sous licence permettant la redistribution avec attribution) et
 /// installés dans le dossier de données par le module `library`. Cette liste
 /// définit les contenus officiels, en lecture seule. Le chemin source est relatif au dossier de ressources
@@ -314,8 +314,8 @@ fn copy_seed_files(app: &AppHandle, files: &[(&str, &str)]) {
     }
 }
 
-/// Prépare le dossier de données au démarrage : installe ou met à jour la
-/// bibliothèque Verso, et dépose les images d'exemple au premier lancement si le
+/// Prépare le dossier de données au démarrage : installe ou met à jour les
+/// contenus fournis avec Verso, et dépose les images d'exemple au premier lancement si le
 /// dossier des images est vide (marqueur `.seeded`).
 pub fn seed_defaults(app: &AppHandle) {
     songbooks_dir(app);
@@ -701,8 +701,12 @@ pub struct ContentEntry {
     /// Recueil : date d'ajout (RFC 3339), affichée sous le nom.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub added_at: Option<String>,
-    /// Contenu de la bibliothèque Verso : ni suppression ni remplacement.
+    /// Contenu fourni avec Verso : ni suppression ni remplacement.
     pub official: bool,
+    /// Contenu officiel : date d'installation de sa version actuelle sur ce
+    /// poste (RFC 3339), affichée sous le nom.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub installed_at: Option<String>,
     /// Faux si l'utilisateur a masqué ce contenu officiel.
     pub visible: bool,
 }
@@ -725,6 +729,7 @@ pub fn list_content(app: &AppHandle, kind: &str) -> Result<Vec<ContentEntry>, St
             }
             let official = matches!(kind, "songbooks" | "bibles") && crate::library::is_official(&name);
             let visible = !(official && hidden.contains(&name));
+            let installed_at = if official { crate::library::installed_at(app, &entry.path()) } else { None };
             if kind == "songbooks" {
                 let path = entry.path();
                 let book = fs::read(&path).ok().and_then(|b| parse_songbook(&b).ok());
@@ -736,14 +741,14 @@ pub fn list_content(app: &AppHandle, kind: &str) -> Result<Vec<ContentEntry>, St
                     .or_else(|| code.clone())
                     .unwrap_or_else(|| name.clone());
                 let added_at = match book.as_ref().and_then(|b| b.songbook_added_at.clone()) {
-                    // Pas de date pour un recueil officiel : son fichier doit
-                    // rester identique à celui de l'éditeur.
+                    // Pas de date d'ajout dans un recueil officiel : son fichier
+                    // doit rester identique à celui de l'éditeur.
                     _ if official => None,
                     Some(at) => Some(at),
                     None if book.is_some() => backfill_added_at(&path),
                     None => None,
                 };
-                out.push(ContentEntry { filename: name, label, code, added_at, official, visible });
+                out.push(ContentEntry { filename: name, label, code, added_at, official, installed_at, visible });
                 continue;
             }
             let label = match kind {
@@ -752,7 +757,7 @@ pub fn list_content(app: &AppHandle, kind: &str) -> Result<Vec<ContentEntry>, St
                     .unwrap_or_else(|| name.strip_suffix(".json").unwrap_or(&name).to_string()),
                 _ => name.clone(),
             };
-            out.push(ContentEntry { filename: name, label, code: None, added_at: None, official, visible });
+            out.push(ContentEntry { filename: name, label, code: None, added_at: None, official, installed_at, visible });
         }
     }
     out.sort_by(|a, b| a.label.to_lowercase().cmp(&b.label.to_lowercase()));
@@ -768,7 +773,7 @@ fn book_code(book: &Songbook) -> Option<String> {
 }
 
 /// Horodatage RFC 3339 en UTC, à la seconde (`2026-11-26T14:20:00Z`).
-fn utc_stamp(t: std::time::SystemTime) -> String {
+pub fn utc_stamp(t: std::time::SystemTime) -> String {
     chrono::DateTime::<chrono::Utc>::from(t).to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
 }
 
