@@ -1466,10 +1466,12 @@ document.addEventListener('keydown', e => {
 let _pendingUpdate = null;
 let _updateChecked = false;
 
-function _setSettingsUpdateStatus(text, kind) {
+// La clé reste sur l'élément : applyI18n retraduit le statut quand la langue change.
+function _setSettingsUpdateStatus(key, kind) {
   const el = document.getElementById('settingsUpdateStatus');
   if (!el) return;
-  el.textContent = text || '';
+  el.dataset.i18n = key;
+  el.textContent = t(key);
   el.className = 'settings-update-status' + (kind ? ' ' + kind : '');
 }
 
@@ -1509,14 +1511,14 @@ function _renderAvailableUpdate() {
     settingsBtn.disabled = false;
     settingsBtn.querySelector('.settings-btn-label').textContent = t('settings.installRestart');
   }
-  _setSettingsUpdateStatus(t('update.available'), 'available');
+  _setSettingsUpdateStatus('update.available', 'available');
 }
 
 async function checkUpdate(silent = false) {
   _updateChecked = true;
   if (!silent) {
     _setUpdateControlsDisabled(true);
-    _setSettingsUpdateStatus(t('update.checking'));
+    _setSettingsUpdateStatus('update.checking');
     const link = document.getElementById('aboutUpdateLink');
     if (link) link.textContent = t('update.checking');
   }
@@ -1526,7 +1528,7 @@ async function checkUpdate(silent = false) {
   } catch (err) {
     console.warn('Update check failed:', err);
     if (!silent) {
-      _setSettingsUpdateStatus(t('update.checkFailed'), 'error');
+      _setSettingsUpdateStatus('update.checkFailed', 'error');
       _setUpdateControlsDisabled(false);
       const link = document.getElementById('aboutUpdateLink');
       if (link) {
@@ -1539,7 +1541,7 @@ async function checkUpdate(silent = false) {
   if (!update) {
     _pendingUpdate = null;
     _renderAvailableUpdate();
-    _setSettingsUpdateStatus(t('update.upToDate'), 'ok');
+    _setSettingsUpdateStatus('update.upToDate', 'ok');
     if (!silent) {
       const link = document.getElementById('aboutUpdateLink');
       if (link) link.textContent = t('update.upToDate');
@@ -1558,7 +1560,7 @@ async function installUpdate() {
   if (link) {
     link.textContent = t('update.installing');
   }
-  _setSettingsUpdateStatus(t('update.installing'));
+  _setSettingsUpdateStatus('update.installing');
   try {
     await apiInstallUpdate(_pendingUpdate);
   } catch (_) {
@@ -1567,7 +1569,7 @@ async function installUpdate() {
       link.textContent = t('update.installRetry');
       link.disabled = false;
     }
-    _setSettingsUpdateStatus(t('update.installFailed'), 'error');
+    _setSettingsUpdateStatus('update.installFailed', 'error');
   }
 }
 
