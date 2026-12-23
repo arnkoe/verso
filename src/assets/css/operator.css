@@ -1585,6 +1585,7 @@ html[data-window-mode="shortcuts"] .utility-section + .utility-section {
 .ol-pick.zef-pick { margin-bottom: var(--sp-2); }
 .zef-formats { margin: 0 0 var(--sp-4); font-size: var(--fs-sm); color: var(--mute-2); }
 .ol-fields { display: grid; grid-template-columns: 1fr 96px; gap: var(--sp-2); }
+.ol-fields[hidden] { display: none; }
 .ol-fields label { display: grid; gap: var(--sp-1); font-size: var(--fs-sm); color: var(--mute); }
 .ol-input {
   height: var(--control-h); padding: 0 var(--row-inset); width: 100%;
