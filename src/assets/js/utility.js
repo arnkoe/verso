@@ -42,6 +42,116 @@ function localizeOpenVersoButton() {
 localizeOpenVersoButton();
 applyI18n();
 
+// ─── MENUS ──────────────────────────────────────────────────────────────────
+
+// Menu ouvert sous un bouton (« Exporter ») ou une liste déroulante, en position
+// fixe ; il s'ouvre au-dessus s'il manque de place en dessous. Fermeture : choix,
+// Échap, Tab, clic ailleurs, défilement.
+let _popMenu = null; // { el, trigger }
+
+function _closePopMenu(focusTrigger) {
+  if (!_popMenu) return;
+  const { el, trigger } = _popMenu;
+  _popMenu = null;
+  el.remove();
+  trigger.setAttribute('aria-expanded', 'false');
+  if (focusTrigger) trigger.focus();
+}
+
+// `items` : { value, label, desc?, title?, selected? }. `choice` : une seule
+// valeur est retenue, et cochée.
+function _openPopMenu(trigger, { items, onPick, parent = document.body, choice = false }) {
+  _closePopMenu(false);
+  const el = document.createElement('div');
+  el.className = 'pop-menu';
+  el.setAttribute('role', 'menu');
+  el.innerHTML = items.map(it => `
+    <button type="button" class="pop-menu-item" title="${esc(it.title || '')}"
+      ${choice ? `role="menuitemradio" aria-checked="${!!it.selected}"` : 'role="menuitem"'}>
+      <span class="pop-menu-label">${esc(it.label)}</span>
+      ${it.desc ? `<span class="pop-menu-desc">${esc(it.desc)}</span>` : ''}
+    </button>`).join('');
+  parent.appendChild(el);
+  const r = trigger.getBoundingClientRect();
+  if (choice) el.style.minWidth = `${r.width}px`;
+  const m = el.getBoundingClientRect();
+  const gap = 4, edge = 8;
+  let top = r.bottom + gap;
+  if (top + m.height > window.innerHeight - edge) top = Math.max(edge, r.top - gap - m.height);
+  const left = Math.min(Math.max(edge, r.right - m.width), window.innerWidth - m.width - edge);
+  el.style.top = `${top}px`;
+  el.style.left = `${left}px`;
+  trigger.setAttribute('aria-expanded', 'true');
+  _popMenu = { el, trigger };
+  const buttons = [...el.querySelectorAll('.pop-menu-item')];
+  el.addEventListener('click', e => {
+    const i = buttons.indexOf(e.target.closest('.pop-menu-item'));
+    if (i < 0) return;
+    _closePopMenu(true);
+    onPick(items[i].value);
+  });
+  el.addEventListener('keydown', e => {
+    const i = buttons.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const step = e.key === 'ArrowDown' ? 1 : -1;
+      buttons[(i + step + buttons.length) % buttons.length].focus();
+    } else if (e.key === 'Tab') {
+      e.preventDefault();
+      _closePopMenu(true);
+    }
+  });
+  buttons[Math.max(0, items.findIndex(it => it.selected))]?.focus();
+}
+
+document.addEventListener('mousedown', e => {
+  if (!_popMenu) return;
+  if (_popMenu.el.contains(e.target) || _popMenu.trigger.contains(e.target)) return;
+  _closePopMenu(false);
+}, true);
+document.addEventListener('scroll', e => {
+  if (_popMenu && !_popMenu.el.contains(e.target)) _closePopMenu(false);
+}, true);
+window.addEventListener('resize', () => _closePopMenu(false));
+
+// Listes déroulantes : le <select> garde ses options, sa valeur et son événement
+// `change` ; seul le menu du système est remplacé.
+function _openSelectMenu(select) {
+  _openPopMenu(select, {
+    choice: true,
+    items: [...select.options].filter(o => !o.disabled).map(o => ({
+      value: o.value, label: o.textContent, title: o.title, selected: o.selected,
+    })),
+    onPick: value => {
+      if (select.value === value) return;
+      select.value = value;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    },
+  });
+}
+
+// Les options ont changé pendant que le menu était ouvert (le retour du focus sur
+// la fenêtre relit les écrans) : on le reconstruit.
+function _refreshSelectMenu(select) {
+  if (_popMenu?.trigger === select) _openSelectMenu(select);
+}
+
+document.querySelectorAll('.settings-select').forEach(select => {
+  select.setAttribute('aria-haspopup', 'menu');
+  select.setAttribute('aria-expanded', 'false');
+  select.addEventListener('mousedown', e => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    if (_popMenu?.trigger === select) _closePopMenu(true);
+    else _openSelectMenu(select);
+  });
+  select.addEventListener('keydown', e => {
+    if (![' ', 'Enter', 'ArrowDown', 'ArrowUp', 'F4'].includes(e.key)) return;
+    e.preventDefault();
+    _openSelectMenu(select);
+  });
+});
+
 // ─── ÉCRAN DE PROJECTION ────────────────────────────────────────────────────
 
 const PROJ_SCREEN_KEY = 'verso.projectionMonitor';
@@ -68,6 +178,7 @@ function _renderSavedScreen(m) {
   option.value = '';
   option.textContent = m ? (m.label || _screenLabel(m)) : t('screen.none');
   select.replaceChildren(option);
+  _refreshSelectMenu(select);
 }
 
 function _renderScreenSelect(monitors) {
@@ -101,6 +212,7 @@ function _renderScreenSelect(monitors) {
     select.prepend(placeholder);
     select.value = '';
   }
+  _refreshSelectMenu(select);
 }
 
 async function refreshScreenSelect() {
@@ -264,7 +376,7 @@ async function manageContent(kind) {
 }
 
 function closeContentManager() {
-  _closeExportMenu(false);
+  _closePopMenu(false);
   closeReplaceConfirm();
   closeOpenLyricsImport();
   closeBibleImport();
@@ -287,7 +399,7 @@ function _fillContentList(html, empty = false) {
 }
 
 async function refreshContentList() {
-  _closeExportMenu(false);
+  _closePopMenu(false);
   if (!_contentKind) return;
   let items;
   try {
@@ -479,17 +591,13 @@ _contentModalList?.addEventListener('click', e => {
   if (del) { _askDeleteConfirm(del.closest('.content-mgr-item'), del.dataset.delFile); return; }
   const exp = e.target.closest('.content-mgr-export');
   if (exp && !exp.disabled) {
-    if (_exportMenu?.trigger === exp) _closeExportMenu(true);
+    if (_popMenu?.trigger === exp) _closePopMenu(true);
     else _openExportMenu(exp);
   }
 });
 
 // ─── EXPORT (FORMAT VERSO, OPENLYRICS, ZEFANIA) ─────────────────────────────
 
-// Menu des formats, ouvert sous le bouton « Exporter » sans modifier la ligne.
-// Il est accroché à la modale (et non à la liste, qui défile et le couperait),
-// en position fixe ; il s'ouvre au-dessus du bouton s'il manque de place en
-// dessous. Fermeture : choix d'un format, Échap, clic ailleurs, défilement.
 const _EXPORT_MENU = {
   songbooks: [
     ['verso', 'settings.exportVersoSongs', 'settings.exportForVerso'],
@@ -500,71 +608,20 @@ const _EXPORT_MENU = {
     ['zefania', 'settings.exportZefania', 'settings.exportForOther'],
   ],
 };
-let _exportMenu = null; // { el, trigger }
 
-function _closeExportMenu(focusTrigger) {
-  if (!_exportMenu) return;
-  const { el, trigger } = _exportMenu;
-  _exportMenu = null;
-  el.remove();
-  trigger.setAttribute('aria-expanded', 'false');
-  if (focusTrigger) trigger.focus();
-}
-
+// Accroché à la modale, et non à la liste, qui défile et le couperait.
 function _openExportMenu(trigger) {
-  _closeExportMenu(false);
   const formats = _EXPORT_MENU[_contentKind];
   const modal = document.getElementById('contentModal');
   if (!formats || !modal) return;
-  const el = document.createElement('div');
-  el.className = 'export-menu';
-  el.setAttribute('role', 'menu');
-  el.innerHTML = formats.map(([format, labelKey, descKey]) => `
-    <button type="button" class="export-menu-item" role="menuitem" data-format="${format}">
-      <span class="export-menu-label">${esc(t(labelKey))}</span>
-      <span class="export-menu-desc">${esc(t(descKey))}</span>
-    </button>`).join('');
-  modal.appendChild(el);
-  const r = trigger.getBoundingClientRect();
-  const m = el.getBoundingClientRect();
-  const gap = 4, edge = 8;
-  let top = r.bottom + gap;
-  if (top + m.height > window.innerHeight - edge) top = Math.max(edge, r.top - gap - m.height);
-  const left = Math.min(Math.max(edge, r.right - m.width), window.innerWidth - m.width - edge);
-  el.style.top = `${top}px`;
-  el.style.left = `${left}px`;
-  trigger.setAttribute('aria-expanded', 'true');
-  _exportMenu = { el, trigger };
-  el.addEventListener('click', e => {
-    const item = e.target.closest('.export-menu-item');
-    if (!item) return;
-    _closeExportMenu(true);
-    _exportContent(trigger, item.dataset.format);
+  _openPopMenu(trigger, {
+    parent: modal,
+    items: formats.map(([value, labelKey, descKey]) => ({
+      value, label: t(labelKey), desc: t(descKey),
+    })),
+    onPick: format => _exportContent(trigger, format),
   });
-  el.addEventListener('keydown', e => {
-    const items = [...el.querySelectorAll('.export-menu-item')];
-    const i = items.indexOf(document.activeElement);
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault();
-      const step = e.key === 'ArrowDown' ? 1 : -1;
-      items[(i + step + items.length) % items.length].focus();
-    } else if (e.key === 'Tab') {
-      e.preventDefault();
-      _closeExportMenu(true);
-    }
-  });
-  el.querySelector('.export-menu-item')?.focus();
 }
-
-document.addEventListener('mousedown', e => {
-  if (!_exportMenu) return;
-  if (_exportMenu.el.contains(e.target) || _exportMenu.trigger.contains(e.target)) return;
-  _closeExportMenu(false);
-}, true);
-document.addEventListener('scroll', e => {
-  if (_exportMenu && !_exportMenu.el.contains(e.target)) _closeExportMenu(false);
-}, true);
-window.addEventListener('resize', () => _closeExportMenu(false));
 
 // Export : boîte d'enregistrement du système, puis une ligne dans le pied de
 // la modale. Format Verso : un fichier .vsongs (recueil) ou .vbible (Bible).
@@ -1428,10 +1485,10 @@ document.addEventListener('click', e => {
 
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
-  if (_exportMenu) {
+  if (_popMenu) {
     e.preventDefault();
     e.stopImmediatePropagation();
-    _closeExportMenu(true);
+    _closePopMenu(true);
     return;
   }
   const importModal = document.getElementById('olImportModal');
@@ -1606,6 +1663,7 @@ window.addEventListener('focus', () => {
 
 tauriEvent.listen('utility-closing', e => {
   if (e.payload !== UTILITY_MODE) return;
+  _closePopMenu(false);
   closeContentManager();
   closeFeedback();
 });

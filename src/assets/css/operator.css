@@ -1470,8 +1470,8 @@ html[data-window-mode="shortcuts"] .utility-section + .utility-section {
 .settings-row-label { font-size: var(--fs-md); color: var(--ink); }
 .settings-row-desc { font-size: var(--fs-sm); color: var(--mute-2); margin-top: var(--sp-1); }
 
-/* Liste déroulante : la boîte d'un bouton, avec un chevron. Le menu ouvert reste
-   celui du système. */
+/* Liste déroulante : la boîte d'un bouton, avec un chevron. Le menu ouvert
+   est .pop-menu. */
 .settings-select {
   appearance: none;
   flex: none;
@@ -1718,8 +1718,9 @@ html[data-window-mode="settings"] :is(.settings-row, .content-modal) .hdr-btn sv
 }
 .content-mgr-actions { flex: none; display: inline-flex; align-items: center; gap: var(--sp-2); }
 
-/* Menu des formats d'export, en position fixe au-dessus de la modale. */
-.export-menu {
+/* Menu d'un bouton (formats d'export) ou d'une liste déroulante, en position fixe,
+   au-dessus des modales. */
+.pop-menu {
   position: fixed;
   z-index: 1001;
   min-width: 200px;
@@ -1729,22 +1730,30 @@ html[data-window-mode="settings"] :is(.settings-row, .content-modal) .hdr-btn sv
   border-radius: var(--radius-sm);
   box-shadow: var(--shadow-raised);
 }
-.export-menu-item {
+.pop-menu-item {
   display: grid;
   gap: 2px;
   width: 100%;
   padding: var(--sp-2) var(--sp-3);
   border: none;
   border-radius: calc(var(--radius-sm) - 2px);
-  background: transparent;
+  background-color: transparent;
   font-family: inherit;
   text-align: left;
   cursor: pointer;
 }
-.export-menu-item:hover,
-.export-menu-item:focus { background: var(--hover); outline: none; }
-.export-menu-label { font-size: var(--fs-md); color: var(--ink); }
-.export-menu-desc { font-size: var(--fs-sm); color: var(--mute); }
+.pop-menu-item:hover,
+.pop-menu-item:focus { background-color: var(--hover); outline: none; }
+.pop-menu-item[aria-checked] { padding-right: var(--sp-6); }
+/* Coche tracée en --ink-2, comme le chevron de .settings-select. */
+.pop-menu-item[aria-checked="true"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2353585f' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 5 5 9-10'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 14px 14px;
+}
+.pop-menu-label { font-size: var(--fs-md); color: var(--ink); }
+.pop-menu-desc { font-size: var(--fs-sm); color: var(--mute); }
 
 /* Boutons de suppression : .hdr-btn standard, teinte rouge pour l'action destructive. */
 .content-mgr-del,

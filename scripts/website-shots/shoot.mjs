@@ -307,7 +307,7 @@ for (const lang of ['fr', 'en']) {
     const exp = await until(() => $('#contentModalList .content-mgr-export'));
     await document.fonts.ready;
     exp.click();
-    await until(() => $('.export-menu'));`);
+    await until(() => $('.pop-menu'));`);
   await page.shot(`content-${lang}.webp`);
   await page.close();
   }
