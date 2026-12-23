@@ -328,7 +328,9 @@ html[data-window-mode="about"] .main.card {
   width: calc((100% - 2 * var(--segmented-pad)) / var(--seg-count));
   transform: translateX(calc(var(--seg-index) * 100%));
   /* La boîte satinée d'un bouton. La pastille étant positionnée en absolu et
-     dimensionnée bordure comprise, son liseré ne déplace aucun segment. */
+     dimensionnée bordure comprise, son liseré ne déplace aucun segment.
+     box-sizing est explicite : la règle « * » n'atteint pas les pseudo-éléments. */
+  box-sizing: border-box;
   border: 1px solid;
   border-color: var(--btn-line);
   border-radius: calc(var(--radius-sm) - var(--segmented-pad));
