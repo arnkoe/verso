@@ -192,6 +192,14 @@ function _restoreModalFocus(modal, el) {
   if (!modal.hidden && !modal.contains(document.activeElement)) el.focus();
 }
 
+// Boîte de fichiers du système (`null` si elle est annulée). Sur macOS, sa
+// fermeture ne rend pas le focus au bouton `btn` qui l'a ouverte.
+async function _systemDialog(open, btn) {
+  try { return await open(); }
+  catch (_) { return null; }
+  finally { _restoreModalFocus(btn.closest('.content-modal'), btn); }
+}
+
 // Tab et Maj+Tab bouclent dans la modale la plus haute. Tout le parcours est
 // géré ici : sur macOS, Tab saute les boutons par défaut.
 document.addEventListener('keydown', e => {
@@ -358,13 +366,10 @@ async function addCurrentContent() {
   // porte le choix des fichiers.
   if (_contentKind === 'songbooks') { await openOpenLyricsImport(); return; }
   if (_contentKind === 'bibles') { await openBibleImport(); return; }
-  let selected;
-  try {
-    selected = await window.__TAURI__.dialog.open({
-      multiple: true,
-      filters: [CONTENT_FILTERS[_contentKind]],
-    });
-  } catch (_) { return; }
+  const selected = await _systemDialog(() => window.__TAURI__.dialog.open({
+    multiple: true,
+    filters: [CONTENT_FILTERS[_contentKind]],
+  }), document.getElementById('contentAddBtn'));
   if (!selected) return;
   await _importPaths(Array.isArray(selected) ? selected : [selected]);
 }
@@ -546,13 +551,10 @@ async function _exportContent(btn, format) {
     || { ext: kind === 'bibles' ? 'vbible' : 'vsongs', filter: 'Verso', suffix: '' };
   const base = code && code !== label ? `${code} - ${label}` : label;
   const defaultPath = `${base}${fmt.suffix}.${fmt.ext}`.replace(/[\\/:*?"<>|]/g, ' ');
-  let dest;
-  try {
-    dest = await window.__TAURI__.dialog.save({
-      defaultPath,
-      filters: [{ name: fmt.filter, extensions: [fmt.ext] }],
-    });
-  } catch (_) { return; }
+  const dest = await _systemDialog(() => window.__TAURI__.dialog.save({
+    defaultPath,
+    filters: [{ name: fmt.filter, extensions: [fmt.ext] }],
+  }), btn);
   if (!dest) return;
   const span = btn.querySelector('span');
   btn.disabled = true;
@@ -574,6 +576,7 @@ async function _exportContent(btn, format) {
   } finally {
     btn.disabled = false;
     if (span) span.textContent = t(btn.dataset.labelKey);
+    _restoreModalFocus(document.getElementById('contentModal'), btn);
   }
 }
 
@@ -680,13 +683,10 @@ function _renderOpenLyricsImport() {
 }
 
 async function pickOpenLyricsFiles() {
-  let selected;
-  try {
-    selected = await window.__TAURI__.dialog.open({
-      multiple: true,
-      filters: [{ name: 'Verso, OpenLyrics', extensions: ['vsongs', 'json', 'xml', 'zip'] }],
-    });
-  } catch (_) { return; }
+  const selected = await _systemDialog(() => window.__TAURI__.dialog.open({
+    multiple: true,
+    filters: [{ name: 'Verso, OpenLyrics', extensions: ['vsongs', 'json', 'xml', 'zip'] }],
+  }), document.getElementById('olPickBtn'));
   if (!selected) return;
   _olImport.paths = Array.isArray(selected) ? selected : [selected];
   _setOlStatus('', '');
@@ -789,13 +789,10 @@ async function openBibleImport() {
 
 async function pickBibleFiles() {
   if (!_bibleImport.open || _bibleImport.busy || _bibleImport.reading) return;
-  let selected;
-  try {
-    selected = await window.__TAURI__.dialog.open({
-      multiple: false,
-      filters: [CONTENT_FILTERS.bibles],
-    });
-  } catch (_) { return; }
+  const selected = await _systemDialog(() => window.__TAURI__.dialog.open({
+    multiple: false,
+    filters: [CONTENT_FILTERS.bibles],
+  }), document.getElementById('zefPickBtn'));
   if (!selected) return;
   const source = Array.isArray(selected) ? selected[0] : selected;
   Object.assign(_bibleImport, { candidate: null, verso: '' });
