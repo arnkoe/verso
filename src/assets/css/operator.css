@@ -1372,8 +1372,12 @@ html[data-window-mode="shortcuts"] .utility-section + .utility-section {
 .info-pane-settings .settings-update-status { font-size: var(--fs-sm); }
 
 .settings-close {
+  flex: none;
   width: var(--control-h);
   height: var(--control-h);
+  /* Bouton à --sp-3 du bord droit, comme du haut : c'est la croix, et non sa
+     zone cliquable, qui tombe sur l'axe des contrôles de la modale (--sp-5). */
+  margin-right: calc(var(--sp-3) - var(--sp-5));
   display: flex;
   align-items: center;
   justify-content: center;
