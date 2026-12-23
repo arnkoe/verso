@@ -124,8 +124,9 @@ node scripts/website-shots/shoot.mjs
 
 The script loads `src/operator.html` and `src/projection.html` in headless
 Google Chrome, with `scripts/website-shots/mock-tauri.js` answering in place of
-the Rust back end from the bundled songbooks and Bibles, then searches,
-selects and projects like an operator. It needs Chrome and `python3`, no npm
+the Rust back end from the bundled songbooks and Bibles, plus one made-up user
+songbook (the only kind that can be edited), then searches, selects and
+projects like an operator. It needs Chrome and `python3`, no npm
 dependency.
 
 ## Bug reports, suggestions and contact form

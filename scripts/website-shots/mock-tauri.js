@@ -1,8 +1,9 @@
 /*
  * Stand-in for window.__TAURI__ used only to take the website screenshots.
  * It answers the operator and projection pages with the real bundled
- * songbooks and Bibles (served over HTTP from the repository root), so the
- * captures show the real interface with real content. Injected by shoot.mjs
+ * songbooks and Bibles (served over HTTP from the repository root), read-only
+ * as in the app, plus one songbook of the user's own, so the captures show the
+ * real interface with real content. Injected by shoot.mjs
  * before any page script runs; window.__SHOT__ carries per-shot settings.
  */
 (() => {
@@ -10,6 +11,39 @@
   const SONGBOOKS = ['songbook-hec.json', 'songbook-ref.json'];
   const BIBLES = ['bible-drb.json', 'bible-drr.json', 'bible-lsg.json'];
   const cfg = window.__SHOT__ || {};
+  let lang = 'fr';
+  try { lang = localStorage.getItem('verso.lang') || lang; } catch (_) {}
+
+  // The user's own songbook: the only kind that can be edited, exported or
+  // deleted. The songs are in the public domain.
+  const OWN_BOOKS = {
+    fr: {
+      songbook_code: 'EDD', songbook_name: 'Chants pour l’école du dimanche', songbook_added_at: '2026-11-08T14:30:00',
+      songs: [{
+        title: 'Quel ami fidèle et tendre', source_number: 12,
+        author: 'Paroles : Joseph Scriven ; adapt. fr. Émile Bonnard / Musique : Charles C. Converse',
+        verses: [
+          { type: 'verse', number: 1, text: 'Quel ami fidèle et tendre\nNous avons en Jésus-Christ !\nToujours prêt à nous entendre,\nÀ répondre à notre cri !\nIl connaît nos défaillances,\nNos chutes de chaque jour,\nSévère en ses exigences,\nIl est riche en son amour.' },
+          { type: 'verse', number: 2, text: 'Quel ami fidèle et tendre\nNous avons en Jésus-Christ !\nToujours prêt à nous comprendre\nQuand nous sommes en souci !\nDisons-lui toutes nos craintes,\nOuvrons-lui tout notre cœur.\nBientôt ses paroles saintes\nNous rendront le vrai bonheur.' },
+          { type: 'verse', number: 3, text: 'Quel ami fidèle et tendre\nNous avons en Jésus-Christ !\nToujours prêt à nous défendre\nQuand nous presse l’ennemi !\nIl nous suit dans la mêlée,\nNous entoure de ses bras,\nEt c’est lui qui tient l’épée,\nQui décide des combats.' },
+          { type: 'verse', number: 4, text: 'Quel ami fidèle et tendre\nNous avons en Jésus-Christ !\nToujours prêt à nous apprendre\nÀ vaincre en comptant sur lui !\nS’il nous voit vrais et sincères\nÀ chercher la sainteté,\nIl écoute nos prières\nEt nous met en liberté.' },
+          { type: 'verse', number: 5, text: 'Quel ami fidèle et tendre\nNous avons en Jésus-Christ !\nBientôt il viendra nous prendre\nPour être au ciel avec lui.\nSuivons donc l’étroite voie,\nEn comptant sur son secours.\nBientôt nous aurons la joie\nDe vivre avec lui toujours.' },
+        ],
+      }],
+    },
+    en: {
+      songbook_code: 'SSS', songbook_name: 'Sunday school songs', songbook_added_at: '2026-11-08T14:30:00',
+      songs: [{
+        title: 'Jesus Loves Me', author: 'Anna B. Warner / William B. Bradbury', source_number: 12,
+        verses: [
+          { type: 'verse', number: 1, text: 'Jesus loves me, this I know,\nFor the Bible tells me so;\nLittle ones to Him belong,\nThey are weak, but He is strong.' },
+          { type: 'chorus', text: 'Yes, Jesus loves me,\nYes, Jesus loves me,\nYes, Jesus loves me,\nThe Bible tells me so!' },
+          { type: 'verse', number: 2, text: 'Jesus loves me, He who died\nHeaven’s gate to open wide;\nHe will wash away my sin,\nLet His little child come in.' },
+        ],
+      }],
+    },
+  };
+  const ownBook = OWN_BOOKS[lang] || OWN_BOOKS.fr;
 
   const getJson = url => fetch(url).then(r => {
     if (!r.ok) throw new Error(url + ': ' + r.status);
@@ -23,9 +57,10 @@
         const list = [];
         const names = [];
         let id = 1;
-        for (const b of books) {
-          names.push({ code: b.songbook_code, name: b.songbook_name || b.songbook_code });
-          for (const s of b.songs) list.push({ ...s, id: id++, songbook_code: b.songbook_code });
+        for (const b of [...books, ownBook]) {
+          const official = b !== ownBook;
+          names.push({ code: b.songbook_code, name: b.songbook_name || b.songbook_code, official, added_at: b.songbook_added_at });
+          for (const s of b.songs) list.push({ ...s, id: id++, songbook_code: b.songbook_code, read_only: official });
         }
         names.sort((a, b) => a.name.localeCompare(b.name));
         return { list, names };
@@ -98,16 +133,19 @@
     },
     async list_pdfs() { return (cfg.pdfs || []).map(p => ({ filename: p.filename })); },
     async list_images() { return []; },
-    // Settings → Content: the bundled songbooks and Bibles, as the manager lists them.
+    // Settings → Content: the Verso library and the user's songbook, as the manager lists them.
     async list_content({ kind }) {
       const byLabel = (a, b) => a.label.localeCompare(b.label);
       if (kind === 'songbooks') {
         const { names } = await songs();
-        return names.map(n => ({ filename: n.code.toLowerCase() + '.json', label: n.name, code: n.code })).sort(byLabel);
+        return names.map(n => ({
+          filename: `songbook-${n.code.toLowerCase()}.json`, label: n.name, code: n.code,
+          added_at: n.added_at || null, official: n.official, visible: true,
+        })).sort(byLabel);
       }
       if (kind === 'bibles') {
         return Object.values(await bibles())
-          .map(b => ({ filename: b.bible_code.toLowerCase() + '.json', label: b.bible_name || b.bible_code }))
+          .map(b => ({ filename: `bible-${b.bible_code.toLowerCase()}.json`, label: b.bible_name || b.bible_code, official: true, visible: true }))
           .sort(byLabel);
       }
       return [];
@@ -125,6 +163,7 @@
     async app_version() { return cfg.version || '0.0.0'; },
     async simulated_update_version() { return null; },
     async sync_status() { return false; },
+    async update_library() { return []; },
   };
 
   async function invoke(cmd, args) {

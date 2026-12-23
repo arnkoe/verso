@@ -115,21 +115,22 @@
     <section class="feature feature-wide" aria-labelledby="f-edit">
       <div class="feature-text">
         <h2 id="f-edit">Corrigez vos chants</h2>
-        <p>Une faute dans les paroles d'un chant&nbsp;? Le bouton Modifier ouvre son texte&nbsp;: corrigez une strophe, ajoutez un refrain ou changez l'ordre des sections, puis enregistrez.</p>
+        <p>Une faute dans un chant de l'un de vos recueils&nbsp;? Le bouton Modifier ouvre son texte&nbsp;: corrigez une strophe, ajoutez un refrain ou changez l'ordre des sections, puis enregistrez.</p>
+        <p>Pour un chant fourni avec Verso, Signaler une erreur remplace Modifier&nbsp;: une fois publiée, la correction arrive chez tous les utilisateurs au lancement de Verso.</p>
       </div>
       <div class="feature-visual">
-        <img class="shot" src="../img/edit-fr.webp" width="2560" height="1640" loading="lazy" alt="Le chant 240 des Hymnes et Cantiques ouvert en mode édition dans Verso&nbsp;: ses paroles dans une zone de texte, avec les boutons Annuler et Sauvegarder.">
+        <img class="shot" src="../img/edit-fr.webp" width="2560" height="1640" loading="lazy" alt="Un chant du recueil «&nbsp;Chants pour l'école du dimanche&nbsp;» ouvert en mode édition dans Verso&nbsp;: ses paroles dans une zone de texte, avec les boutons Annuler et Sauvegarder.">
       </div>
     </section>
 
     <section class="feature feature-flip" aria-labelledby="f-content">
       <div class="feature-text">
         <h2 id="f-content">Ajoutez vos contenus</h2>
-        <p>Verso est fourni avec deux recueils de chants, trois traductions de la Bible et quelques images. Vous pouvez y ajouter vos propres recueils, Bibles, PDF et images, et retirer ceux dont vous ne vous servez pas&nbsp;: tout se gère depuis les Réglages, rubrique Contenus.</p>
+        <p>Verso est fourni avec deux recueils de chants, trois traductions de la Bible et quelques images. Vous pouvez y ajouter vos propres recueils, Bibles, PDF et images, et masquer les recueils et Bibles fournis dont vous ne vous servez pas&nbsp;: tout se gère depuis les Réglages, rubrique Contenus.</p>
         <p>Les recueils s'importent et s'exportent au format <a href="https://docs.openlyrics.org">OpenLyrics</a>, et les Bibles au format Zefania XML&nbsp;: deux formats ouverts répandus parmi les logiciels de projection. Pour transmettre un recueil ou une Bible à une autre église qui utilise Verso, il suffit de l'exporter au format Verso (un fichier <code>.vsongs</code> ou <code>.vbible</code>).</p>
       </div>
       <div class="feature-visual">
-        <img class="shot" src="../img/content-fr.webp" width="1360" height="1496" loading="lazy" alt="La fenêtre Réglages de Verso, la liste des recueils ouverte&nbsp;: Hymnes et Cantiques (révisés) et Reflets 4, chacun avec les boutons Exporter et Supprimer, le menu d'export proposant les formats Verso et OpenLyrics.">
+        <img class="shot" src="../img/content-fr.webp" width="1360" height="1496" loading="lazy" alt="La fenêtre Réglages de Verso, la liste des recueils ouverte&nbsp;: «&nbsp;Chants pour l'école du dimanche&nbsp;», avec les boutons Exporter et Supprimer et le menu d'export aux formats Verso et OpenLyrics, puis les deux recueils de la bibliothèque Verso, chacun avec une case Afficher.">
       </div>
     </section>
 

@@ -170,6 +170,12 @@ mkdirSync(OUT, { recursive: true });
 mkdirSync(BUILD, { recursive: true });
 
 const LABELS = { fr: 'Annonces.pdf', en: 'Announcements.pdf' };
+// Song of the user's own songbook in mock-tauri.js, and the search that finds it
+// (the code tells it apart from the same song in Reflets 4).
+const OWN_SONG = {
+  fr: { code: 'EDD', title: 'Quel ami fidèle et tendre', query: 'quel ami' },
+  en: { code: 'SSS', title: 'Jesus Loves Me', query: 'jesus loves' },
+};
 for (const lang of ['fr', 'en']) {
   const deck = await openPage({ url: `${ORIGIN}/scripts/website-shots/announcements.html?lang=${lang}`, width: 1600, height: 900, scale: 1 });
   await deck.eval('await document.fonts.ready;');
@@ -201,13 +207,14 @@ for (const lang of ['fr', 'en']) {
   await page.close();
   }
 
-  // Song editing: the same song, projected, then opened with the Edit button.
+  // Song editing: a song from the user's own songbook (the others are
+  // read-only), projected, then opened with the Edit button.
   if (want('edit')) {
   page = await opPage(lang, { pdfs });
   await page.eval(HELPERS + `
     const input = $('#songSearchInput');
-    const hit = () => $$('#songList .content-item').find(e => e.textContent.includes('À toi la gloire'));
-    await until(() => { type(input, 'toi la gloire'); return hit(); });
+    const hit = () => $$('#songList .content-item').find(e => [${JSON.stringify(OWN_SONG[lang].code)}, ${JSON.stringify(OWN_SONG[lang].title)}].every(s => e.textContent.includes(s)));
+    await until(() => { type(input, ${JSON.stringify(OWN_SONG[lang].query)}); return hit(); });
     hit().click();
     await until(() => $$('#verseList .strophe-item').length);
     $$('#verseList .strophe-item')[0].click();
