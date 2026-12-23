@@ -33,9 +33,7 @@
      la largeur d'une grande surface blanche, où un gris franc pèserait. */
   --content-row-hover: #f6f8fa;
   /* Traits : calibrés pour porter sur le fond de la sidebar, pas seulement sur le
-     blanc. --line sert aussi de liseré à la pastille des contrôles segmentés : il
-     doit rester plus foncé que --surface-1 pour que la pastille se détache de sa
-     piste comme une boîte de bouton. */
+     blanc. */
   --line-2: #eef1f5;      /* séparateur clair */
   --line: #dfe3e8;        /* bordure standard */
   --line-strong: #ccd2da; /* bordure au survol */
@@ -53,15 +51,16 @@
   --radius: 10px;
   --segmented-pad: 1px;                /* retrait de la piste d'un contrôle segmenté */
   --segmented-track: var(--surface-1); /* piste d'un contrôle segmenté */
-  /* Ombres : btn = relief léger du champ de recherche et des pastilles (les
-     boutons ont le leur, --btn-shadow),
-     panel = relief latéral de la sidebar, raised = menus flottants,
-     overlay = modales. Ne pas en introduire d'autres. */
-  --shadow-btn: 0 1px 2px rgba(0, 0, 0, 0.05);
-  /* Boutons (.hdr-btn) et listes déroulantes (.settings-select), style satiné :
-     dégradé du blanc au gris froid, liseré plus foncé en bas (haut, côtés, bas)
-     et filet de lumière en haut. Enfoncé, le dégradé s'inverse et l'ombre passe
-     à l'intérieur. */
+  /* La piste est creusée, comme un champ : ombre interne en haut et liseré
+     discret. Ce sont des ombres internes, elles ne prennent pas de place. */
+  --segmented-track-shadow: inset 0 1px 2px rgba(20, 28, 40, 0.14), inset 0 0 0 1px rgba(20, 28, 40, 0.07);
+  /* Ombres : panel = relief latéral de la sidebar, raised = menus flottants,
+     overlay = modales. Ne pas en introduire d'autres (les boutons et les champs
+     ont les leurs, --btn-shadow et --field-shadow). */
+  /* Boutons (.hdr-btn), listes déroulantes (.settings-select) et pastille active
+     d'un contrôle segmenté, style satiné : dégradé du blanc au gris froid,
+     liseré plus foncé en bas (haut, côtés, bas) et filet de lumière en haut.
+     Enfoncé, le dégradé s'inverse et l'ombre passe à l'intérieur. */
   --btn-bg: linear-gradient(#fff, #eceff3);
   --btn-bg-hover: linear-gradient(#fff, #e1e5eb);
   --btn-bg-active: linear-gradient(#dfe3e9, #eceff3);
@@ -69,11 +68,12 @@
   --btn-line-hover: #aeb6c1 #a4acb8 #8b94a1;
   --btn-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(20, 28, 40, 0.12);
   --btn-shadow-active: inset 0 1px 3px rgba(20, 28, 40, 0.18);
-  /* Pastille active d'un contrôle segmenté : exactement la boîte du champ de
-     recherche (fond --panel, liseré --line, relief --shadow-btn). Le liseré est ici une ombre interne et non une bordure : il ne prend
-     pas de place, donc les segments ne bougent pas d'un pixel quand la pastille
-     change de position. */
-  --shadow-segmented: inset 0 0 0 1px var(--line), var(--shadow-btn);
+  /* Champ de saisie : le pendant en creux de la boîte satinée. Mêmes teintes de
+     liseré que --btn-line, dans l'ordre inverse (le plus foncé en haut), et une
+     ombre portée vers l'intérieur. Le fond reste blanc : un champ se remplit,
+     il ne se presse pas. */
+  --field-line: #a0a8b4 #b9c0ca #c3c9d2;
+  --field-shadow: inset 0 1px 2px rgba(20, 28, 40, 0.08);
   --shadow-panel: -2px 0 10px rgba(0, 0, 0, 0.04);
   --shadow-raised: 0 8px 28px rgba(0, 0, 0, 0.14);
   --shadow-overlay: 0 10px 40px rgba(0, 0, 0, 0.2);
@@ -298,8 +298,8 @@ html[data-window-mode="about"] .main.card {
 #searchCantiques, #searchBible, #listPdf, #listImages { grid-row: 2; }
 
 /* ── CONTRÔLE SEGMENTÉ ───────────────────────────────────────────────────────
-   Piste grise continue et pastille blanche unique qui glisse jusqu'au segment
-   actif. Deux usages : les onglets de la sidebar et le sélecteur de traduction.
+   Piste grise continue, en creux, et pastille satinée unique qui glisse
+   jusqu'au segment actif. Deux usages : les onglets de la sidebar et le sélecteur de traduction.
    Les segments sont jointifs et de largeur égale, et la pastille en fait
    exactement une : la déplacer d'un segment revient donc à la translater de sa
    propre largeur, d'où les multiples de 100 %. Le JS ne pose que --seg-index
@@ -317,6 +317,7 @@ html[data-window-mode="about"] .main.card {
   padding: var(--segmented-pad);
   background: var(--segmented-track);
   border-radius: var(--radius-sm);
+  box-shadow: var(--segmented-track-shadow);
 }
 .tabs::before, .filter-pills::before {
   content: "";
@@ -326,9 +327,13 @@ html[data-window-mode="about"] .main.card {
   left: var(--segmented-pad);
   width: calc((100% - 2 * var(--segmented-pad)) / var(--seg-count));
   transform: translateX(calc(var(--seg-index) * 100%));
+  /* La boîte satinée d'un bouton. La pastille étant positionnée en absolu et
+     dimensionnée bordure comprise, son liseré ne déplace aucun segment. */
+  border: 1px solid;
+  border-color: var(--btn-line);
   border-radius: calc(var(--radius-sm) - var(--segmented-pad));
-  background: var(--panel);
-  box-shadow: var(--shadow-segmented);
+  background: var(--btn-bg);
+  box-shadow: var(--btn-shadow);
   transition: transform 0.2s cubic-bezier(0.32, 0.72, 0, 1);
 }
 .tab, .filter-btn {
@@ -372,10 +377,9 @@ html[data-window-mode="about"] .main.card {
   gap: var(--sp-2);
 }
 
-/* Le champ de recherche a la hauteur d'un bouton (--control-h), avec le fond
-   blanc, le liseré et le relief de la pastille d'un contrôle segmenté. Le liseré est une vraie
-   bordure et non une ombre interne, la boîte n'ayant ici rien à contenir de
-   concentrique. */
+/* Le champ de recherche a la hauteur d'un bouton (--control-h) et la boîte en
+   creux des champs de saisie (--field-*), de même poids que la boîte satinée
+   des boutons qui l'entourent. */
 .field {
   position: relative;
   display: flex;
@@ -384,9 +388,10 @@ html[data-window-mode="about"] .main.card {
   min-height: var(--control-h);
   padding: 0 calc(var(--row-inset) - 1px);
   background: var(--panel);
-  border: 1px solid var(--line);
+  border: 1px solid;
+  border-color: var(--field-line);
   border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-btn);
+  box-shadow: var(--field-shadow);
 }
 /* Le focus ne change ni le fond ni le liseré : le curseur suffit à signaler la
    saisie. En revanche l'indication du raccourci qui mène au champ n'a plus
@@ -1022,8 +1027,10 @@ html[data-window-mode="about"] .main.card {
   font-family: var(--font-mono);
   font-size: var(--fs-md); line-height: 1.6;
   padding: var(--sp-3);
-  border: 1px solid var(--line);
+  border: 1px solid;
+  border-color: var(--field-line);
   border-radius: var(--radius-sm);
+  box-shadow: var(--field-shadow);
   resize: vertical;
   box-sizing: border-box;
   outline: none;
@@ -1626,9 +1633,11 @@ html[data-window-mode="settings"] :is(.settings-row, .content-modal) .hdr-btn sv
 .ol-fields + .zef-formats { margin-top: var(--sp-2); }
 .ol-fields[hidden] { display: none; }
 .ol-fields label { display: grid; gap: var(--sp-1); font-size: var(--fs-sm); color: var(--mute); }
+/* Champs des Réglages : la boîte en creux du champ de recherche (--field-*). */
 .ol-input {
   height: var(--control-h); padding: 0 var(--row-inset); width: 100%;
-  border: 1px solid var(--line); border-radius: var(--radius-sm);
+  border: 1px solid; border-color: var(--field-line); border-radius: var(--radius-sm);
+  box-shadow: var(--field-shadow);
   font-family: inherit; font-size: var(--fs-md); color: var(--ink); background: var(--panel); outline: none;
 }
 .ol-input:focus { border-color: var(--accent); }
@@ -1764,8 +1773,10 @@ html[data-window-mode="settings"] :is(.settings-row, .content-modal) .hdr-btn sv
 .content-mgr-confirm-input {
   width: 140px; height: var(--control-h);
   padding: 0 var(--row-inset);
-  border: 1px solid var(--line);
+  border: 1px solid;
+  border-color: var(--field-line);
   border-radius: var(--radius-sm);
+  box-shadow: var(--field-shadow);
   font-family: inherit; font-size: var(--fs-md);
   color: var(--ink); background: var(--panel); outline: none;
 }
