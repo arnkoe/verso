@@ -1,4 +1,5 @@
 mod bible_search;
+mod library;
 mod openlyrics;
 mod storage;
 mod sync;
@@ -22,15 +23,20 @@ struct UiState {
     /// Langue courante, nécessaire pour titrer correctement une fenêtre créée
     /// en arrière-plan après la traduction initiale du menu.
     french: std::sync::atomic::AtomicBool,
+    /// Référence du chant à signaler, en attente de lecture par la fenêtre
+    /// « À propos » (voir `open_song_feedback`).
+    song_feedback: std::sync::Mutex<Option<String>>,
 }
 
 // ─── CHANTS ─────────────────────────────────────────────────────────────────
 
 #[tauri::command]
 fn list_songs(app: AppHandle, state: tauri::State<AppState>) -> Result<Vec<SongSummary>, String> {
+    let hidden = library::hidden_files(&app);
     storage::with_songs(&app, &state, |songs| {
         songs
             .iter()
+            .filter(|s| !hidden.contains(&s.file))
             .map(|s| SongSummary {
                 id: s.id,
                 title: s.title.clone(),
@@ -50,12 +56,23 @@ fn list_songs(app: AppHandle, state: tauri::State<AppState>) -> Result<Vec<SongS
     })
 }
 
+/// Chant chargé dans l'opérateur. `read_only` : recueil de la bibliothèque
+/// Verso, non modifiable sur ce poste.
+#[derive(Serialize)]
+struct LoadedSong {
+    #[serde(flatten)]
+    song: Song,
+    read_only: bool,
+}
+
 #[tauri::command]
-fn get_song(app: AppHandle, state: tauri::State<AppState>, id: i64) -> Result<Song, String> {
-    storage::with_songs(&app, &state, |songs| {
+fn get_song(app: AppHandle, state: tauri::State<AppState>, id: i64) -> Result<LoadedSong, String> {
+    let song = storage::with_songs(&app, &state, |songs| {
         songs.iter().find(|s| s.id == id).cloned()
     })?
-    .ok_or_else(|| "Cantique introuvable".into())
+    .ok_or("Cantique introuvable")?;
+    let read_only = library::is_read_only(&app, &song.file);
+    Ok(LoadedSong { song, read_only })
 }
 
 #[tauri::command]
@@ -68,15 +85,7 @@ fn update_song(
     if verses.is_empty() {
         return Err("Le chant doit avoir au moins une strophe.".into());
     }
-    let mut songs = storage::load_songs(&app, &state)?;
-    let song = songs
-        .iter_mut()
-        .find(|s| s.id == id)
-        .ok_or_else(|| "Cantique introuvable".to_string())?;
-    song.verses = verses;
-    let updated = song.clone();
-    storage::save_songs(&app, &state, &songs)?;
-    Ok(updated)
+    storage::update_song(&app, &state, id, verses)
 }
 
 // ─── BIBLE ──────────────────────────────────────────────────────────────────
@@ -243,6 +252,19 @@ fn delete_content(
     filename: String,
 ) -> Result<(), String> {
     storage::delete_content(&app, &state, &kind, &filename)
+}
+
+/// Affiche ou masque un contenu de la bibliothèque Verso.
+#[tauri::command]
+fn set_content_visible(app: AppHandle, filename: String, visible: bool) -> Result<(), String> {
+    library::set_visible(&app, &filename, visible)
+}
+
+/// Télécharge les corrections de la bibliothèque Verso. Renvoie les types de
+/// contenu modifiés, pour que l'interface ne recharge que ceux-là.
+#[tauri::command]
+async fn update_library(app: AppHandle) -> Result<Vec<String>, String> {
+    library::update_online(&app).await
 }
 
 /// Importe des fichiers OpenLyrics (`.xml` ou `.zip`) dans un nouveau recueil.
@@ -997,6 +1019,21 @@ fn show_auxiliary_window(app: AppHandle, mode: String) -> Result<(), String> {
     open_auxiliary_window(&app, kind).map_err(|e| e.to_string())
 }
 
+/// Ouvre le formulaire de signalement (fenêtre « À propos ») pour un chant. La
+/// référence attend ici que la fenêtre la demande : créée à l'instant (toujours
+/// le cas sous Windows), elle manquerait un événement émis tout de suite.
+#[tauri::command]
+async fn open_song_feedback(app: AppHandle, reference: String) -> Result<(), String> {
+    *app.state::<UiState>().song_feedback.lock().unwrap() = Some(reference);
+    open_auxiliary_window(&app, AuxiliaryKind::About).map_err(|e| e.to_string())
+}
+
+/// Référence du chant à signaler, rendue une seule fois.
+#[tauri::command]
+fn take_song_feedback(app: AppHandle) -> Option<String> {
+    app.state::<UiState>().song_feedback.lock().unwrap().take()
+}
+
 /// Affiche une instance déjà préchauffée, ou la construit au premier usage si
 /// l'utilisateur ouvre le menu avant la fin du préchauffage.
 fn open_auxiliary_window(app: &AppHandle, kind: AuxiliaryKind) -> tauri::Result<()> {
@@ -1252,8 +1289,8 @@ pub fn run() {
             }
         })
         .setup(|app| {
-            // Premier lancement : dépose les recueils et bibles libres de droits
-            // empaquetés dans le dossier de données de l'utilisateur.
+            // Bibliothèque Verso installée ou mise à jour depuis le build, avant
+            // que l'interface ne lise les contenus.
             storage::seed_defaults(app.handle());
             Ok(())
         })
@@ -1272,6 +1309,10 @@ pub fn run() {
             zefania_candidate,
             import_zefania,
             delete_content,
+            set_content_visible,
+            update_library,
+            open_song_feedback,
+            take_song_feedback,
             import_openlyrics,
             export_content,
             export_openlyrics,

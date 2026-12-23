@@ -66,6 +66,17 @@ async function apiListContent(kind) {
 }
 
 /** Importe un fichier (chemin source absolu) dans le dossier du type. */
+/** Affiche ou masque un contenu de la bibliothèque Verso (jamais supprimé). */
+async function apiSetContentVisible(filename, visible) {
+  return await invoke('set_content_visible', { filename, visible });
+}
+
+/** Télécharge les corrections de la bibliothèque Verso.
+ *  Renvoie les types de contenu modifiés, ex. ['songbooks']. */
+async function apiUpdateLibrary() {
+  return await invoke('update_library');
+}
+
 async function apiImportContent(kind, source) {
   return await invoke('import_content', { kind, source });
 }
@@ -190,6 +201,16 @@ async function apiWarmAuxiliaryWindow(mode) {
 /** Affiche une fenêtre utilitaire depuis une action de l'interface. */
 async function apiShowAuxiliaryWindow(mode) {
   return await invoke('show_auxiliary_window', { mode });
+}
+
+/** Ouvre le formulaire de signalement de « À propos », prérempli avec `reference`. */
+async function apiOpenSongFeedback(reference) {
+  return await invoke('open_song_feedback', { reference });
+}
+
+/** Référence du chant à signaler en attente (null s'il n'y en a pas), rendue une seule fois. */
+async function apiTakeSongFeedback() {
+  return await invoke('take_song_feedback');
 }
 
 /** Ouvre le dossier Verso (racine des données) dans le gestionnaire de fichiers. */

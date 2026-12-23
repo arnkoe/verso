@@ -230,7 +230,22 @@ async function refreshContentList() {
           data-label-key="settings.export">
           <span>${esc(t('settings.export'))}</span>
         </button>`;
-  ul.innerHTML = items.map(it => `
+  // Contenu de la bibliothèque Verso : cadenas à la place de la date, et pour
+  // seule action la case « Afficher ».
+  const officialRow = it => `
+    <li class="content-mgr-item" data-file="${esc(it.filename)}">
+      <span class="content-mgr-book">
+        <span class="content-mgr-name">${esc(it.label)}</span>
+        <span class="content-mgr-date"><svg class="content-mgr-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg> ${esc(t('settings.library'))}</span>
+      </span>
+      <span class="content-mgr-actions">
+        <label class="content-mgr-show">
+          <input type="checkbox" data-show-file="${esc(it.filename)}"${it.visible ? ' checked' : ''}>
+          <span>${esc(t('settings.show'))}</span>
+        </label>
+      </span>
+    </li>`;
+  ul.innerHTML = items.map(it => it.official ? officialRow(it) : `
     <li class="content-mgr-item" data-file="${esc(it.filename)}">
       ${songbooks ? `<span class="content-mgr-book">
         <span class="content-mgr-name">${esc(it.label)}</span>
@@ -301,6 +316,22 @@ async function addCurrentContent() {
   await _importPaths(Array.isArray(selected) ? selected : [selected]);
 }
 
+// Case « Afficher » : enregistrée aussitôt ; rétablie si l'enregistrement échoue.
+async function _setContentVisible(box) {
+  const kind = _contentKind;
+  if (!kind) return;
+  const visible = box.checked;
+  try {
+    await apiSetContentVisible(box.dataset.showFile, visible);
+  } catch (err) {
+    box.checked = !visible;
+    _setContentStatus(t('common.error', { err: String(err) }), 'error');
+    return;
+  }
+  _setContentStatus('', '');
+  await _notifyContentChanged(kind);
+}
+
 async function _deleteContent(filename) {
   const kind = _contentKind;
   if (!kind) return;
@@ -342,6 +373,10 @@ function _confirmMatches(input) {
 }
 
 const _contentModalList = document.getElementById('contentModalList');
+
+_contentModalList?.addEventListener('change', e => {
+  if (e.target.matches('[data-show-file]')) _setContentVisible(e.target);
+});
 
 _contentModalList?.addEventListener('click', e => {
   const cancel = e.target.closest('[data-confirm="cancel"]');
@@ -855,7 +890,7 @@ _contentModalList?.addEventListener('keydown', e => {
 // transmet par e-mail. L'adresse saisie est gardée d'une ouverture à l'autre
 // pour ne pas la retaper. Les fichiers se joignent par le bouton, en les
 // déposant sur la boîte ou en collant une capture d'écran copiée.
-const _feedback = { open: false, kind: 'bug', files: [], pending: 0, busy: false, sent: false, closeTimer: 0, nextId: 1, dragDepth: 0 };
+const _feedback = { open: false, kind: 'bug', prefill: '', files: [], pending: 0, busy: false, sent: false, closeTimer: 0, nextId: 1, dragDepth: 0 };
 const _FEEDBACK_MAX_FILES = 5;
 const _FEEDBACK_MAX_FILE_BYTES = 10 * 1024 * 1024;
 const _FEEDBACK_MAX_TOTAL_BYTES = 20 * 1024 * 1024;
@@ -914,7 +949,9 @@ function _renderFeedback() {
   const send = document.getElementById('fbSendBtn');
   if (!message || !send) return;
   const locked = _feedback.busy || _feedback.sent;
-  send.disabled = locked || _feedback.pending > 0 || !message.value.trim();
+  // La référence préremplie ne suffit pas : il faut décrire l'erreur.
+  const text = message.value.trim();
+  send.disabled = locked || _feedback.pending > 0 || !text || text === _feedback.prefill.trim();
   message.disabled = locked;
   document.getElementById('fbEmail').disabled = locked;
   document.getElementById('fbAttachBtn').disabled = locked;
@@ -984,7 +1021,7 @@ function openFeedback(kind) {
   const message = document.getElementById('fbMessage');
   message.dataset.i18nPlaceholder = idea ? 'feedback.placeholderIdea' : 'feedback.placeholderBug';
   message.placeholder = t(message.dataset.i18nPlaceholder);
-  message.value = '';
+  message.value = _feedback.prefill = '';
   document.getElementById('fbEmail').classList.remove('error');
   document.getElementById('fbWebsite').value = '';
   document.getElementById('fbFile').value = '';
@@ -993,6 +1030,26 @@ function openFeedback(kind) {
   modal.hidden = false;
   _renderFeedback();
   message.focus();
+}
+
+// « Signaler une erreur » sur un chant de la bibliothèque Verso : la fenêtre
+// opérateur a laissé sa référence côté Rust, on ouvre le formulaire avec elle.
+// Un brouillon déjà commencé est gardé, et la référence s'y ajoute.
+async function _openPendingSongFeedback() {
+  if (UTILITY_MODE !== 'about') return;
+  let reference = null;
+  try { reference = await apiTakeSongFeedback(); } catch (_) {}
+  if (!reference || _feedback.busy) return;
+  if (_feedback.sent) _closeFeedbackNow();
+  openFeedback('bug');
+  const message = document.getElementById('fbMessage');
+  const draft = message.value === _feedback.prefill ? '' : message.value.trimEnd() + '\n\n';
+  const prefill = `${reference}\n`;
+  message.value = draft + prefill;
+  _feedback.prefill = draft ? '' : prefill;
+  _renderFeedback();
+  message.focus();
+  message.setSelectionRange(message.value.length, message.value.length);
 }
 
 function _closeFeedbackNow() {
@@ -1374,9 +1431,14 @@ function prepareForOpen() {
 }
 
 tauriEvent.listen('utility-opened', e => {
-  if (e.payload === UTILITY_MODE) prepareForOpen();
+  if (e.payload !== UTILITY_MODE) return;
+  prepareForOpen();
+  _openPendingSongFeedback();
 });
-window.addEventListener('focus', prepareForOpen);
+window.addEventListener('focus', () => {
+  prepareForOpen();
+  _openPendingSongFeedback();
+});
 
 tauriEvent.listen('utility-closing', e => {
   if (e.payload !== UTILITY_MODE) return;
@@ -1407,6 +1469,9 @@ document.addEventListener('click', e => {
   // écouteur d'événement soit prêt. Une fenêtre préchauffée reste, elle, inactive.
   try {
     const visible = await window.__TAURI__.window.getCurrentWindow().isVisible();
-    if (visible) prepareForOpen();
+    if (visible) {
+      prepareForOpen();
+      _openPendingSongFeedback();
+    }
   } catch (_) {}
 })();

@@ -33,12 +33,27 @@ La fixture Réglages OpenLyrics charge la vraie fenêtre Réglages
 - `http://127.0.0.1:4173/tests/fixtures/settings-openlyrics.html?window=settings`
   (ajouter `&lang=en` pour l'anglais)
 
-Ouvrir Contenus > Recueils > Gérer : date d'ajout sous chaque recueil,
-bouton Exporter, et « Ajouter » qui ouvre la boîte « Importer un recueil ».
+Ouvrir Contenus > Recueils (ou Bibles) > Gérer : les contenus de la
+bibliothèque Verso portent le cadenas et la case « Afficher », sans Exporter ni
+Supprimer ; ceux de l'utilisateur gardent leur date d'ajout et leurs boutons, et « Ajouter » qui ouvre la boîte « Importer un recueil ».
 Par défaut, « Choisir les fichiers… » rend une archive OpenLyrics ;
 `window.__fixturePick` (tableau de chemins, par exemple
 `['/Users/demo/abc.vsongs']`) simule des fichiers Verso, ou un mélange ;
 `window.__fixtureBiblePick` (un chemin) fait de même pour la boîte « Importer
 une Bible » (par défaut `ostervald.xml` ; `segond.xml` reprend le code LSG).
 `window.__fixtureCalls` liste les appels simulés ; `window.__fixtureFail`
-(`import`, `export`) force les messages d'échec.
+(`import`, `export`, `visible`) force les messages d'échec.
+
+Avec `?window=about`, `window.__fixtureSongFeedback = 'HEC 1 – Titre'` puis
+`window.dispatchEvent(new Event('focus'))` simule « Signaler une erreur » depuis
+la fenêtre principale : le formulaire s'ouvre, prérempli.
+
+La fixture Chant charge la vraie fenêtre opérateur (`src/operator.html`) avec une
+API simulée (`operator-song-stub.js`) :
+
+- `http://127.0.0.1:4173/tests/fixtures/operator-song.html`
+  (ajouter `?lang=en` pour l'anglais)
+
+Chercher `chant` : un chant de HEC affiche « Signaler une erreur », un chant de
+« Mon recueil » affiche « Modifier ». `window.__fixtureHide(fichier, visible)`
+simule la case « Afficher » des Réglages.

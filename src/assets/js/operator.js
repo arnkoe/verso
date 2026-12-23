@@ -305,12 +305,10 @@ async function loadSong(id) {
 
   document.getElementById('songHeader').style.display = '';
   updateEmptyState();
-  // Kicker = nom lisible du recueil (résolu via songbookNames) ; abrév = code.
+  // Kicker = nom lisible du recueil (résolu via songbookNames).
   const kicker = songbookName(song.songbook_code);
-  const abbr = song.songbook_code || '';
-  const prefix = song.songbook_code && song.source_number ? `${abbr} ${song.source_number} – ` : '';
   document.getElementById('songSubtitle').textContent = kicker;
-  document.getElementById('songTitle').textContent = prefix + song.title;
+  document.getElementById('songTitle').textContent = songReference(song);
 
   showPanel('panelCantique');
   renderVerseList();
@@ -386,8 +384,8 @@ function bibleName(code) {
 // Traductions disponibles (bibles du dossier utilisateur), résolues au démarrage.
 let bibleTranslationsList = [];
 
-// Charge la liste des bibles présentes dans le dossier utilisateur et fixe la
-// traduction par défaut. Les boutons de sélection ne sont rendus qu'à
+// Charge la liste des Bibles à proposer (sans celles masquées dans les Réglages)
+// et fixe la traduction par défaut. Les boutons de sélection ne sont rendus qu'à
 // l'affichage d'un chapitre (voir renderBibleTranslations).
 async function initBibleTranslations() {
   let translations = [];
@@ -396,11 +394,14 @@ async function initBibleTranslations() {
   } catch (_) { /* dossier indisponible : liste vide */ }
 
   bibleTranslationsList = translations;
+  // Le contenu d'une traduction a pu changer (ajout, mise à jour en ligne).
+  for (const code of Object.keys(bibleBooksCache)) delete bibleBooksCache[code];
   bibleNames.clear();
   for (const { code, name } of translations) bibleNames.set(code, name);
 
   if (!translations.length) {
     state.bibleCode = null;
+    if (state.bible?.verses?.length) renderBibleTranslations();
     return;
   }
 
@@ -410,14 +411,23 @@ async function initBibleTranslations() {
   loadBibleBooks(state.bibleCode);
 
   // Un chapitre est déjà affiché (rechargement après ajout/suppression de
-  // bibles) : rafraîchit les boutons de traduction dans son en-tête.
-  if (state.bible?.verses?.length) renderBibleTranslations();
+  // bibles) : rafraîchit les boutons de traduction dans son en-tête. Si sa
+  // traduction n'est plus proposée, le relit dans la nouvelle, sans changer de
+  // panneau ni toucher à la projection.
+  const cur = state.bible?.verses?.[0];
+  if (!cur) return;
+  renderBibleTranslations();
+  if (state.bible.bibleCode !== state.bibleCode) {
+    reprojectBibleVerse = null;
+    fetchBibleChapter({ book: cur.book, chapter: cur.chapter }, false);
+  }
 }
 
 // Rend les boutons de traduction dans l'en-tête du chapitre affiché, à côté du
 // titre, et marque la traduction courante comme active.
 function renderBibleTranslations() {
   const wrap = document.getElementById('bibleTranslations');
+  wrap.style.display = bibleTranslationsList.length ? '' : 'none';
   wrap.innerHTML = bibleTranslationsList
     .map(({ code, name }) =>
       `<button class="filter-btn${code === state.bibleCode ? ' active' : ''}" data-action="selectBibleCode" data-arg="${esc(code)}" title="${esc(name)}">${esc(code)}</button>`)
@@ -621,7 +631,7 @@ async function selectBibleCode(btn, code) {
   fetchBibleChapter({ book: cur.book, chapter: cur.chapter });
 }
 
-async function fetchBibleChapter(ref) {
+async function fetchBibleChapter(ref, show = true) {
   const seq = ++bibleReqSeq;
   const q = `${ref.book} ${ref.chapter}`;
   let data;
@@ -655,7 +665,7 @@ async function fetchBibleChapter(ref) {
   if (data.bible_copyright) subtitle += ' - ' + data.bible_copyright;
   document.getElementById('bibleSubtitle').textContent = subtitle;
   renderBibleTranslations();
-  showPanel('panelBible');
+  if (show) showPanel('panelBible');
   renderBibleVerses(data.verses);
 
   // Reprojection après changement de traduction. On vise le même numéro de
@@ -700,10 +710,10 @@ function projectBibleVerse(i) {
   project({
     type: 'bible',
     verse: i,
-    bibleCode: state.bibleCode,
+    bibleCode: state.bible.bibleCode,
     // Nom lisible de la traduction pour l'en-tête de projection (le code sert
     // de repli si la bible n'expose pas de nom).
-    bibleName: bibleName(state.bibleCode),
+    bibleName: bibleName(state.bible.bibleCode),
     reference: `${v.book} ${v.chapter}:${v.verse}`,
     text: v.text,
     copyright: state.bible?.copyright || '',
@@ -1360,8 +1370,22 @@ function textToVerses(text) {
   return verses;
 }
 
-function enterEditMode() {
+// Référence affichée dans l'en-tête, ex. « HEC 12 – Titre ».
+function songReference(song) {
+  const prefix = song.songbook_code && song.source_number ? `${song.songbook_code} ${song.source_number} – ` : '';
+  return prefix + song.title;
+}
+
+// Recueil de la bibliothèque Verso : l'erreur est signalée à l'éditeur, qui la
+// corrige pour tout le monde.
+async function reportSong() {
   if (!state.song) return;
+  try { await apiOpenSongFeedback(songReference(state.song)); }
+  catch (e) { alert(t('common.error', { err: String(e) })); }
+}
+
+function enterEditMode() {
+  if (!state.song || state.song.read_only) return;
   if (document.getElementById('songEditArea')) return;
 
   const verseList = document.getElementById('verseList');
@@ -1382,9 +1406,12 @@ function exitEditMode() {
   const editArea = document.getElementById('songEditArea');
   if (editArea) editArea.remove();
   const btnEdit   = document.getElementById('btnEditSong');
+  const btnReport = document.getElementById('btnReportSong');
+  const readOnly  = !!state.song?.read_only;
   const btnCancel = document.getElementById('btnCancelSong');
   const btnSave   = document.getElementById('btnSaveSong');
-  if (btnEdit)   btnEdit.style.display   = '';
+  if (btnEdit)   btnEdit.style.display   = readOnly ? 'none' : '';
+  if (btnReport) btnReport.style.display = readOnly ? '' : 'none';
   if (btnCancel) btnCancel.style.display = 'none';
   if (btnSave)   { btnSave.style.display = 'none'; btnSave.disabled = false; }
   if (state.song) renderVerseList();
@@ -1656,9 +1683,7 @@ window.addEventListener('focus', () => {
 // Seul le cache concerné est invalidé ou relu.
 function _reloadMainAfterContent(kind) {
   if (kind === 'songbooks') {
-    songCache = null;
-    songCachePromise = null;
-    loadSongCache().catch(() => {});
+    _reloadSongs().catch(() => {});
   } else if (kind === 'bibles') {
     initBibleTranslations();
   } else if (kind === 'pdf') {
@@ -1741,6 +1766,22 @@ function _reresolveLoadedSongId() {
   state.songId = match ? match.id : null;
 }
 
+// Relit les chants après un changement de recueils (synchronisation, Réglages,
+// bibliothèque Verso). Leurs identifiants de session sont alors recalculés côté
+// Rust : une liste déjà affichée conserverait sinon des data-song-id périmés et
+// un clic aboutirait à un panneau vide. Reconstruit immédiatement les résultats
+// visibles ; un recueil masqué en disparaît.
+async function _reloadSongs() {
+  songCache = null;
+  songCachePromise = null;
+  await loadSongCache();
+  _reresolveLoadedSongId();
+  const input = document.getElementById('songSearchInput');
+  const q = input?.value.trim() || '';
+  if (q) searchSongs(q);
+  else document.getElementById('songList').innerHTML = searchPrompt('search.songsEmpty');
+}
+
 // Récupération au lancement : le distant gagne toujours. En arrière-plan, sans
 // bloquer le préchargement local ; au succès on rafraîchit la liste des chants.
 // Le rechargement n'a lieu que si le distant a réellement apporté quelque chose :
@@ -1750,18 +1791,7 @@ async function _runSyncPullOnLaunch() {
   try {
     const { changed } = await apiSyncPull();
     if (!changed) return;
-    songCache = null;
-    songCachePromise = null;
-    await loadSongCache();
-    // Le pull peut réordonner ou remplacer les recueils. Leurs identifiants
-    // de session sont alors recalculés côté Rust : une liste déjà affichée
-    // conserverait sinon des data-song-id périmés et un clic aboutirait à un
-    // panneau vide. Reconstruit immédiatement les résultats visibles.
-    _reresolveLoadedSongId();
-    const input = document.getElementById('songSearchInput');
-    const q = input?.value.trim() || '';
-    if (q) searchSongs(q);
-    else document.getElementById('songList').innerHTML = searchPrompt('search.songsEmpty');
+    await _reloadSongs();
     _setSyncIndicator('ok');
   } catch (_) {
     _setSyncIndicator('error'); // silencieux
@@ -1769,16 +1799,13 @@ async function _runSyncPullOnLaunch() {
 }
 
 // Laisse l'interface et ses fenêtres auxiliaires finir leur initialisation,
-// puis lance le pull lorsque la WebView est au repos. Le timeout de
-// requestIdleCallback garantit que la synchronisation démarre même si le poste
-// reste continuellement occupé.
-function _scheduleSyncPullOnLaunch() {
+// puis lance la tâche réseau lorsque la WebView est au repos. Le timeout de
+// requestIdleCallback garantit qu'elle démarre même si le poste reste
+// continuellement occupé.
+function _scheduleOnLaunch(task) {
   setTimeout(() => {
-    if ('requestIdleCallback' in window) {
-      requestIdleCallback(() => _runSyncPullOnLaunch(), { timeout: 2000 });
-    } else {
-      _runSyncPullOnLaunch();
-    }
+    if ('requestIdleCallback' in window) requestIdleCallback(() => task(), { timeout: 2000 });
+    else task();
   }, SYNC_PULL_START_DELAY_MS);
 }
 
@@ -1789,8 +1816,22 @@ function _scheduleSyncPullOnLaunch() {
     _syncEnabled = false;
   }
   if (!_syncEnabled) return;
-  _scheduleSyncPullOnLaunch();
+  _scheduleOnLaunch(_runSyncPullOnLaunch);
 })();
+
+// ─── BIBLIOTHÈQUE VERSO ───────────────────────────────────────────────────────
+// Corrections des recueils et Bibles officiels, téléchargées au lancement sans
+// interface. Un échec (hors ligne le plus souvent) est silencieux : les
+// contenus installés restent utilisables. Le chant ou le chapitre affiché n'est
+// pas remplacé sous les yeux de l'opérateur : il l'est à sa prochaine ouverture.
+async function _updateLibraryOnLaunch() {
+  try {
+    for (const kind of await apiUpdateLibrary()) _reloadMainAfterContent(kind);
+  } catch (err) {
+    console.warn('Library update failed:', err);
+  }
+}
+_scheduleOnLaunch(_updateLibraryOnLaunch);
 
 // ─── DELEGATION DES CLICS (remplace les onclick inline bloqués par la CSP) ─────
 // En build de production, Tauri injecte un nonce dans la CSP script-src, ce qui

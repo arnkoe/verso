@@ -1566,6 +1566,10 @@ html[data-window-mode="shortcuts"] .utility-section + .utility-section {
 /* Recueil : nom puis date d'ajout, sur deux lignes. */
 .content-mgr-book { display: grid; gap: var(--sp-1); min-width: 0; }
 .content-mgr-date { font-size: var(--fs-sm); color: var(--mute-2); }
+/* Contenu de la bibliothèque Verso : cadenas dans la ligne, case « Afficher ». */
+.content-mgr-lock { width: 1em; height: 1em; vertical-align: -0.12em; }
+.content-mgr-show { display: inline-flex; align-items: center; gap: var(--sp-2); }
+.content-mgr-show input { all: revert; margin: 0; }
 .content-foot-btns { display: inline-flex; align-items: center; gap: var(--sp-2); flex: none; }
 /* `all: revert` sur les boutons natifs de la fenêtre Réglages annule aussi la
    règle [hidden] : on la rétablit pour le bouton d'import (recueils seulement). */

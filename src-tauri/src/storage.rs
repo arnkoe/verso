@@ -1,12 +1,14 @@
 //! Stockage fichiers : tout l'état applicatif vit dans le dossier de données de
-//! l'app (app data dir). Pas de base SQLite. Au premier lancement, des recueils,
-//! bibles et images empaquetés dans le build sont déposés dans le dossier de
-//! données (voir `seed_defaults`) ; ensuite l'utilisateur les édite/complète
-//! librement.
+//! l'app (app data dir). Pas de base SQLite. Les recueils et les Bibles livrés
+//! avec l'app (bibliothèque Verso) y sont installés et tenus à jour par le module
+//! `library` ; l'utilisateur ne peut que les masquer. Des images d'exemple sont
+//! déposées au premier lancement (voir `seed_defaults`). Tout le reste
+//! appartient à l'utilisateur.
 //!
 //! Arborescence (sous app_data_dir) :
 //!   songbooks/songbook-<recueil>.json — un fichier par recueil (déposés/édités par l'utilisateur)
 //!   bibles/bible-<traduction>.json — une bible par traduction (déposées par l'utilisateur)
+//!   library.json            — état de la bibliothèque Verso (contenus masqués, versions installées)
 //!   projection_state.json   — dernier état projeté (repris à l'ouverture de la projection)
 //!   pdf/<fichier>           — PDFs déposés par l'utilisateur
 //!   images/<fichier>        — images déposées par l'utilisateur
@@ -85,6 +87,10 @@ pub struct Song {
     #[serde(default)]
     pub source_number: Option<i64>,
     pub verses: Vec<Verse>,
+    /// Nom du fichier de recueil d'où vient le chant (`read_songbook_files`),
+    /// jamais écrit : dit quel fichier réécrire et si le recueil est officiel.
+    #[serde(skip)]
+    pub file: String,
 }
 
 /// Fichier de recueil : enveloppe portant le nom lisible une seule fois, plus
@@ -220,11 +226,6 @@ fn bible_slug(code: &str) -> String {
     }
 }
 
-/// Étiquette de recueil pour un chant (vide → groupe « Sans recueil »).
-fn song_book(s: &Song) -> &str {
-    s.songbook_code.as_deref().filter(|s| !s.is_empty()).unwrap_or("Sans recueil")
-}
-
 fn projection_state_path(app: &AppHandle) -> PathBuf {
     data_dir(app).join("projection_state.json")
 }
@@ -240,15 +241,16 @@ pub fn media_dir(app: &AppHandle, kind: &str) -> PathBuf {
 
 // ─── Seed initial ─────────────────────────────────────────────────────────────
 
-/// Recueils et bibles empaquetés dans le build (libres de droits, ou sous
-/// licence permettant la redistribution avec attribution), copiés dans le
-/// dossier de données. Le chemin source est relatif au dossier de ressources
+/// Recueils et Bibles de la bibliothèque Verso, empaquetés dans le build (libres
+/// de droits, ou sous licence permettant la redistribution avec attribution) et
+/// installés dans le dossier de données par le module `library`. Cette liste
+/// définit les contenus officiels, en lecture seule. Le chemin source est relatif au dossier de ressources
 /// du bundle ; la destination est relative à `data_dir`.
 /// Chaque bible embarquée porte son crédit dans son champ `bible_copyright`
 /// (« Texte libre de droits » pour la Darby et la Louis Segond 1910, éditeur et
 /// année pour la Darby révisée sous licence CC BY-NC-ND), affiché dans
 /// l'opérateur et en pied du slide projeté.
-const SONGBOOK_SEED_FILES: &[(&str, &str)] = &[
+pub const SONGBOOK_SEED_FILES: &[(&str, &str)] = &[
     (
         "resources/songbooks/songbook-ref.json",
         "songbooks/songbook-ref.json",
@@ -259,7 +261,7 @@ const SONGBOOK_SEED_FILES: &[(&str, &str)] = &[
     ),
 ];
 
-const BIBLE_SEED_FILES: &[(&str, &str)] = &[
+pub const BIBLE_SEED_FILES: &[(&str, &str)] = &[
     ("resources/bibles/bible-drb.json", "bibles/bible-drb.json"),
     ("resources/bibles/bible-drr.json", "bibles/bible-drr.json"),
     ("resources/bibles/bible-lsg.json", "bibles/bible-lsg.json"),
@@ -269,31 +271,6 @@ const IMAGE_SEED_FILES: &[(&str, &str)] = &[
     ("resources/images/cene.png", "images/cene.png"),
     ("resources/images/ciel.png", "images/ciel.png"),
 ];
-
-#[derive(Debug, PartialEq, Eq)]
-struct SeedPlan {
-    songbooks: bool,
-    bibles: bool,
-    images: bool,
-}
-
-/// Les recueils ne sont amorcés que pour une installation réellement vide. Les
-/// bibles forment une catégorie indépendante : s'il n'y en a aucune, elles
-/// doivent être restaurées même si des recueils ou l'ancien marqueur `.seeded`
-/// sont déjà présents (cas fréquent après une réinstallation sous Windows).
-/// Les images ne sont amorcées qu'au premier lancement, si leur dossier est vide.
-fn seed_plan(
-    marker_exists: bool,
-    has_songbooks: bool,
-    has_bibles: bool,
-    has_images: bool,
-) -> SeedPlan {
-    SeedPlan {
-        songbooks: !marker_exists && !has_songbooks && !has_bibles,
-        bibles: !has_bibles,
-        images: !marker_exists && !has_images,
-    }
-}
 
 fn has_media_file(dir: &Path, extensions: &[&str]) -> bool {
     fs::read_dir(dir)
@@ -316,12 +293,14 @@ fn has_media_file(dir: &Path, extensions: &[&str]) -> bool {
         .unwrap_or(false)
 }
 
-fn copy_seed_files(resource_dir: &Path, dest_dir: &Path, files: &[(&str, &str)], overwrite: bool) {
+fn copy_seed_files(app: &AppHandle, files: &[(&str, &str)]) {
+    let Ok(resource_dir) = app.path().resource_dir() else {
+        eprintln!("Dossier des ressources Verso indisponible");
+        return;
+    };
+    let dest_dir = data_dir(app);
     for (resource_rel, dest_rel) in files {
         let dest = dest_dir.join(dest_rel);
-        if !overwrite && dest.exists() {
-            continue;
-        }
         let src = resource_dir.join(resource_rel);
         if let Err(error) = fs::copy(&src, &dest) {
             eprintln!(
@@ -333,54 +312,23 @@ fn copy_seed_files(resource_dir: &Path, dest_dir: &Path, files: &[(&str, &str)],
     }
 }
 
-fn seed_bibles(app: &AppHandle, overwrite: bool) {
-    let Ok(resource_dir) = app.path().resource_dir() else {
-        eprintln!("Dossier des ressources Verso indisponible");
-        return;
-    };
-    copy_seed_files(&resource_dir, &data_dir(app), BIBLE_SEED_FILES, overwrite);
-}
-
-/// Amorce le contenu libre empaqueté. Le marqueur conserve le comportement
-/// historique des recueils (première installation vide seulement), mais ne peut
-/// plus empêcher la restauration des bibles lorsque leur dossier est vide.
+/// Prépare le dossier de données au démarrage : installe ou met à jour la
+/// bibliothèque Verso, et dépose les images d'exemple au premier lancement si le
+/// dossier des images est vide (marqueur `.seeded`).
 pub fn seed_defaults(app: &AppHandle) {
+    songbooks_dir(app);
+    bibles_dir(app);
+    crate::library::install_bundled(app);
+
     let marker = data_dir(app).join(".seeded");
-    let songbooks = songbooks_dir(app);
-    let bibles = bibles_dir(app);
+    if marker.exists() {
+        return;
+    }
     let images = media_dir(app, "images");
-    let plan = seed_plan(
-        marker.exists(),
-        !songbook_files(&songbooks).is_empty(),
-        !bible_files(&bibles).is_empty(),
-        has_media_file(&images, &[".jpg", ".jpeg", ".png", ".webp"]),
-    );
-
-    if plan.bibles {
-        seed_bibles(app, false);
+    if !has_media_file(&images, &[".jpg", ".jpeg", ".png", ".webp"]) {
+        copy_seed_files(app, IMAGE_SEED_FILES);
     }
-
-    if plan.songbooks {
-        match app.path().resource_dir() {
-            Ok(resource_dir) => {
-                copy_seed_files(&resource_dir, &data_dir(app), SONGBOOK_SEED_FILES, false)
-            }
-            Err(_) => eprintln!("Dossier des ressources Verso indisponible"),
-        }
-    }
-
-    if plan.images {
-        match app.path().resource_dir() {
-            Ok(resource_dir) => {
-                copy_seed_files(&resource_dir, &data_dir(app), IMAGE_SEED_FILES, false)
-            }
-            Err(_) => eprintln!("Dossier des ressources Verso indisponible"),
-        }
-    }
-
-    if !marker.exists() {
-        let _ = fs::write(&marker, b"");
-    }
+    let _ = fs::write(&marker, b"");
 }
 
 // ─── Chants ─────────────────────────────────────────────────────────────────
@@ -445,12 +393,14 @@ fn read_songbook_files(files: &[PathBuf]) -> Result<Vec<Song>, String> {
         let bytes = fs::read(path).map_err(|e| format!("Lecture {} : {e}", path.display()))?;
         let book: Songbook =
             parse_songbook(&bytes).map_err(|e| format!("Parse {} : {e}", path.display()))?;
+        let file = path.file_name().and_then(|n| n.to_str()).unwrap_or_default();
         // Propage le code du recueil (wrapper) vers chaque chant qui ne le porte
         // pas, pour que le filtrage/groupement par code fonctionne. Le nom
         // lisible n'est pas propagé : il se résout via `list_songbooks`.
         for mut s in book.songs {
             s.id = next_id;
             next_id += 1;
+            s.file = file.to_string();
             if s.songbook_code.is_none() {
                 s.songbook_code = book.songbook_code.clone();
             }
@@ -515,57 +465,48 @@ pub fn invalidate_songs_cache(state: &AppState) {
     *state.songs.lock().unwrap() = None;
 }
 
-pub fn save_songs(app: &AppHandle, state: &AppState, songs: &[Song]) -> Result<(), String> {
-    let dir = songbooks_dir(app);
+/// Remplace les sections d'un chant et réécrit son recueil, et lui seul. Refusé
+/// pour un recueil officiel, sauf sur un poste synchronisé (voir `library`).
+pub fn update_song(
+    app: &AppHandle,
+    state: &AppState,
+    id: i64,
+    verses: Vec<Verse>,
+) -> Result<Song, String> {
+    let mut songs = load_songs(app, state)?;
+    let song = songs
+        .iter_mut()
+        .find(|s| s.id == id)
+        .ok_or_else(|| "Cantique introuvable".to_string())?;
+    crate::library::check_writable(app, &song.file)?;
+    song.verses = verses;
+    let updated = song.clone();
+    write_songbook(&songbooks_dir(app).join(&updated.file), &songs, &updated.file)?;
+    *state.songs.lock().unwrap() = Some(songs);
+    Ok(updated)
+}
 
-    // Regroupe les chants par recueil, en conservant l'ordre d'arrivée.
-    let mut by_book: std::collections::BTreeMap<String, Vec<&Song>> =
-        std::collections::BTreeMap::new();
-    for s in songs {
-        by_book.entry(book_slug(song_book(s))).or_default().push(s);
-    }
-
-    // Réécrit chaque fichier de recueil présent, au format wrapper : le code et
-    // le nom lisible du recueil en tête, puis les chants. Le nom lisible n'est
-    // pas porté par les chants : on le préserve en relisant le wrapper existant.
-    let mut written: std::collections::HashSet<String> = std::collections::HashSet::new();
-    for (slug, items) in &by_book {
-        let fname = format!("songbook-{slug}.json");
-        let path = dir.join(&fname);
-        let code = items
+/// Réécrit le recueil `path` avec ceux des `songs` qui viennent de `file`, au
+/// format wrapper : le code et le nom lisible en tête, puis les chants. Le nom et
+/// la date d'ajout ne sont pas portés par les chants : ils sont repris du fichier
+/// existant.
+fn write_songbook(path: &Path, songs: &[Song], file: &str) -> Result<(), String> {
+    let songs: Vec<Song> = songs.iter().filter(|s| s.file == file).cloned().collect();
+    let existing = fs::read(path).ok().and_then(|b| parse_songbook(&b).ok());
+    let book = Songbook {
+        songbook_code: songs
             .iter()
             .find_map(|s| s.songbook_code.clone())
-            .filter(|s| !s.is_empty());
-        let existing = fs::read(&path).ok().and_then(|b| parse_songbook(&b).ok());
-        let existing_name = existing
+            .filter(|s| !s.is_empty()),
+        songbook_name: existing
             .as_ref()
             .and_then(|b| b.songbook_name.clone())
-            .filter(|s| !s.is_empty());
-        let existing_added = existing.and_then(|b| b.songbook_added_at);
-        let book = Songbook {
-            songbook_code: code,
-            songbook_name: existing_name,
-            songbook_added_at: existing_added,
-            songs: items.iter().map(|s| (*s).clone()).collect(),
-        };
-        let json = serde_json::to_vec(&book).map_err(|e| format!("Sérialisation : {e}"))?;
-        write_atomic(&path, &json)?;
-        written.insert(fname);
-    }
-
-    // Supprime les fichiers de recueils désormais vides (recueil entièrement vidé).
-    if let Ok(entries) = fs::read_dir(&dir) {
-        for entry in entries.flatten() {
-            let name = entry.file_name().to_string_lossy().to_string();
-            if name.starts_with("songbook-") && name.ends_with(".json") && !written.contains(&name)
-            {
-                let _ = fs::remove_file(entry.path());
-            }
-        }
-    }
-
-    *state.songs.lock().unwrap() = Some(songs.to_vec());
-    Ok(())
+            .filter(|s| !s.is_empty()),
+        songbook_added_at: existing.and_then(|b| b.songbook_added_at),
+        songs,
+    };
+    let json = serde_json::to_vec(&book).map_err(|e| format!("Sérialisation : {e}"))?;
+    write_atomic(path, &json)
 }
 
 // ─── Bibles ─────────────────────────────────────────────────────────────────
@@ -707,6 +648,27 @@ pub fn export_content(app: &AppHandle, kind: &str, filename: &str, dest: &str) -
     fs::write(dest, out).map_err(|e| format!("Écriture : {e}"))
 }
 
+/// Vérifie qu'un fichier officiel téléchargé est un recueil ou une Bible
+/// lisible, non vide, et porte le code attendu d'après son nom.
+pub fn check_official_file(filename: &str, bytes: &[u8]) -> Result<(), String> {
+    let invalid = |e: serde_json::Error| format!("Fichier illisible : {e}");
+    let (expected, filled) = if filename.starts_with("songbook-") {
+        let book: Songbook = serde_json::from_slice(bytes).map_err(invalid)?;
+        let code = book_code(&book).unwrap_or_default();
+        (format!("songbook-{}.json", book_slug(&code)), !book.songs.is_empty())
+    } else {
+        let bible: Bible = serde_json::from_slice(bytes).map_err(invalid)?;
+        (format!("bible-{}.json", bible_slug(&bible.bible_code)), !bible.books.is_empty())
+    };
+    if expected != filename {
+        return Err("Le code du fichier n'est pas celui attendu".into());
+    }
+    if !filled {
+        return Err("Fichier vide".into());
+    }
+    Ok(())
+}
+
 /// Dossier cible d'un type de contenu (créé au besoin).
 fn content_dir(app: &AppHandle, kind: &str) -> PathBuf {
     let dir = data_dir(app).join(kind);
@@ -716,7 +678,7 @@ fn content_dir(app: &AppHandle, kind: &str) -> PathBuf {
 
 /// Vide les caches mémoire impactés par un changement de contenu, pour que les
 /// listes reflètent l'ajout/suppression au prochain accès.
-fn invalidate_caches(state: &AppState, kind: &str) {
+pub fn invalidate_caches(state: &AppState, kind: &str) {
     match kind {
         "songbooks" => *state.songs.lock().unwrap() = None,
         "bibles" => state.bibles.lock().unwrap().clear(),
@@ -737,12 +699,17 @@ pub struct ContentEntry {
     /// Recueil : date d'ajout (RFC 3339), affichée sous le nom.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub added_at: Option<String>,
+    /// Contenu de la bibliothèque Verso : ni suppression ni remplacement.
+    pub official: bool,
+    /// Faux si l'utilisateur a masqué ce contenu officiel.
+    pub visible: bool,
 }
 
 /// Liste les contenus d'un type donné pour la modale (triés par libellé).
 pub fn list_content(app: &AppHandle, kind: &str) -> Result<Vec<ContentEntry>, String> {
     let (sub, exts) = content_kind(kind).ok_or("Type de contenu invalide")?;
     let dir = content_dir(app, sub);
+    let hidden = crate::library::hidden_files(app);
     let mut out: Vec<ContentEntry> = Vec::new();
     if let Ok(rd) = fs::read_dir(&dir) {
         for entry in rd.flatten() {
@@ -754,6 +721,8 @@ pub fn list_content(app: &AppHandle, kind: &str) -> Result<Vec<ContentEntry>, St
             if !exts.iter().any(|e| lower.ends_with(e)) {
                 continue;
             }
+            let official = matches!(kind, "songbooks" | "bibles") && crate::library::is_official(&name);
+            let visible = !(official && hidden.contains(&name));
             if kind == "songbooks" {
                 let path = entry.path();
                 let book = fs::read(&path).ok().and_then(|b| parse_songbook(&b).ok());
@@ -765,11 +734,14 @@ pub fn list_content(app: &AppHandle, kind: &str) -> Result<Vec<ContentEntry>, St
                     .or_else(|| code.clone())
                     .unwrap_or_else(|| name.clone());
                 let added_at = match book.as_ref().and_then(|b| b.songbook_added_at.clone()) {
+                    // Pas de date pour un recueil officiel : son fichier doit
+                    // rester identique à celui de l'éditeur.
+                    _ if official => None,
                     Some(at) => Some(at),
                     None if book.is_some() => backfill_added_at(&path),
                     None => None,
                 };
-                out.push(ContentEntry { filename: name, label, code, added_at });
+                out.push(ContentEntry { filename: name, label, code, added_at, official, visible });
                 continue;
             }
             let label = match kind {
@@ -778,7 +750,7 @@ pub fn list_content(app: &AppHandle, kind: &str) -> Result<Vec<ContentEntry>, St
                     .unwrap_or_else(|| name.strip_suffix(".json").unwrap_or(&name).to_string()),
                 _ => name.clone(),
             };
-            out.push(ContentEntry { filename: name, label, code: None, added_at: None });
+            out.push(ContentEntry { filename: name, label, code: None, added_at: None, official, visible });
         }
     }
     out.sort_by(|a, b| a.label.to_lowercase().cmp(&b.label.to_lowercase()));
@@ -926,21 +898,25 @@ pub fn list_songbooks(app: &AppHandle) -> Vec<ContentName> {
     out
 }
 
-/// Traductions de bible présentes : `{ code, nom lisible }`, triées par nom. Le
-/// code provient du champ `bible_code` du fichier, le nom lisible de `bible_name`.
+/// Traductions de Bible à proposer : `{ code, nom lisible }`, triées par nom,
+/// sans celles que l'utilisateur a masquées. Le code provient du champ
+/// `bible_code` du fichier, le nom lisible de `bible_name`.
 pub fn list_bibles_named(app: &AppHandle) -> Vec<ContentName> {
     let dir = bibles_dir(app);
     let mut out = bible_files_named(&dir);
 
     // Un fichier incomplet ou corrompu ne doit pas laisser l'onglet Bible vide.
     // Si aucune traduction n'est réellement lisible, restaure les fichiers
-    // embarqués connus. On n'écrase jamais quoi que ce soit dès qu'au moins une
-    // bible utilisateur valide est disponible.
+    // embarqués connus.
     if out.is_empty() {
-        seed_bibles(app, true);
+        copy_seed_files(app, BIBLE_SEED_FILES);
         out = bible_files_named(&dir);
     }
 
+    // Masquage par code : un ancien fichier du même code (`LSG.json`) ne doit
+    // pas faire réapparaître la traduction masquée.
+    let hidden = crate::library::hidden_files(app);
+    out.retain(|b| !hidden.contains(&format!("bible-{}.json", bible_slug(&b.code))));
     out.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
     out
 }
@@ -996,7 +972,9 @@ pub fn import_content(
                 .or_else(|| book.songs.first().and_then(|s| s.songbook_code.as_deref()))
                 .filter(|s| !s.is_empty())
                 .unwrap_or("sans-recueil");
-            let dest = content_dir(app, sub).join(format!("songbook-{}.json", book_slug(code)));
+            let fname = format!("songbook-{}.json", book_slug(code));
+            crate::library::check_writable(app, &fname)?;
+            let dest = content_dir(app, sub).join(fname);
             // Copie avec la date d'ajout à Verso, sans l'en-tête du format ; le
             // reste du JSON est conservé tel quel (le parse a validé la structure).
             let mut value: serde_json::Value =
@@ -1020,7 +998,9 @@ pub fn import_content(
             // La Bible est réécrite d'après sa structure, ce qui retire l'en-tête.
             let bible: Bible =
                 serde_json::from_slice(&bytes).map_err(|e| format!("Bible invalide : {e}"))?;
-            let dest = content_dir(app, sub).join(format!("bible-{}.json", bible_slug(&bible.bible_code)));
+            let fname = format!("bible-{}.json", bible_slug(&bible.bible_code));
+            crate::library::check_writable(app, &fname)?;
+            let dest = content_dir(app, sub).join(fname);
             let json = serde_json::to_vec(&bible).map_err(|e| format!("Sérialisation : {e}"))?;
             write_atomic(&dest, &json)?;
         }
@@ -1091,6 +1071,7 @@ pub fn import_zefania(
     name: &str,
     code: &str,
 ) -> Result<(), String> {
+    crate::library::check_writable(app, &format!("bible-{}.json", bible_slug(code)))?;
     import_zefania_into(&bibles_dir(app), source, name, code)?;
     invalidate_caches(state, "bibles");
     Ok(())
@@ -1161,7 +1142,9 @@ pub fn import_openlyrics(
             return Err(format!("Un recueil porte déjà le nom « {name} »."));
         }
     }
-    let path = songbooks_dir(app).join(format!("songbook-{}.json", book_slug(code)));
+    let fname = format!("songbook-{}.json", book_slug(code));
+    crate::library::check_writable(app, &fname)?;
+    let path = songbooks_dir(app).join(fname);
     if path.exists() {
         return Err(format!("Le fichier {} existe déjà.", path.display()));
     }
@@ -1231,6 +1214,9 @@ pub fn delete_content(
 ) -> Result<(), String> {
     let (sub, _) = content_kind(kind).ok_or("Type de contenu invalide")?;
     let name = sanitize_filename(filename).ok_or("Nom de fichier invalide")?;
+    if matches!(kind, "songbooks" | "bibles") {
+        crate::library::check_deletable(&name)?;
+    }
     let path = content_dir(app, sub).join(&name);
     if !path.exists() {
         return Err("Fichier introuvable".into());
@@ -1267,7 +1253,7 @@ pub fn write_projection_state(app: &AppHandle, state: &serde_json::Value) -> Res
 // ─── Helpers fichiers ───────────────────────────────────────────────────────
 
 /// Écriture atomique : écrit dans un fichier temporaire puis renomme.
-fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
+pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
     let tmp = path.with_extension("tmp");
     fs::write(&tmp, bytes).map_err(|e| format!("Écriture : {e}"))?;
     fs::rename(&tmp, path).map_err(|e| format!("Renommage : {e}"))?;
@@ -1291,7 +1277,7 @@ mod tests {
 
     use super::{
         bible_export_bytes, bible_files_named, check_format, find_bible_path, import_zefania_into,
-        parse_songbook, seed_plan, songbook_export_bytes, zefania_candidate, Bible, SeedPlan,
+        parse_songbook, read_songbook_files, songbook_export_bytes, write_songbook, zefania_candidate, Bible,
         BIBLE_FORMAT, SONGBOOK_FORMAT,
     };
 
@@ -1368,64 +1354,32 @@ mod tests {
         dir
     }
 
+    /// Sauvegarder un chant ne réécrit que son recueil, au même nom de fichier.
     #[test]
-    fn fresh_install_seeds_songbooks_bibles_and_images() {
-        assert_eq!(
-            seed_plan(false, false, false, false),
-            SeedPlan {
-                songbooks: true,
-                bibles: true,
-                images: true,
-            }
-        );
-    }
+    fn saving_a_song_rewrites_only_its_songbook() {
+        let dir = test_dir("save-song");
+        let abc = dir.join("songbook-abc.json");
+        let hec = dir.join("songbook-hec.json");
+        fs::write(
+            &abc,
+            br#"{"songbook_code":"ABC","songbook_name":"Mon recueil","songbook_added_at":"2026-03-03T17:47:00Z",
+                "songs":[{"title":"Un","verses":[{"type":"verse","text":"x"}]}]}"#,
+        )
+        .unwrap();
+        let official = br#"{"songbook_code":"HEC","songs":[{"title":"Deux","verses":[{"type":"verse","text":"y"}]}]}"#;
+        fs::write(&hec, official).unwrap();
 
-    #[test]
-    fn existing_songbooks_do_not_prevent_bible_seed() {
-        assert_eq!(
-            seed_plan(false, true, false, false),
-            SeedPlan {
-                songbooks: false,
-                bibles: true,
-                images: true,
-            }
-        );
-    }
+        let mut songs = read_songbook_files(&[abc.clone(), hec.clone()]).unwrap();
+        assert_eq!(songs[1].file, "songbook-hec.json");
+        songs[0].verses[0].text = "corrigé".into();
+        write_songbook(&abc, &songs, "songbook-abc.json").unwrap();
 
-    #[test]
-    fn marker_does_not_prevent_bible_seed() {
-        assert_eq!(
-            seed_plan(true, false, false, false),
-            SeedPlan {
-                songbooks: false,
-                bibles: true,
-                images: false,
-            }
-        );
-    }
-
-    #[test]
-    fn existing_bible_is_never_completed_with_defaults() {
-        assert_eq!(
-            seed_plan(true, true, true, false),
-            SeedPlan {
-                songbooks: false,
-                bibles: false,
-                images: false,
-            }
-        );
-    }
-
-    #[test]
-    fn existing_image_is_never_completed_with_defaults() {
-        assert_eq!(
-            seed_plan(false, false, false, true),
-            SeedPlan {
-                songbooks: true,
-                bibles: true,
-                images: false,
-            }
-        );
+        let book = parse_songbook(&fs::read(&abc).unwrap()).unwrap();
+        assert_eq!(book.songbook_name.as_deref(), Some("Mon recueil"));
+        assert_eq!(book.songbook_added_at.as_deref(), Some("2026-03-03T17:47:00Z"));
+        assert_eq!(book.songs.len(), 1);
+        assert_eq!(book.songs[0].verses[0].text, "corrigé");
+        assert_eq!(fs::read(&hec).unwrap(), official);
     }
 
     #[test]

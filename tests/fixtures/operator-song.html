@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<meta charset="UTF-8">
+<title>Verso : fixture opérateur, chant officiel et chant de l'utilisateur</title>
+<script>
+// Charge la vraie fenêtre opérateur (src/operator.html) avec une API Tauri
+// simulée (operator-song-stub.js) injectée avant ses scripts.
+(async () => {
+  const html = await (await fetch('../../src/operator.html')).text();
+  const inject = '<base href="../../src/">'
+    + '<script src="../tests/fixtures/operator-song-stub.js"><\/script>';
+  document.open();
+  document.write(html.replace('<head>', '<head>' + inject));
+  document.close();
+})();
+</script>

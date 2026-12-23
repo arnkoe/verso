@@ -72,13 +72,19 @@ It contains four folders:
 
 The easiest way to add PDFs or images is to drag them onto the operator window, whatever tab is shown, or to click the **+** button to the right of the search field in the **PDF** and **Images** tabs. Verso copies them into the `pdf` or `images` folder, shows the tab of the first file added and selects it, without changing what is projected. Files of any other type are ignored. A file with the same name as one already present replaces it. You can also put them directly into the `pdf` or `images` folder.
 
-On first launch, if this folder is empty, Verso adds some free content to it:
+### The Verso library
+
+Verso comes with free content, ready to use:
 
 - the **Reflets 4** and **Hymnes et Cantiques (révisés)** collections;
-- the **Darby**, **Darby révisée** (Bibles et Publications Chrétiennes, CC BY-NC-ND 4.0) and **Louis Segond 1910** Bibles;
-- two projection images, if no compatible image is present yet.
+- the **Darby**, **Darby révisée** (Bibles et Publications Chrétiennes, CC BY-NC-ND 4.0) and **Louis Segond 1910** Bibles.
 
-You can keep, edit or replace them. Images are added only on the first installation and never replace an existing image. If no readable Bible is left, Verso restores these three translations the next time it starts; as long as one remains, your files are left untouched. Bibles already present are recognized by their internal code, even if the file is not named `bible-<code>.json`.
+These collections and Bibles are the same for everyone and cannot be edited or deleted. Verso keeps them up to date by itself: when it starts, it downloads the published corrections from GitHub, without asking you anything and without sending any information about you or your content. Without an Internet connection, it keeps the version already installed. If you had edited one of these collections with an earlier version of Verso, the official version replaces yours.
+
+- **A mistake in a song?** Open it and click **Report an error**: the correction will benefit everyone.
+- **Not using some of it?** Untick **Show** in **Settings → Content → Songbooks** (or **Bibles**) **→ Manage**: it disappears from the search and from the choice of translations. Tick the box again to bring it back.
+
+Your own collections and Bibles are never changed by these updates. On the first installation, Verso also adds two projection images if no compatible image is present yet; you can delete them. Bibles already present are recognized by their internal code, even if the file is not named `bible-<code>.json`.
 
 When you reopen Verso, it brings back what was being projected last time.
 
@@ -96,7 +102,9 @@ Song search is forgiving: it ignores accents and apostrophes, accepts several wo
 
 ### Editing a song
 
-When a song is open, the **Edit** button (above the verse list) opens a text area for fixing the lyrics without touching the collection file. **Save** writes the changes to the collection; **Cancel** closes the area without changing anything.
+When a song from one of your own collections is open, the **Edit** button (above the verse list) opens a text area for fixing the lyrics without touching the collection file. **Save** writes the changes to the collection; **Cancel** closes the area without changing anything.
+
+For a song from the Verso library, the **Report an error** button takes its place: it opens the report form with the song's reference already filled in. Describe the mistake, then click **Send**.
 
 The text uses simple formatting:
 
@@ -127,7 +135,7 @@ Keyboard shortcuts let you switch tabs, search and project without the mouse. Th
 Open Settings from **Verso → Settings…** (`⌘,`) on macOS, **File → Settings…** (`Ctrl+,`) on Windows, or the **Help** menu on Linux. They open in a separate window with four sections:
 
 - **Projection**: the screen used for projection, chosen from the drop-down menu. The choice is remembered.
-- **Content**: for each category (collections, Bibles, PDFs, images), you can **Add** files, **Manage** the existing items and **Delete** them. Each collection shows the date it was added. Collections and Bibles are added and exported in Verso format (`.vsongs` and `.vbible` files), collections can also be imported and exported in OpenLyrics format, and Bibles in Zefania XML format (see below). You can also open the Verso folder.
+- **Content**: for each category (collections, Bibles, PDFs, images), you can **Add** files, **Manage** the existing items and **Delete** them. Each of your collections shows the date it was added. Content from the [Verso library](#the-verso-library) carries a padlock; you can only choose whether to **Show** it. Collections and Bibles are added and exported in Verso format (`.vsongs` and `.vbible` files), collections can also be imported and exported in OpenLyrics format, and Bibles in Zefania XML format (see below). You can also open the Verso folder.
 - **Language**: the interface language.
 - **Updates**: the update status, the manual check and the installation of a new version.
 
@@ -145,7 +153,7 @@ Both are done in **Settings → Content → Songbooks → Manage** (or **Bibles 
 
 **Adding**: **Add** opens the **Import a songbook** or **Import a Bible** window, which adds one songbook or one Bible at a time. Click **Choose files…** (**Choose a file…** for a Bible); the accepted formats are listed just below.
 
-- **Verso file** (`.vsongs` for a songbook, `.vbible` for a Bible): the songbook or Bible keeps the name and code from its file, so the **Name** and **Code** fields are hidden. If one with the same code is already installed, it is replaced.
+- **Verso file** (`.vsongs` for a songbook, `.vbible` for a Bible): the songbook or Bible keeps the name and code from its file, so the **Name** and **Code** fields are hidden. If one with the same code is already installed, it is replaced, unless it is part of the Verso library: the file is then refused.
 - **Songbook in OpenLyrics format**: select the songbook's `.xml` files (several at once) or a `.zip` archive containing them, then type the **Name** and **Code** of the new songbook.
 - **Bible in Zefania XML format**: select one `.xml` file (`.zip` archives are not accepted). The **Name** and **Code** are prefilled from the file when it gives them; check or complete them.
 
@@ -153,7 +161,7 @@ With OpenLyrics or Zefania, **Import** stays disabled until both fields are fill
 
 Only import Bibles that are in the public domain or whose license allows projection in church: many Zefania files circulate without permission to distribute them.
 
-**Exporting**: **Export**, on a songbook's or a Bible's row, opens a menu of two formats. **Verso** (`.vsongs` or `.vbible`) passes the songbook or Bible on to another Verso user. **OpenLyrics (.zip)** for a songbook, or **Zefania XML (.xml)** for a Bible, is for opening it in other presentation software. Escape or a click elsewhere closes the menu without exporting.
+**Exporting**: **Export**, on the row of one of your own songbooks or Bibles, opens a menu of two formats. **Verso** (`.vsongs` or `.vbible`) passes the songbook or Bible on to another Verso user. **OpenLyrics (.zip)** for a songbook, or **Zefania XML (.xml)** for a Bible, is for opening it in other presentation software. Escape or a click elsewhere closes the menu without exporting.
 
 <!-- website:end -->
 
@@ -191,11 +199,11 @@ Collections and Bibles are exchanged in Verso format: one `.vsongs` file per col
 - `format`: `verso-songbook` for a collection, `verso-bible` for a Bible. Verso refuses a collection added as a Bible, and the other way around.
 - `format_version`: the format version, `1` for now. Verso refuses a file from a newer version than its own.
 
-Both fields are optional: **Add** also accepts older `.json` files without them. **Add** opens the **Import a songbook** or **Import a Bible** window, which adds a single collection or a single Bible at a time: one Verso file, or files in a standard format (OpenLyrics for collections, Zefania XML for Bibles). With a Verso file, the **Name** and **Code** fields are hidden: the collection or Bible keeps the name and code from its file, and replaces the installed one with the same code. Once added, the content is stored in the Verso folder as a `songbook-<code>.json` or `bible-<code>.json` file, without the two fields. Export does not write `songbook_added_at`, which Verso fills in when the file is added.
+Both fields are optional: **Add** also accepts older `.json` files without them. **Add** opens the **Import a songbook** or **Import a Bible** window, which adds a single collection or a single Bible at a time: one Verso file, or files in a standard format (OpenLyrics for collections, Zefania XML for Bibles). With a Verso file, the **Name** and **Code** fields are hidden: the collection or Bible keeps the name and code from its file, and replaces the installed one with the same code (except content from the Verso library, which cannot be replaced: the codes `HEC`, `REF`, `DRB`, `DRR` and `LSG` are reserved). Once added, the content is stored in the Verso folder as a `songbook-<code>.json` or `bible-<code>.json` file, without the two fields. Export does not write `songbook_added_at`, which Verso fills in when the file is added.
 
 ### Adding a song collection
 
-A collection is a `songbook-<code>.json` file kept in `songbooks`. `<code>` is the collection code (`songbook_code`) in lowercase, without accents or punctuation, with spaces replaced by hyphens: for the code `ABC`, the file is `songbook-abc.json`. Verso restores this name from the code by itself, so you don't have to match it by hand.
+A collection is a `songbook-<code>.json` file kept in `songbooks`. `<code>` is the collection code (`songbook_code`) in lowercase, without accents or punctuation, with spaces replaced by hyphens: for the code `ABC`, the file is `songbook-abc.json`. **Add** gives the file this name by itself.
 
 The file holds the collection's code and name, then the list of songs:
 
@@ -239,7 +247,7 @@ The file holds the collection's code and name, then the list of songs:
 
 ### Adding a Bible
 
-A translation is a `bible-<code>.json` file kept in `bibles`. `<code>` is the translation code (`bible_code`) in lowercase, without accents or punctuation, with spaces replaced by hyphens: for the code `S21`, the file is `bible-s21.json`. Verso restores this name from the code by itself, so you don't have to match it by hand. The **Add** button in Settings accepts a `.vbible` file (see [Verso format](#verso-format)) or Zefania XML (see below).
+A translation is a `bible-<code>.json` file kept in `bibles`. `<code>` is the translation code (`bible_code`) in lowercase, without accents or punctuation, with spaces replaced by hyphens: for the code `S21`, the file is `bible-s21.json`. **Add** gives the file this name by itself. The **Add** button in Settings accepts a `.vbible` file (see [Verso format](#verso-format)) or Zefania XML (see below).
 
 ```json
 {
@@ -285,7 +293,7 @@ A translation is a `bible-<code>.json` file kept in `bibles`. `<code>` is the tr
 
 Zefania XML is the most common Bible exchange format among free presentation programs (OpenLP, FreeShow, Quelea). Verso accepts it when adding a Bible and converts it to `bible-<code>.json`: in **Settings → Content → Bibles → Manage**, the **Add** button opens the **Import a Bible** window. Click **Choose a file…** (the accepted formats are listed just below it) and pick one Zefania `.xml` file: one Bible per import. `.zip` archives are not accepted. The format is recognised from the file content, not its name: some files sold as "OpenSong" are actually Zefania.
 
-Then enter the translation's **Name** and its **Code** (for example a three-letter code such as `LSG`), with the same rules as the OpenLyrics import: the name is prefilled from `<title>` (else the `biblename` attribute) and the code from `<identifier>` when it contains at least one unaccented letter or digit, otherwise the field stays empty. **Import** stays disabled while a field is empty, while the code has no unaccented letter or digit, or while a Bible already uses this name or this code: the import never replaces an existing translation. Once the Bible is added, the window closes and "1 Bible added." is shown at the bottom of the "Bibles" window.
+Then enter the translation's **Name** and its **Code** (for example a three-letter code such as `OST`), with the same rules as the OpenLyrics import: the name is prefilled from `<title>` (else the `biblename` attribute) and the code from `<identifier>` when it contains at least one unaccented letter or digit, otherwise the field stays empty. **Import** stays disabled while a field is empty, while the code has no unaccented letter or digit, or while a Bible already uses this name or this code: the import never replaces an existing translation. Once the Bible is added, the window closes and "1 Bible added." is shown at the bottom of the "Bibles" window.
 
 | Zefania | Verso |
 | --- | --- |
@@ -362,11 +370,12 @@ src/                       frontend (HTML/JS, no build step)
 
 src-tauri/                 Rust backend
   src/lib.rs               Tauri commands + windows
-  src/storage.rs           file storage + initial seeding
+  src/storage.rs           file storage
+  src/library.rs           Verso library (read-only, hiding, online updates)
   src/bible_search.rs      Bible reference resolution
   src/openlyrics.rs        OpenLyrics import/export (XML, .zip)
   src/zefania.rs           Zefania XML Bible import/export
-  resources/               bundled collections + Bibles + images (seed)
+  resources/               bundled Verso library (collections + Bibles) + images
   tauri.conf.json          config (windows, CSP, bundle)
 
 website/                   site at https://verso.akurba.com (no build step)

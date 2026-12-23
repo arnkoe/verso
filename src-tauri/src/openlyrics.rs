@@ -359,6 +359,7 @@ pub fn convert(docs: Vec<SourceDoc>, book_name: &str, code: &str) -> Converted {
             songbook_code: Some(code.to_string()),
             source_number: number,
             verses: parsed.verses,
+            file: String::new(),
         });
     }
     // Chants numérotés d'abord, dans l'ordre des numéros ; les autres ensuite,
@@ -776,6 +777,7 @@ mod tests {
                 verse("middle", None, "Milieu"),
                 verse("outro", None, "Fin"),
             ],
+            file: String::new(),
         };
         let xml = song_to_xml(&song, "Sur les ailes de la foi", "Verso 0.7.0", "2026-11-26T15:20:00+01:00");
         assert!(xml.contains("<verseOrder>v1 c v2 c o e</verseOrder>"));
@@ -818,6 +820,7 @@ mod tests {
             songbook_code: Some("ALF".into()),
             source_number: n,
             verses: vec![verse("verse", Some(1), "x")],
+            file: String::new(),
         };
         let songs = vec![song("A/B", Some(1)), song("A/B", Some(1)), song("C", None)];
         let bytes = songbook_zip(&songs, "ALF", "Verso", "2026-11-26T15:20:00Z").unwrap();

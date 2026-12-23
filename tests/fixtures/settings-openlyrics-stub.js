@@ -6,11 +6,13 @@
   if (lang) try { localStorage.setItem('verso.lang', lang); } catch (_) {}
 
   const books = [
-    { filename: 'songbook-hec.json', label: "J'aime l'Éternel", code: 'HEC', added_at: '2025-09-14T08:02:00Z' },
+    { filename: 'songbook-hec.json', label: 'Hymnes et Cantiques (révisés)', code: 'HEC', official: true, visible: true },
+    { filename: 'songbook-ref.json', label: 'Reflets 4', code: 'REF', official: true, visible: false },
     { filename: 'songbook-mr.json', label: 'Mon recueil', code: 'MR', added_at: '2026-03-03T17:47:00Z' },
   ];
   const bibles = [
-    { filename: 'bible-lsg.json', label: 'Louis Segond 1910', code: 'LSG' },
+    { filename: 'bible-lsg.json', label: 'Louis Segond 1910', code: 'LSG', official: true, visible: true },
+    { filename: 'bible-mar.json', label: 'Martin', code: 'MAR' },
   ];
   // Fichiers Zefania simulés (un par Bible) : segond.xml reprend le code LSG,
   // martin.xml n'a pas d'<identifier> utilisable (code vide).
@@ -21,7 +23,9 @@
   ];
   const calls = [];
   window.__fixtureCalls = calls;
-  window.__fixtureFail = { import: false, export: false, zefania: false };
+  window.__fixtureFail = { import: false, export: false, zefania: false, visible: false };
+  // « Signaler une erreur » : référence en attente, lue au retour du focus.
+  window.__fixtureSongFeedback = null;
   // Chemins rendus par la boîte de choix des recueils (null : archive OpenLyrics).
   window.__fixturePick = null;
   // Idem pour la boîte des Bibles (null : ostervald.xml, Zefania).
@@ -30,6 +34,16 @@
 
   const handlers = {
     list_content: ({ kind }) => (kind === 'songbooks' ? books.slice() : kind === 'bibles' ? bibles.slice() : []),
+    set_content_visible({ filename, visible }) {
+      if (window.__fixtureFail.visible) throw 'Écriture : permission refusée';
+      [...books, ...bibles].find(c => c.filename === filename).visible = visible;
+      return null;
+    },
+    take_song_feedback() {
+      const reference = window.__fixtureSongFeedback;
+      window.__fixtureSongFeedback = null;
+      return reference;
+    },
     list_bibles: () => bibles.map(b => ({ code: b.code, name: b.label })),
     async zefania_candidate({ source }) {
       await wait(200);

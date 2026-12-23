@@ -32,6 +32,11 @@ roxmltree = "0.21.2"
 zip = { version = "4.6.1", default-features = false, features = ["deflate-flate2"] }
 flate2 = "1.1"
 chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
+# Corrections de la bibliothèque Verso : client HTTP et TLS déjà utilisés par
+# l'updater, et empreintes Git (SHA-1) publiées par GitHub.
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
+sha1 = "0.10"
 
 # macOS : récupère le nom lisible des écrans (marque/modèle) via NSScreen,
 # que winit n'expose pas (il renvoie "Monitor #<displayID>").
