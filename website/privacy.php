@@ -28,7 +28,7 @@
         <li><a href="#summary">In short</a></li>
         <li><a href="#local-data">Data on the computer</a></li>
         <li><a href="#updates">Update check</a></li>
-        <li><a href="#library">Songbook and Bible corrections</a></li>
+        <li><a href="#corrections">Songbook and Bible corrections</a></li>
         <li><a href="#feedback">Reports and suggestions</a></li>
         <li><a href="#sync">Songbook sync</a></li>
         <li><a href="#website">This website</a></li>
@@ -45,7 +45,7 @@
         <li>Verso has no account and no sign-in.</li>
         <li>It contains no analytics, no tracking, no advertising and no crash reporting.</li>
         <li>Songbooks, Bibles, images, PDFs and settings stay on the computer.</li>
-        <li>The app only goes online to check for updates, to download corrections to the songbooks and Bibles it comes with and, when the user chooses to, to send a report or a suggestion.</li>
+        <li>The app only goes online to check for updates, to download corrections to the songbooks and Bibles included with Verso and, when the user chooses to, to send a report or a suggestion.</li>
         <li>The website’s contact form sends a message only when Send is clicked.</li>
         <li>Nothing is sold or shared for marketing.</li>
       </ul>
@@ -57,11 +57,11 @@
       <p>Versions downloaded from this website check for a new release when they start and on request from the About window. The app downloads a small file, <code>latest.json</code>, from the project’s releases on GitHub (github.com, which redirects to objects.githubusercontent.com). The request carries no identifier, account or usage data; like any web request, GitHub receives the IP address and standard connection details, under <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub’s privacy statement</a>. An update is downloaded only after it is accepted.</p>
       <p>The Microsoft Store version does not perform this check: the Store installs its updates.</p>
 
-      <h2 id="library">Songbook and Bible corrections</h2>
-      <p>Each time it starts, Verso, including the Microsoft Store version, asks GitHub (<code>api.github.com</code>) whether the songbooks and Bibles that come with the app have been corrected, and automatically downloads the files that have changed. The request only states the Verso version number: it contains no information about the user or their content. As with the update check, GitHub receives the IP address and standard connection details. Without an Internet connection, Verso keeps the files already installed.</p>
+      <h2 id="corrections">Songbook and Bible corrections</h2>
+      <p>Each time it starts, Verso, including the Microsoft Store version, asks GitHub (<code>api.github.com</code>) whether the songbooks and Bibles included with Verso have been corrected, and automatically downloads the files that have changed. The request only states the Verso version number: it contains no information about the user or their content. As with the update check, GitHub receives the IP address and standard connection details. Without an Internet connection, Verso keeps the files already installed.</p>
 
       <h2 id="feedback">Reports and suggestions</h2>
-      <p>The <strong>Report a problem</strong> and <strong>Suggest an idea</strong> links of the About window open a form, as does the <strong>Report an error</strong> button of a song that comes with Verso, which fills in the song’s reference. Nothing is sent until Send is clicked. The form is then sent over HTTPS to <code>verso.akurba.com</code>, which forwards it by e-mail to the Verso developer. It contains:</p>
+      <p>The <strong>Report a problem</strong> and <strong>Suggest an idea</strong> links of the About window open a form, as does the <strong>Report an error</strong> button of a song included with Verso, which fills in the song’s reference. Nothing is sent until Send is clicked. The form is then sent over HTTPS to <code>verso.akurba.com</code>, which forwards it by e-mail to the Verso developer. It contains:</p>
       <ul>
         <li>whether it is a problem or an idea, and the message;</li>
         <li>the e-mail address, only if one is entered (it is optional and used only to send a reply);</li>

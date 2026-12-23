@@ -20,7 +20,7 @@ Points à garder en tête :
   textes ne parlent donc pas du bouton de mise à jour ni de l'avertissement
   SmartScreen.
 - La version Store télécharge en revanche au lancement, comme les autres, les
-  corrections des recueils et Bibles fournis (`src-tauri/src/library.rs`).
+  corrections des recueils et Bibles fournis avec Verso (`src-tauri/src/library.rs`).
 - « Nouveautés de cette version » est rédigé pour une première publication en
   0.9.0 (version de `package.json`) ; à adapter si une autre version est soumise.
 
@@ -93,7 +93,7 @@ PENDANT LE CULTE
 Projeter (Ctrl+P) ouvre la fenêtre de projection sur l'écran choisi dans les Réglages. Masquer (Ctrl+M) remplace aussitôt la projection par un écran blanc ; Ctrl+P réaffiche le dernier contenu. Au prochain lancement, Verso reprend ce qui était projeté.
 
 VOS CONTENUS
-Verso est fourni avec deux recueils de chants (Reflets 4 et Hymnes et Cantiques (révisés)), trois traductions de la Bible (Darby, Darby révisée et Louis Segond 1910) et deux images de projection. Ajoutez vos propres recueils, Bibles, PDF et images, et masquez les recueils et Bibles fournis dont vous ne vous servez pas : tout se gère depuis les Réglages, rubrique Contenus.
+Verso est fourni avec deux recueils de chants (Reflets 4 et Hymnes et Cantiques (révisés)), trois traductions de la Bible (Darby, Darby révisée et Louis Segond 1910) et deux images de projection. Ajoutez vos propres recueils, Bibles, PDF et images, et masquez les recueils et Bibles fournis avec Verso dont vous ne vous servez pas : tout se gère depuis les Réglages, rubrique Contenus.
 
 Les recueils s'importent et s'exportent au format OpenLyrics, et les Bibles au format Zefania XML : deux formats ouverts répandus parmi les logiciels de projection. Pour transmettre un recueil ou une Bible à une autre église qui utilise Verso, exportez-le au format Verso (fichier .vsongs ou .vbible).
 
@@ -183,7 +183,7 @@ You work in the operator window on your computer; whatever you choose there appe
 Verso is designed for services that are not planned in advance: as soon as a song is suggested or a verse is quoted, type its number or reference and it is on screen at once. Everything can be driven from the keyboard; you can use the mouse, but you don't need to.
 
 SONGS
-Find a song by its number, a few words from its title or the start of a verse. Search ignores accents and apostrophes. The arrow keys step through the verses. A typo in a song from one of your own songbooks? The Edit button opens its text: fix a verse, add a chorus or reorder the sections, then save. For a song that comes with Verso, Report an error replaces Edit: once published, the correction reaches every user when Verso starts.
+Find a song by its number, a few words from its title or the start of a verse. Search ignores accents and apostrophes. The arrow keys step through the verses. A typo in a song from one of your own songbooks? The Edit button opens its text: fix a verse, add a chorus or reorder the sections, then save. For a song included with Verso, Report an error replaces Edit: once published, the correction reaches every user when Verso starts.
 
 BIBLE
 Type a reference such as "rom8", then press Return. The verse is up in one translation but the speaker is reading from another? Click that translation and the same verse appears in it, with nothing to look up again.
@@ -195,7 +195,7 @@ DURING THE SERVICE
 Project (Ctrl+P) opens the projection window on the screen chosen in Settings. Hide (Ctrl+M) instantly replaces the projection with a white screen; Ctrl+P brings back the last content. Next time you open Verso, it brings back what was being projected.
 
 YOUR CONTENT
-Verso comes with two French songbooks (Reflets 4 and Hymnes et Cantiques (révisés)), three French Bible translations (Darby, Darby révisée and Louis Segond 1910) and two projection images. Add your own songbooks, Bibles, PDFs and images, in any language, and hide the supplied songbooks and Bibles you don't use: it is all managed from Settings, under Content.
+Verso comes with two French songbooks (Reflets 4 and Hymnes et Cantiques (révisés)), three French Bible translations (Darby, Darby révisée and Louis Segond 1910) and two projection images. Add your own songbooks, Bibles, PDFs and images, in any language, and hide the songbooks and Bibles included with Verso that you don't use: it is all managed from Settings, under Content.
 
 Songbooks are imported and exported in OpenLyrics format and Bibles in Zefania XML, two open formats widely used by presentation software. To pass a songbook or a Bible on to another church that uses Verso, export it as a Verso file (.vsongs or .vbible).
 

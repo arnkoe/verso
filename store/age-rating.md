@@ -27,7 +27,7 @@ ESRB Everyone, USK 0, etc.).
   - Mise à jour intégrée désactivée par la feature Cargo `store`
     (`store_managed_updates()` dans `src-tauri/src/lib.rs`) : c'est le Store qui
     met à jour.
-  - Corrections des recueils et Bibles fournis (`src-tauri/src/library.rs`) :
+  - Corrections des recueils et Bibles fournis avec Verso (`src-tauri/src/library.rs`) :
     téléchargées au lancement depuis `api.github.com`, dans les dépôts publics
     de l'auteur. Aucune information sur l'utilisateur n'est envoyée.
   - Formulaire **Signaler un problème** / **Suggérer une idée** (fenêtre À
@@ -74,7 +74,7 @@ ESRB Everyone, USK 0, etc.).
 | Contenu généré par les utilisateurs visible par d'autres utilisateurs ? | **Non** | Le contenu ajouté reste sur l'ordinateur ; la projection est locale (écran ou projecteur branché sur l'ordinateur). |
 | Partage de la position de l'utilisateur ? | **Non** | Aucun accès à la localisation. |
 | Achats de biens numériques ? | **Non** | App gratuite, sans achat intégré. |
-| Accès Internet non restreint (navigateur, moteur de recherche) ? | **Non** | Aucune navigation web dans l'app. Les seuls appels réseau sont le téléchargement des corrections des recueils et Bibles fournis et l'envoi du formulaire de retour. |
+| Accès Internet non restreint (navigateur, moteur de recherche) ? | **Non** | Aucune navigation web dans l'app. Les seuls appels réseau sont le téléchargement des corrections des recueils et Bibles fournis avec Verso et l'envoi du formulaire de retour. |
 | Partage d'informations personnelles avec des tiers ? | **Non** | Seul l'auteur reçoit les messages du formulaire, sur demande explicite de l'utilisateur ; l'adresse e-mail y est facultative. À décrire dans la politique de confidentialité. |
 | Publicité ? | **Non** | |
 

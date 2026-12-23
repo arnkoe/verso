@@ -28,7 +28,7 @@
         <li><a href="#en-bref">En bref</a></li>
         <li><a href="#donnees-locales">Données sur l'ordinateur</a></li>
         <li><a href="#mises-a-jour">Recherche de mises à jour</a></li>
-        <li><a href="#bibliotheque">Corrections des recueils et Bibles</a></li>
+        <li><a href="#corrections">Corrections des recueils et Bibles</a></li>
         <li><a href="#signalements">Signalements et suggestions</a></li>
         <li><a href="#synchronisation">Synchronisation des recueils</a></li>
         <li><a href="#site">Ce site</a></li>
@@ -45,7 +45,7 @@
         <li>Verso n'a pas de compte ni de connexion.</li>
         <li>Il ne contient ni mesure d'audience, ni pistage, ni publicité, ni envoi automatique de rapports de plantage.</li>
         <li>Les recueils, Bibles, images, PDF et réglages restent sur l'ordinateur.</li>
-        <li>L'application ne se connecte que pour rechercher ses mises à jour, télécharger les corrections des recueils et Bibles fournis et, sur demande explicite, envoyer un signalement ou une suggestion.</li>
+        <li>L'application ne se connecte que pour rechercher ses mises à jour, télécharger les corrections des recueils et Bibles fournis avec Verso et, sur demande explicite, envoyer un signalement ou une suggestion.</li>
         <li>Le formulaire de contact du site n'envoie le message qu'après un clic sur Envoyer.</li>
         <li>Rien n'est vendu ni partagé à des fins commerciales.</li>
       </ul>
@@ -57,8 +57,8 @@
       <p>Les versions téléchargées sur ce site recherchent une nouvelle version au démarrage et à la demande, depuis la fenêtre À propos. L'application télécharge un petit fichier, <code>latest.json</code>, depuis les versions publiées du projet sur GitHub (github.com, qui redirige vers objects.githubusercontent.com). La requête ne contient ni identifiant, ni compte, ni donnée d'utilisation&nbsp;; comme pour toute requête web, GitHub reçoit l'adresse IP et les informations de connexion habituelles, selon la <a href="https://docs.github.com/fr/site-policy/privacy-policies/github-general-privacy-statement">déclaration de confidentialité de GitHub</a>. Une mise à jour n'est téléchargée qu'après accord explicite.</p>
       <p>La version du Microsoft Store ne fait pas cette recherche&nbsp;: c'est le Store qui installe ses mises à jour.</p>
 
-      <h2 id="bibliotheque">Corrections des recueils et Bibles</h2>
-      <p>À chaque lancement, Verso, y compris dans sa version Microsoft Store, demande à GitHub (<code>api.github.com</code>) si les recueils et Bibles fournis avec l'application ont été corrigés, et télécharge automatiquement les fichiers qui ont changé. La requête indique seulement le numéro de version de Verso&nbsp;: elle ne contient aucune information sur l'utilisateur ni sur ses contenus. Comme pour la recherche de mises à jour, GitHub reçoit l'adresse IP et les informations de connexion habituelles. Sans connexion Internet, Verso garde les fichiers déjà installés.</p>
+      <h2 id="corrections">Corrections des recueils et Bibles</h2>
+      <p>À chaque lancement, Verso, y compris dans sa version Microsoft Store, demande à GitHub (<code>api.github.com</code>) si les recueils et Bibles fournis avec Verso ont été corrigés, et télécharge automatiquement les fichiers qui ont changé. La requête indique seulement le numéro de version de Verso&nbsp;: elle ne contient aucune information sur l'utilisateur ni sur ses contenus. Comme pour la recherche de mises à jour, GitHub reçoit l'adresse IP et les informations de connexion habituelles. Sans connexion Internet, Verso garde les fichiers déjà installés.</p>
 
       <h2 id="signalements">Signalements et suggestions</h2>
       <p>Les liens <strong>Signaler un problème</strong> et <strong>Suggérer une idée</strong> de la fenêtre À propos ouvrent un formulaire, de même que le bouton <strong>Signaler une erreur</strong> d'un chant fourni avec Verso, qui y inscrit la référence du chant. Rien n'est envoyé avant un clic sur Envoyer. Le formulaire est alors transmis en HTTPS à <code>verso.akurba.com</code>, qui le fait suivre par e-mail au développeur de Verso. Il contient&nbsp;:</p>
