@@ -130,7 +130,7 @@
         <p>Songbooks are imported and exported in <a href="https://docs.openlyrics.org">OpenLyrics</a> format and Bibles in Zefania XML, two open formats widely used by presentation software. To pass a songbook or a Bible on to another church that uses Verso, just export it in Verso format (a <code>.vsongs</code> or <code>.vbible</code> file).</p>
       </div>
       <div class="feature-visual">
-        <img class="shot" src="img/content-en.webp" width="1360" height="1496" loading="lazy" alt="Verso's Settings window with the songbook list open: the two songbooks included with Verso, each with a Show checkbox, then “Sunday school songs”, with Export and Delete buttons and the export menu offering the Verso and OpenLyrics formats.">
+        <img class="shot" src="img/content-en.webp" width="1360" height="1496" loading="lazy" alt="Verso's Settings window with the songbook list open: the two songbooks included with Verso, each with its update date and a Show checkbox, then “Sunday school songs” under “Your songbooks”, with Export and Delete buttons and the export menu offering the Verso and OpenLyrics formats.">
       </div>
     </section>
 

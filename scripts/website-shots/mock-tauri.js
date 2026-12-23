@@ -11,6 +11,12 @@
   const SONGBOOKS = ['songbook-hec.json', 'songbook-ref.json'];
   const BIBLES = ['bible-drb.json', 'bible-drr.json', 'bible-lsg.json'];
   const cfg = window.__SHOT__ || {};
+  // When the content included with Verso was last updated on this computer
+  // (local time, so that the captures do not depend on the time zone).
+  const INSTALLED_AT = {
+    HEC: '2026-12-14T09:12:00', REF: '2026-11-22T10:05:00',
+    DRB: '2026-11-08T14:10:00', DRR: '2026-11-08T14:10:00', LSG: '2026-11-08T14:10:00',
+  };
   let lang = 'fr';
   try { lang = localStorage.getItem('verso.lang') || lang; } catch (_) {}
 
@@ -140,12 +146,13 @@
         const { names } = await songs();
         return names.map(n => ({
           filename: `songbook-${n.code.toLowerCase()}.json`, label: n.name, code: n.code,
-          added_at: n.added_at || null, official: n.official, visible: true,
+          added_at: n.added_at, official: n.official, visible: true,
+          installed_at: n.official ? INSTALLED_AT[n.code] : undefined,
         })).sort(byLabel);
       }
       if (kind === 'bibles') {
         return Object.values(await bibles())
-          .map(b => ({ filename: `bible-${b.bible_code.toLowerCase()}.json`, label: b.bible_name || b.bible_code, official: true, visible: true }))
+          .map(b => ({ filename: `bible-${b.bible_code.toLowerCase()}.json`, label: b.bible_name || b.bible_code, official: true, visible: true, installed_at: INSTALLED_AT[b.bible_code] }))
           .sort(byLabel);
       }
       return [];

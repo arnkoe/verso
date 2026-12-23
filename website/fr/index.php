@@ -130,7 +130,7 @@
         <p>Les recueils s'importent et s'exportent au format <a href="https://docs.openlyrics.org">OpenLyrics</a>, et les Bibles au format Zefania XML&nbsp;: deux formats ouverts répandus parmi les logiciels de projection. Pour transmettre un recueil ou une Bible à une autre église qui utilise Verso, il suffit de l'exporter au format Verso (un fichier <code>.vsongs</code> ou <code>.vbible</code>).</p>
       </div>
       <div class="feature-visual">
-        <img class="shot" src="../img/content-fr.webp" width="1360" height="1496" loading="lazy" alt="La fenêtre Réglages de Verso, la liste des recueils ouverte&nbsp;: «&nbsp;Chants pour l'école du dimanche&nbsp;», avec les boutons Exporter et Supprimer et le menu d'export aux formats Verso et OpenLyrics, puis les deux recueils fournis avec Verso, chacun avec une case Afficher.">
+        <img class="shot" src="../img/content-fr.webp" width="1360" height="1496" loading="lazy" alt="La fenêtre Réglages de Verso, la liste des recueils ouverte&nbsp;: les deux recueils fournis avec Verso, chacun avec sa date de mise à jour et une case Afficher, puis «&nbsp;Chants pour l'école du dimanche&nbsp;» sous «&nbsp;Vos recueils&nbsp;», avec les boutons Exporter et Supprimer et le menu d'export aux formats Verso et OpenLyrics.">
       </div>
     </section>
 
