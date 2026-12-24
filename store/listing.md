@@ -21,8 +21,8 @@ Points à garder en tête :
   SmartScreen.
 - La version Store télécharge en revanche au lancement, comme les autres, les
   corrections des recueils et Bibles fournis avec Verso (`src-tauri/src/library.rs`).
-- « Nouveautés de cette version » est rédigé pour une première publication en
-  0.9.0 (version de `package.json`) ; à adapter si une autre version est soumise.
+- « Nouveautés de cette version » décrit la 0.10.0 par rapport à la 0.9.0, publiée
+  sur le Store le 2026-11-30 ; à réécrire pour chaque nouvelle version soumise.
 
 ---
 
@@ -106,12 +106,14 @@ Un problème, une idée ? Dans Verso, ouvrez À propos de Verso depuis le menu A
 ### Nouveautés de cette version (1 500 caractères au plus)
 
 ```text
-Première version publiée sur le Microsoft Store. Les mises à jour sont désormais installées par le Store.
+Les recueils et les Bibles fournis avec Verso restent désormais à jour tout seuls, et la gestion des contenus est plus claire.
 
-- Import des Bibles au format Zefania XML, et export dans ce même format pour les ouvrir dans d'autres logiciels de projection.
-- Nouveau format de fichier Verso (.vsongs pour un recueil, .vbible pour une Bible) pour transmettre un recueil ou une Bible à un autre utilisateur de Verso.
-- Les recueils et les Bibles s'ajoutent un par un depuis une fenêtre d'import dédiée.
-- Signalez un problème ou suggérez une idée depuis la fenêtre À propos de Verso, avec des captures d'écran jointes.
+- Recueils et Bibles fournis avec Verso : ils sont maintenant en lecture seule, et leurs corrections s'installent automatiquement au lancement, avec une connexion Internet. Vos propres recueils et Bibles ne sont pas concernés.
+- Une faute dans un chant fourni avec Verso ? Cliquez sur Signaler une erreur : une fois publiée, la correction profite à tout le monde.
+- Nouvelle case Afficher, dans Réglages, rubrique Contenus : décochez-la pour masquer un recueil ou une Bible dont vous ne vous servez pas.
+- Verso demande confirmation avant de remplacer un recueil ou une Bible qui a le même code.
+- Les fenêtres de gestion des contenus sont plus claires : les contenus fournis avec Verso y sont séparés des vôtres.
+- Les boutons, les onglets et les champs ont un style harmonisé dans toute l'application.
 ```
 
 ### Fonctionnalités (20 au plus, 200 caractères chacune)
@@ -208,12 +210,14 @@ A problem, an idea? In Verso, open About Verso from the Help menu, then click Re
 ### What's new in this version (1,500 characters max)
 
 ```text
-First release on the Microsoft Store. Updates are now installed by the Store.
+The songbooks and Bibles included with Verso now stay up to date on their own, and managing your content is clearer.
 
-- Import Bibles in Zefania XML format, and export them to the same format to open them in other presentation software.
-- New Verso file format (.vsongs for a songbook, .vbible for a Bible) to pass a songbook or a Bible on to another Verso user.
-- Songbooks and Bibles are added one at a time from a dedicated import window.
-- Report a problem or suggest an idea from the About Verso window, with screenshots attached.
+- Songbooks and Bibles included with Verso: they are now read-only, and corrections to them are installed automatically at startup, with an Internet connection. Your own songbooks and Bibles are not affected.
+- A mistake in a song included with Verso? Click Report an error: once published, the correction benefits everyone.
+- New Show checkbox in Settings, under Content: clear it to hide a songbook or a Bible you don't use.
+- Verso asks for confirmation before replacing a songbook or a Bible that has the same code.
+- The content management windows are clearer: content included with Verso is listed separately from your own.
+- Buttons, tabs and text fields now share a consistent style throughout the app.
 ```
 
 ### Product features (20 max, 200 characters each)
