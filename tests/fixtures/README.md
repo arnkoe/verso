@@ -23,7 +23,7 @@ verset actif. Elle doit être vérifiée au-dessus et en dessous du breakpoint d
 
 La fixture PDF montre l’onglet PDF avec le bouton d’ajout (`data-testid="add-media"`)
 à droite du champ de recherche : il doit être carré, de la hauteur du champ
-(`--control-h`), et aligné sur lui. Le sélecteur de fichiers et le
+(`--segmented-track-h`), et aligné sur lui. Le sélecteur de fichiers et le
 glisser-déposer ne sont pas testables ici (API Tauri absentes).
 
 La fixture Réglages OpenLyrics charge la vraie fenêtre Réglages

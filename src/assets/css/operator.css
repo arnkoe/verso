@@ -78,11 +78,11 @@
   --shadow-raised: 0 8px 28px rgba(0, 0, 0, 0.14);
   --shadow-overlay: 0 10px 40px rgba(0, 0, 0, 0.2);
   --overlay: rgba(0, 0, 0, 0.35); /* voile derrière les modales */
-  /* Hauteur d'une boîte de bouton : .hdr-btn, champ de recherche, pastille d'un
-     contrôle segmenté. */
+  /* Hauteur d'une boîte de bouton : .hdr-btn, pastille d'un contrôle segmenté. */
   --control-h: 32px;
   /* Hauteur des fonds qui encadrent une boîte de bouton : piste d'un contrôle
-     segmenté, ligne de résultat survolée ou sélectionnée. La pastille creusée
+     segmenté, ligne de résultat survolée ou sélectionnée. Le champ de recherche,
+     creusé lui aussi, la partage avec la piste des onglets. La pastille creusée
      dans la piste retrouve ainsi exactement --control-h. */
   --segmented-track-h: calc(var(--control-h) + 2 * var(--segmented-pad));
   --ui-line-h: 16px;
@@ -379,15 +379,15 @@ html[data-window-mode="about"] .main.card {
   gap: var(--sp-2);
 }
 
-/* Le champ de recherche a la hauteur d'un bouton (--control-h) et la boîte en
-   creux des champs de saisie (--field-*), de même poids que la boîte satinée
-   des boutons qui l'entourent. */
+/* Le champ de recherche a la hauteur de la piste des onglets placée juste
+   au-dessus (--segmented-track-h) et la boîte en creux des champs de saisie
+   (--field-*), de même poids que la boîte satinée des boutons qui l'entourent. */
 .field {
   position: relative;
   display: flex;
   align-items: center;
   gap: var(--sp-2);
-  min-height: var(--control-h);
+  min-height: var(--segmented-track-h);
   padding: 0 calc(var(--row-inset) - 1px);
   background: var(--panel);
   border: 1px solid;
@@ -429,9 +429,10 @@ html[data-window-mode="about"] .main.card {
 }
 .search-box input[type=text]::placeholder { color: var(--mute-2); }
 
-/* Onglets PDF et Images : bouton + carré à droite du champ de recherche. */
+/* Onglets PDF et Images : bouton + carré à droite du champ de recherche, de même
+   hauteur que lui. */
 .search-box.has-add { grid-template-columns: minmax(0, 1fr) auto; }
-.hdr-btn.add-media { width: var(--control-h); padding: 0; justify-content: center; }
+.hdr-btn.add-media { width: var(--segmented-track-h); height: var(--segmented-track-h); padding: 0; justify-content: center; }
 
 /* Sélecteur de traduction (en-tête Bible) : même contrôle segmenté que les
    onglets, mais avec un nombre de segments variable. La piste est de largeur
@@ -734,12 +735,12 @@ html[data-window-mode="about"] .main.card {
   /* Le retrait bas aligne le point de projection du 1er item du panneau sur
      celui du 1er résultat de la sidebar. Côté sidebar, sous une piste d'onglets
      qui a la même hauteur et le même haut que le kicker, le point tombe à
-     2 gouttières + un contrôle + une demi-piste. Côté panneau, sous la rangée
-     du titre (haute d'un contrôle, remontée d'un demi-interligne), la 1re
-     rangée ouvre par son filet et son retrait avant de centrer le point sur la
-     ligne du numéro. Les deux hauteurs de contrôle s'annulent, il reste : */
+     2 gouttières + le champ de recherche (haut d'une piste) + une demi-piste.
+     Côté panneau, sous la rangée du titre (haute d'un contrôle, remontée d'un
+     demi-interligne), la 1re rangée ouvre par son filet et son retrait avant de
+     centrer le point sur la ligne du numéro. Il reste donc, une fois la rangée du titre déduite : */
   padding: calc(var(--titlebar-h) + var(--sidebar-gutter)) var(--content-gutter)
-    calc(2 * var(--sidebar-gutter) + var(--segmented-track-h)
+    calc(2 * var(--sidebar-gutter) + 2 * var(--segmented-track-h) - var(--control-h)
          - var(--ui-line-h) / 2 - 1px - var(--sp-2) - var(--fs-lg) * 1.55 / 2);
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
