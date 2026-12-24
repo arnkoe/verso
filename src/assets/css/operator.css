@@ -582,7 +582,10 @@ html[data-window-mode="about"] .main.card {
   width: 100%;
   aspect-ratio: 16 / 9;
   background: var(--panel);
-  border: 1px solid var(--line);
+  /* Boîte en creux des champs de saisie (--field-*) : l'aperçu est une surface
+     blanche qui reçoit un contenu, au-dessus des boutons satinés. */
+  border: 1px solid;
+  border-color: var(--field-line);
   border-radius: var(--radius-sm);
   overflow: hidden;
   /* Le cadre 16/9 est l'élément compressible de la card : quand la hauteur
@@ -591,6 +594,16 @@ html[data-window-mode="about"] .main.card {
      visibles. scalePreview() rescale le contenu sur la hauteur réelle du cadre. */
   flex: 0 1 auto;
   min-height: 0;
+}
+/* L'ombre interne passe par un calque : posée sur le cadre, elle serait couverte
+   par le contenu (.preview-stage, canvas de la page PDF). */
+.monitor-screen::after, .pdf-page-thumb::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: calc(var(--radius-sm) - 1px);
+  box-shadow: var(--field-shadow);
+  pointer-events: none;
 }
 .monitor-actions {
   margin-top: 0;
@@ -986,11 +999,15 @@ html[data-window-mode="about"] .main.card {
 /* Bible : layout et styles numéro/texte partagés via .list-item */
 
 /* PDF pages : layout partagé via .list-item */
+/* Même cadre en creux que l'aperçu de la sidebar (.monitor-screen), dont la
+   vignette est la version réduite ; l'ombre interne y est définie. */
 .pdf-page-thumb {
+  position: relative;
   width: 200px;
   background: var(--surface-1);
-  border: 1px solid var(--line);
-  border-radius: 3px;
+  border: 1px solid;
+  border-color: var(--field-line);
+  border-radius: var(--radius-sm);
   overflow: hidden;
   display: flex;
   align-items: center;
