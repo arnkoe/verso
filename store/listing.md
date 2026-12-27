@@ -21,9 +21,9 @@ Points à garder en tête :
   SmartScreen.
 - La version Store télécharge en revanche au lancement, comme les autres, les
   corrections des recueils et Bibles fournis avec Verso (`src-tauri/src/library.rs`).
-- « Nouveautés de cette version » vaut pour la 0.10.0 comme pour la 0.10.1
-  (retouches de style), par rapport à la 0.9.0, publiée sur le Store le
-  2026-11-30 ; à réécrire pour chaque nouvelle version soumise.
+- « Nouveautés de cette version » vaut pour les 0.10.0, 0.10.1 (retouches de
+  style) et 0.10.2 (écran de projection mémorisé), par rapport à la 0.9.0,
+  publiée sur le Store le 2026-11-30 ; à réécrire pour chaque nouvelle version soumise.
 
 ---
 
@@ -114,6 +114,7 @@ Les recueils et les Bibles fournis avec Verso restent désormais à jour tout se
 - Nouvelle case Afficher, dans Réglages, rubrique Contenus : décochez-la pour masquer un recueil ou une Bible dont vous ne vous servez pas.
 - Verso demande confirmation avant de remplacer un recueil ou une Bible qui a le même code.
 - Les fenêtres de gestion des contenus sont plus claires : les contenus fournis avec Verso y sont séparés des vôtres.
+- L'écran de projection choisi reste mémorisé, même quand il est débranché.
 - Les boutons, les onglets et les champs ont un style harmonisé dans toute l'application.
 ```
 
@@ -218,6 +219,7 @@ The songbooks and Bibles included with Verso now stay up to date on their own, a
 - New Show checkbox in Settings, under Content: clear it to hide a songbook or a Bible you don't use.
 - Verso asks for confirmation before replacing a songbook or a Bible that has the same code.
 - The content management windows are clearer: content included with Verso is listed separately from your own.
+- The chosen projection screen is now remembered, even while it is unplugged.
 - Buttons, tabs and text fields now share a consistent style throughout the app.
 ```
 
