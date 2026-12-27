@@ -139,6 +139,21 @@ async function mediaUrl(kind, filename) {
   return url;
 }
 
+// ─── RÉGLAGES ────────────────────────────────────────────────────────────────
+// `settings.json` fait foi. localStorage n'en garde qu'une copie, lisible
+// immédiatement au chargement des fenêtres et remise en état au lancement par
+// _restoreSettings() (operator.js).
+
+async function apiGetSettings() {
+  return await invoke('get_settings');
+}
+
+/** Enregistre un ou plusieurs réglages : projection_screen, default_bible, language. */
+async function apiSaveSettings(changes) {
+  try { await invoke('save_settings', { changes }); }
+  catch (e) { console.error('settings.json:', e); }
+}
+
 // ─── PROJECTION ──────────────────────────────────────────────────────────────
 
 async function apiGetProjectionState() {

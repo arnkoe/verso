@@ -48,6 +48,40 @@ let lastActiveProjection = null;
 applyI18n();
 apiSetMenuLanguage(currentLang()).catch(() => {});
 
+// Aligne la copie locale (localStorage) sur settings.json, qui fait foi. Un
+// réglage absent du fichier (première version à l'utiliser, fichier effacé ou
+// abîmé) y est recopié depuis la copie locale.
+async function _restoreSettings() {
+  let stored;
+  try { stored = await apiGetSettings() || {}; }
+  catch (e) { console.error('settings.json:', e); return; }
+
+  const missing = {};
+  const sync = (name, key, encode, decode) => {
+    try {
+      if (stored[name] != null) localStorage.setItem(key, encode(stored[name]));
+      else {
+        const local = localStorage.getItem(key);
+        if (local) missing[name] = decode(local);
+      }
+    } catch (_) { /* copie locale indisponible ou illisible */ }
+  };
+  const same = v => v;
+  sync('projection_screen', 'verso.projectionMonitor', JSON.stringify, JSON.parse);
+  sync('default_bible', 'verso.defaultBible', same, same);
+  // setLang met lui-même à jour la copie locale de la langue.
+  if (SUPPORTED_LANGS.includes(stored.language)) {
+    if (stored.language !== currentLang()) {
+      setLang(stored.language, _retranslateDynamic);
+      apiSetMenuLanguage(stored.language).catch(() => {});
+    }
+  } else if (localStorage.getItem(LANG_KEY)) {
+    missing.language = currentLang();
+  }
+  if (Object.keys(missing).length) await apiSaveSettings(missing);
+}
+const _settingsReady = _restoreSettings();
+
 // Indicateur « en projection » affiché sur l'item live d'une liste.
 // Le libellé (aria-label) dépend de la langue active, d'où la construction
 // à la volée.
@@ -365,6 +399,7 @@ function _savedDefaultBible() {
 function _saveDefaultBible(t) {
   try { localStorage.setItem(DEFAULT_BIBLE_KEY, t); }
   catch (_) { /* stockage indisponible */ }
+  apiSaveSettings({ default_bible: t });
 }
 
 async function loadBibleBooks(bibleCode) {
@@ -445,7 +480,7 @@ function setBibleSegIndex(i) {
     .style.setProperty('--seg-index', Math.max(0, i));
 }
 
-initBibleTranslations();
+_settingsReady.then(initBibleTranslations);
 
 // Retire les accents en conservant les espaces (pour la recherche multi-mots,
 // titres de chants…). La variante `stripAccents` colle les espaces : adaptée aux
@@ -1458,6 +1493,7 @@ function _savedScreen() {
 
 function _saveScreen(m) {
   localStorage.setItem(PROJ_SCREEN_KEY, JSON.stringify(m));
+  apiSaveSettings({ projection_screen: m });
   _updateMonitorScreen(m);
 }
 
@@ -1546,17 +1582,15 @@ async function openProjection() {
   if (_openingProjection) return;
   _openingProjection = true;
   try {
+    await _settingsReady;
     let monitors;
     try { monitors = await apiListMonitors(); }
     catch (e) { alert(t('screen.listFailed', { err: String(e) })); return; }
 
     if (!monitors.length) { alert(t('screen.noneDetected')); return; }
 
-    let target = _savedScreen();
-    if (target) {
-      const match = monitors.find(m => m.x === target.x && m.y === target.y && m.width === target.width && m.height === target.height);
-      if (!match) target = null;
-    }
+    const saved = _savedScreen();
+    let target = findSavedMonitor(monitors, saved);
     if (!target) {
       const nonPrimary = monitors.find(m => !m.is_primary);
       target = nonPrimary || (monitors.length > 1 ? await _askScreenChoice(monitors) : monitors[0]);
@@ -1564,7 +1598,9 @@ async function openProjection() {
       // Si le choix vient du sélecteur, target.label est déjà posé ; sinon on le
       // calcule avec l'index dans la liste pour rester cohérent avec la modale.
       if (!target.label) target = { ...target, label: _screenLabel(target, monitors.indexOf(target)) };
-      _saveScreen(target);
+      // Le repli ne vaut que pour cette fois : ne pas écraser le choix d'un
+      // projecteur débranché, ni mémoriser l'écran principal faute de mieux.
+      if (!saved && !target.is_primary) _saveScreen(target);
     }
 
     // Toujours en plein écran sur l'écran cible (s'adapte à sa résolution).
@@ -1646,17 +1682,17 @@ window.addEventListener('focus', () => {
 });
 
 (async function _initProjectionUI() {
+  await _settingsReady;
   const saved = _savedScreen();
   // Affiche d'abord la valeur stockée (instantané), puis la réconcilie avec la
   // liste live : un écran sauvegardé par une ancienne version peut contenir un
   // nom obsolète ("Monitor #<N>") que le back-end sait désormais résoudre en nom
-  // lisible. On rejoue le même match par géométrie que openProjection().
+  // lisible. Un vrai nom n'est jamais remplacé : un autre écran peut occuper la
+  // même position que le projecteur mémorisé.
   _updateMonitorScreen(saved);
-  if (!saved) return;
+  if (!saved || (saved.name && !isRawMonitorName(saved.name))) return;
   try {
-    const monitors = await apiListMonitors();
-    const live = monitors.find(m =>
-      m.x === saved.x && m.y === saved.y && m.width === saved.width && m.height === saved.height);
+    const live = findSavedMonitor(await apiListMonitors(), saved);
     if (live && live.name && live.name !== saved.name) {
       const refreshed = { ...saved, name: live.name, label: live.name };
       _saveScreen(refreshed);

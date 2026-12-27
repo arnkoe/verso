@@ -187,19 +187,16 @@ function _renderScreenSelect(monitors) {
   const saved = _savedScreen();
   _screenSelectMonitors = monitors;
   select.replaceChildren();
-  let selectedIndex = -1;
+  const selectedIndex = monitors.indexOf(findSavedMonitor(monitors, saved));
 
   monitors.forEach((m, i) => {
     const label = _screenLabel(m, i);
     const primary = m.is_primary ? t('screen.primary') : '';
-    const selected = saved && m.x === saved.x && m.y === saved.y
-      && m.width === saved.width && m.height === saved.height;
     const option = document.createElement('option');
     option.value = String(i);
     option.textContent = `${label}${primary}`;
     option.title = `${m.width}×${m.height} — ${t('screen.position')} ${m.x},${m.y}`;
     select.appendChild(option);
-    if (selected) selectedIndex = i;
   });
 
   if (selectedIndex >= 0) {
@@ -207,7 +204,9 @@ function _renderScreenSelect(monitors) {
   } else {
     const placeholder = document.createElement('option');
     placeholder.value = '';
-    placeholder.textContent = t('screen.none');
+    placeholder.textContent = saved
+      ? t('screen.disconnected', { name: saved.label || _screenLabel(saved) })
+      : t('screen.none');
     placeholder.disabled = true;
     select.prepend(placeholder);
     select.value = '';
@@ -231,6 +230,7 @@ async function selectProjectionScreen(index) {
   if (!monitor) return;
   const saved = { ...monitor, label: _screenLabel(monitor, i) };
   localStorage.setItem(PROJ_SCREEN_KEY, JSON.stringify(saved));
+  await apiSaveSettings({ projection_screen: saved });
   await tauriEvent.emit('projection-screen-changed', saved);
 }
 
@@ -262,6 +262,7 @@ function _retranslateDynamic() {
 document.getElementById('langSelect')?.addEventListener('change', e => {
   const lang = e.currentTarget.value;
   setLang(lang, _retranslateDynamic);
+  apiSaveSettings({ language: lang });
   apiSetMenuLanguage(lang).catch(() => {});
 });
 

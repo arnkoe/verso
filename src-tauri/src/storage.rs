@@ -9,6 +9,7 @@
 //!   songbooks/songbook-<recueil>.json — un fichier par recueil (déposés/édités par l'utilisateur)
 //!   bibles/bible-<traduction>.json — une bible par traduction (déposées par l'utilisateur)
 //!   library.json            — état des contenus fournis avec Verso (masqués, versions et dates d'installation)
+//!   settings.json           — réglages choisis (écran de projection, Bible par défaut, langue)
 //!   projection_state.json   — dernier état projeté (repris à l'ouverture de la projection)
 //!   pdf/<fichier>           — PDFs déposés par l'utilisateur
 //!   images/<fichier>        — images déposées par l'utilisateur
@@ -156,6 +157,8 @@ pub struct AppState {
     pub bibles: Mutex<std::collections::HashMap<String, Bible>>,
     /// Cache du recueil de chants.
     pub songs: Mutex<Option<Vec<Song>>>,
+    /// Sérialise les écritures de `settings.json` (plusieurs fenêtres).
+    pub settings: Mutex<()>,
 }
 
 // ─── Chemins ────────────────────────────────────────────────────────────────
@@ -1290,6 +1293,49 @@ pub fn write_projection_state(app: &AppHandle, state: &serde_json::Value) -> Res
     write_atomic(&path, &json)
 }
 
+// ─── Réglages ───────────────────────────────────────────────────────────────
+
+type Settings = serde_json::Map<String, serde_json::Value>;
+
+/// Réglages que l'interface peut enregistrer dans `settings.json`.
+const SETTING_KEYS: &[&str] = &["projection_screen", "default_bible", "language"];
+
+fn settings_path(app: &AppHandle) -> PathBuf {
+    data_dir(app).join("settings.json")
+}
+
+/// Fichier absent ou illisible comme JSON : réglages vides, que l'interface
+/// complète avec sa copie locale. Une erreur de lecture est remontée, pour ne
+/// pas remplacer un fichier valide mais momentanément inaccessible.
+fn read_settings_file(path: &Path) -> Result<Settings, String> {
+    match fs::read(path) {
+        Ok(bytes) => Ok(serde_json::from_slice(&bytes).unwrap_or_default()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Settings::new()),
+        Err(e) => Err(msg!("Lecture des réglages : {e}", "Settings read error: {e}")),
+    }
+}
+
+/// Fusionne `changes` dans le fichier, sans toucher aux autres réglages.
+fn merge_settings_file(path: &Path, changes: Settings) -> Result<(), String> {
+    if let Some(key) = changes.keys().find(|k| !SETTING_KEYS.contains(&k.as_str())) {
+        return Err(msg!("Réglage inconnu : {key}", "Unknown setting: {key}"));
+    }
+    let mut settings = read_settings_file(path)?;
+    settings.extend(changes);
+    let json = serde_json::to_vec_pretty(&settings).map_err(|e| e.to_string())?;
+    write_atomic(path, &json)
+}
+
+pub fn read_settings(app: &AppHandle, state: &AppState) -> Result<Settings, String> {
+    let _guard = state.settings.lock().map_err(|e| e.to_string())?;
+    read_settings_file(&settings_path(app))
+}
+
+pub fn save_settings(app: &AppHandle, state: &AppState, changes: Settings) -> Result<(), String> {
+    let _guard = state.settings.lock().map_err(|e| e.to_string())?;
+    merge_settings_file(&settings_path(app), changes)
+}
+
 // ─── Helpers fichiers ───────────────────────────────────────────────────────
 
 /// Écriture atomique : écrit dans un fichier temporaire puis renomme.
@@ -1317,13 +1363,39 @@ mod tests {
 
     use super::{
         bible_content_name, bible_export_bytes, bible_files_named, check_format, find_bible_path,
-        import_zefania_into, parse_songbook, read_songbook_files, songbook_content_name,
+        import_zefania_into, merge_settings_file, parse_songbook, read_settings_file, read_songbook_files, songbook_content_name,
         songbook_export_bytes, write_songbook, write_unless_taken, zefania_candidate, Bible,
         BIBLE_FORMAT, SONGBOOK_FORMAT,
     };
 
     fn manifest_path(rel: &str) -> PathBuf {
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(rel)
+    }
+
+    #[test]
+    fn settings_are_merged_and_survive_a_damaged_file() {
+        let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
+        let dir = std::env::temp_dir().join(format!("verso-settings-{nonce}"));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("settings.json");
+        let change = |v: serde_json::Value| v.as_object().unwrap().clone();
+
+        assert!(read_settings_file(&path).unwrap().is_empty());
+        merge_settings_file(&path, change(serde_json::json!({ "default_bible": "LSG" }))).unwrap();
+        merge_settings_file(&path, change(serde_json::json!({ "language": "fr" }))).unwrap();
+        let settings = read_settings_file(&path).unwrap();
+        assert_eq!(settings["default_bible"], "LSG");
+        assert_eq!(settings["language"], "fr");
+
+        assert!(merge_settings_file(&path, change(serde_json::json!({ "autre": 1 }))).is_err());
+        assert_eq!(read_settings_file(&path).unwrap(), settings);
+
+        fs::write(&path, b"{ \"language\": ").unwrap();
+        assert!(read_settings_file(&path).unwrap().is_empty());
+        merge_settings_file(&path, change(serde_json::json!({ "language": "en" }))).unwrap();
+        assert_eq!(read_settings_file(&path).unwrap()["language"], "en");
+
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     /// L'exemple documenté porte l'en-tête du format Verso et s'ajoute tel quel.

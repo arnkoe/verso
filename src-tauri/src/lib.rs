@@ -369,6 +369,25 @@ async fn sync_push(app: AppHandle) -> Result<sync::SyncOutcome, String> {
 
 // ─── PROJECTION ─────────────────────────────────────────────────────────────
 
+/// Réglages choisis par l'utilisateur (`settings.json`).
+#[tauri::command]
+fn get_settings(
+    app: AppHandle,
+    state: tauri::State<AppState>,
+) -> Result<serde_json::Map<String, serde_json::Value>, String> {
+    storage::read_settings(&app, &state)
+}
+
+/// Enregistre les réglages fournis, sans toucher aux autres.
+#[tauri::command]
+fn save_settings(
+    app: AppHandle,
+    state: tauri::State<AppState>,
+    changes: serde_json::Map<String, serde_json::Value>,
+) -> Result<(), String> {
+    storage::save_settings(&app, &state, changes)
+}
+
 /// État de projection : lu par la fenêtre projection à son ouverture (reprise).
 #[tauri::command]
 fn get_projection_state(app: AppHandle) -> serde_json::Value {
@@ -1326,6 +1345,8 @@ pub fn run() {
             sync_push,
             reveal_verso_dir,
             media_path,
+            get_settings,
+            save_settings,
             get_projection_state,
             set_projection_state,
             list_monitors,

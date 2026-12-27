@@ -70,6 +70,8 @@ It contains four folders:
 - **`pdf`**: the PDF documents to project.
 - **`images`**: the images to project.
 
+It also contains the **`settings.json`** file, where Verso saves the projection screen, the default Bible (the last one chosen) and the language. These settings are kept when Verso is updated.
+
 The easiest way to add PDFs or images is to drag them onto the operator window, whatever tab is shown, or to click the **+** button to the right of the search field in the **PDF** and **Images** tabs. Verso copies them into the `pdf` or `images` folder, shows the tab of the first file added and selects it, without changing what is projected. Files of any other type are ignored. A file with the same name as one already present replaces it. You can also put them directly into the `pdf` or `images` folder.
 
 ### Content included with Verso
@@ -134,7 +136,7 @@ Keyboard shortcuts let you switch tabs, search and project without the mouse. Th
 
 Open Settings from **Verso → Settings…** (`⌘,`) on macOS, **File → Settings…** (`Ctrl+,`) on Windows, or the **Help** menu on Linux. They open in a separate window with four sections:
 
-- **Projection**: the screen used for projection, chosen from the drop-down menu. The choice is remembered.
+- **Projection**: the screen used for projection, chosen from the drop-down menu. The choice is remembered, even while the screen is unplugged: Verso uses another screen in the meantime, then returns to the chosen one once it is plugged back in and you click **Project**.
 - **Content**: for each category (collections, Bibles, PDFs, images), **Manage** opens the list of items: you can **Delete** them, and add more with the button below the list (**Add a songbook…**, **Add a Bible…**, **Add PDFs…** or **Add images…**). Each of your collections shows the date it was added. The collections and Bibles [included with Verso](#content-included-with-verso) have their own section, with the date they were last updated on your computer; you can only choose whether to **Show** them. Collections and Bibles are added and exported in Verso format (`.vsongs` and `.vbible` files), collections can also be imported and exported in OpenLyrics format, and Bibles in Zefania XML format (see below). You can also open the Verso folder.
 - **Language**: the interface language.
 - **Updates**: the update status, the manual check and the installation of a new version.

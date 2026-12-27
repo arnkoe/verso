@@ -1,7 +1,8 @@
 /**
  * i18n.js — internationalisation des interfaces Verso (FR / EN).
  *
- * La langue est stockée dans localStorage (clé LANG_KEY) et appliquée au DOM
+ * La langue est lue dans localStorage (clé LANG_KEY), copie du réglage enregistré
+ * dans settings.json (voir api.js), et appliquée au DOM
  * via les attributs data-i18n (texte), data-i18n-title (attribut title),
  * data-i18n-placeholder (attribut placeholder) et data-i18n-aria-label.
  * Les chaînes générées dynamiquement passent par t(key, vars).
@@ -265,6 +266,7 @@ const I18N = {
     'screen.numbered': 'Écran {n}',
     'screen.builtin': 'Écran intégré',
     'screen.none': 'Aucun écran choisi',
+    'screen.disconnected': '{name} (non connecté)',
     'screen.listFailed': 'Impossible de lister les écrans : {err}',
     'screen.noneDetected': 'Aucun écran détecté.',
     'screen.pickTitle': "Choisir l'écran de projection",
@@ -515,6 +517,7 @@ const I18N = {
     'screen.numbered': 'Screen {n}',
     'screen.builtin': 'Built-in display',
     'screen.none': 'No screen chosen',
+    'screen.disconnected': '{name} (not connected)',
     'screen.listFailed': 'Cannot list screens: {err}',
     'screen.noneDetected': 'No screen detected.',
     'screen.pickTitle': 'Choose the projection screen',
