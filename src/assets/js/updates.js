@@ -1,12 +1,11 @@
 /**
  * updates.js - recherche et installation d'une mise à jour. L'état s'affiche
- * dans les Réglages et dans « À propos », selon les éléments présents.
+ * dans la fenêtre opérateur (lien de la page vide, Réglages) et dans
+ * « À propos », selon les éléments présents.
  */
 
-// ─── MISES À JOUR ───────────────────────────────────────────────────────────
-
 let _pendingUpdate = null;
-let _updateChecked = false;
+let _updateChecked = false; // fenêtre « À propos » : une seule vérification silencieuse
 
 // La clé reste sur l'élément : applyI18n retraduit le statut quand la langue change.
 function _setSettingsUpdateStatus(key, kind) {
@@ -15,6 +14,12 @@ function _setSettingsUpdateStatus(key, kind) {
   el.dataset.i18n = key;
   el.textContent = t(key);
   el.className = 'settings-update-status' + (kind ? ' ' + kind : '');
+}
+
+function _setCheckButtonLabel(key) {
+  const label = document.querySelector('#btnCheckUpdate .settings-btn-label');
+  label.dataset.i18n = key;
+  label.textContent = t(key);
 }
 
 function _setUpdateControlsDisabled(disabled) {
@@ -27,6 +32,8 @@ function _setUpdateControlsDisabled(disabled) {
 function _renderAvailableUpdate() {
   const settingsBtn = document.getElementById('btnCheckUpdate');
   const link = document.getElementById('aboutUpdateLink');
+  const emptyLink = document.getElementById('emptyStateUpdate');
+  if (emptyLink) emptyLink.hidden = !_pendingUpdate;
   if (!_pendingUpdate) {
     if (link) {
       link.dataset.action = 'checkUpdate';
@@ -36,7 +43,7 @@ function _renderAvailableUpdate() {
     if (settingsBtn) {
       settingsBtn.dataset.action = 'checkUpdate';
       settingsBtn.disabled = false;
-      settingsBtn.querySelector('.settings-btn-label').textContent = t('settings.checkNow');
+      _setCheckButtonLabel('settings.checkNow');
     }
     return;
   }
@@ -51,7 +58,7 @@ function _renderAvailableUpdate() {
   if (settingsBtn) {
     settingsBtn.dataset.action = 'installUpdate';
     settingsBtn.disabled = false;
-    settingsBtn.querySelector('.settings-btn-label').textContent = t('settings.installRestart');
+    _setCheckButtonLabel('settings.installRestart');
   }
   _setSettingsUpdateStatus('update.available', 'available');
 }

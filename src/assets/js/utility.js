@@ -1,59 +1,36 @@
 /**
- * utility.js - logique légère des fenêtres Réglages, Raccourcis et À propos.
+ * utility.js - logique légère des fenêtres Raccourcis et À propos.
  *
  * Ces fenêtres ne chargent volontairement ni PDF.js ni operator.js : leur
  * ouverture ne doit déclencher aucun chargement de contenu de projection.
  */
 
 const UTILITY_MODE = document.documentElement.dataset.windowMode;
-const UTILITY_MODES = ['settings', 'shortcuts', 'about'];
+const UTILITY_MODES = ['shortcuts', 'about'];
 
 if (!UTILITY_MODES.includes(UTILITY_MODE)) {
   throw new Error(`Mode de fenêtre utilitaire invalide : ${UTILITY_MODE || 'absent'}`);
 }
 
 const MODE_PANEL = {
-  settings: 'panelSettings',
   shortcuts: 'panelHelp',
   about: 'panelAbout',
 };
 document.querySelectorAll('.main > .panel').forEach(panel => {
   if (panel.id !== MODE_PANEL[UTILITY_MODE]) panel.remove();
 });
-if (UTILITY_MODE !== 'settings') document.getElementById('contentModal')?.remove();
 if (UTILITY_MODE !== 'about') document.getElementById('feedbackModal')?.remove();
 
 applyI18n();
 
-localizeOpenVersoButton();
-applyI18n();
-
-tauriEvent.listen('theme-changed', e => {
-  setTheme(e.payload.name, e.payload.theme);
-  _syncThemeSelects();
-});
-
-function _retranslateDynamic() {
-  _syncLanguageSelect();
-  if (_screenSelectMonitors.length) _renderScreenSelect(_screenSelectMonitors);
-  else _renderSavedScreen(_savedScreen());
-  if (_contentKind) {
-    _renderContentLabels();
-    refreshContentList();
-  }
-  _renderOpenLyricsImport();
-  _renderBibleImport();
-  _renderContentEdit();
-  _renderReplaceConfirm();
-  _renderAvailableUpdate();
-}
+tauriEvent.listen('theme-changed', e => setTheme(e.payload.name, e.payload.theme));
 
 tauriEvent.listen('language-changed', e => {
   const lang = e.payload;
-  if (lang !== currentLang()) setLang(lang, _retranslateDynamic);
+  if (lang !== currentLang()) setLang(lang, _renderAvailableUpdate);
   else {
     applyI18n();
-    _retranslateDynamic();
+    _renderAvailableUpdate();
   }
 });
 
@@ -201,7 +178,7 @@ function openFeedback(kind) {
   _setFeedbackStatus('', '');
   _setFeedbackAttachError('');
   _renderFeedback();
-  _openModal(modal, message);
+  _openModal(modal, message, closeFeedback);
 }
 
 // « Signaler une erreur » sur un chant fourni avec Verso : la fenêtre
@@ -429,22 +406,11 @@ document.getElementById('fbMessage')?.addEventListener('keydown', e => {
 
 // ─── CYCLE D'OUVERTURE ──────────────────────────────────────────────────────
 
-let _preparePromise = null;
 function prepareForOpen() {
-  if (_preparePromise) return _preparePromise;
-  _preparePromise = (async () => {
-    applyI18n();
-    if (_pendingUpdate) _renderAvailableUpdate();
-    _syncLanguageSelect();
-    _syncLayoutSelects();
-    applySavedThemes();
-    _syncThemeSelects();
-    if (UTILITY_MODE === 'settings') await refreshScreenSelect();
-    if ((UTILITY_MODE === 'settings' || UTILITY_MODE === 'about') && !_updateChecked) {
-      checkUpdate(true);
-    }
-  })().finally(() => { _preparePromise = null; });
-  return _preparePromise;
+  applyI18n();
+  if (_pendingUpdate) _renderAvailableUpdate();
+  applySavedThemes();
+  if (UTILITY_MODE === 'about' && !_updateChecked) checkUpdate(true);
 }
 
 tauriEvent.listen('utility-opened', e => {
@@ -459,8 +425,6 @@ window.addEventListener('focus', () => {
 
 tauriEvent.listen('utility-closing', e => {
   if (e.payload !== UTILITY_MODE) return;
-  _closePopMenu(false);
-  closeContentManager();
   closeFeedback();
 });
 
@@ -469,17 +433,13 @@ document.addEventListener('click', e => {
   if (!el) return;
   const fn = window[el.dataset.action];
   if (typeof fn !== 'function') return;
-  _actionTrigger = el;
-  try {
+  runAction(el, () => {
     if (el.dataset.arg !== undefined) fn(el.dataset.arg);
     else fn();
-  } finally { _actionTrigger = null; }
+  });
 });
 
 (async function initializeUtility() {
-  _syncLanguageSelect();
-  _syncLayoutSelects();
-  _renderSavedScreen(_savedScreen());
   const year = document.getElementById('aboutYear');
   if (year) year.textContent = new Date().getFullYear();
   const version = document.getElementById('aboutVersion');

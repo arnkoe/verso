@@ -988,7 +988,6 @@ fn build_app_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
 
 #[derive(Clone, Copy)]
 enum AuxiliaryKind {
-    Settings,
     Shortcuts,
     About,
 }
@@ -996,7 +995,6 @@ enum AuxiliaryKind {
 impl AuxiliaryKind {
     fn from_mode(mode: &str) -> Option<Self> {
         match mode {
-            "settings" => Some(Self::Settings),
             "shortcuts" => Some(Self::Shortcuts),
             "about" => Some(Self::About),
             _ => None,
@@ -1005,7 +1003,6 @@ impl AuxiliaryKind {
 
     fn mode(self) -> &'static str {
         match self {
-            Self::Settings => "settings",
             Self::Shortcuts => "shortcuts",
             Self::About => "about",
         }
@@ -1023,14 +1020,6 @@ struct AuxiliarySpec {
 
 fn auxiliary_spec(kind: AuxiliaryKind, french: bool) -> AuxiliarySpec {
     match kind {
-        AuxiliaryKind::Settings => AuxiliarySpec {
-            title: if french { "Réglages" } else { "Settings" },
-            width: 680.0,
-            height: 720.0,
-            min_width: 560.0,
-            min_height: 520.0,
-            resizable: true,
-        },
         AuxiliaryKind::Shortcuts => AuxiliarySpec {
             title: if french {
                 "Raccourcis clavier"
@@ -1121,13 +1110,6 @@ fn warm_auxiliary_window(app: AppHandle, mode: String) -> Result<(), String> {
     }
 }
 
-#[tauri::command]
-fn show_auxiliary_window(app: AppHandle, mode: String) -> Result<(), String> {
-    let kind = AuxiliaryKind::from_mode(&mode)
-        .ok_or_else(|| format!("Fenêtre utilitaire inconnue : {mode}"))?;
-    open_auxiliary_window(&app, kind).map_err(|e| e.to_string())
-}
-
 /// Ouvre le formulaire de signalement (fenêtre « À propos ») pour un chant. La
 /// référence attend ici que la fenêtre la demande : créée à l'instant (toujours
 /// le cas sous Windows), elle manquerait un événement émis tout de suite.
@@ -1151,6 +1133,17 @@ fn open_auxiliary_window(app: &AppHandle, kind: AuxiliaryKind) -> tauri::Result<
     window.show()?;
     window.unminimize()?;
     window.set_focus()?;
+    Ok(())
+}
+
+/// Ouvre les Réglages, une modale de la fenêtre opérateur : celle-ci passe au
+/// premier plan et sa page fait le reste (voir settings.js).
+fn open_settings(app: &AppHandle) -> tauri::Result<()> {
+    if let Some(window) = app.get_webview_window("operator") {
+        window.emit("open-settings", ())?;
+        window.unminimize()?;
+        window.set_focus()?;
+    }
     Ok(())
 }
 
@@ -1356,11 +1349,6 @@ fn set_menu_language(
         }
     }
 
-    if let Some(window) = app.get_webview_window("settings") {
-        window
-            .set_title(if french { "Réglages" } else { "Settings" })
-            .map_err(|e| e.to_string())?;
-    }
     if let Some(window) = app.get_webview_window("shortcuts") {
         window
             .set_title(shortcuts_text)
@@ -1389,7 +1377,7 @@ pub fn run() {
         .menu(build_app_menu)
         .on_menu_event(|app, event| {
             if event.id() == MENU_SETTINGS {
-                let _ = open_auxiliary_window(app, AuxiliaryKind::Settings);
+                let _ = open_settings(app);
             } else if event.id() == MENU_SHORTCUTS {
                 let _ = open_auxiliary_window(app, AuxiliaryKind::Shortcuts);
             } else if event.id() == MENU_ABOUT || event.id() == MENU_ABOUT_HELP {
@@ -1445,7 +1433,6 @@ pub fn run() {
             store_managed_updates,
             set_menu_language,
             warm_auxiliary_window,
-            show_auxiliary_window,
         ])
         // Hors Windows, les fenêtres utilitaires restent chargées quand
         // l'utilisateur les ferme : une réouverture n'est alors qu'un show().
@@ -1457,12 +1444,12 @@ pub fn run() {
             }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 if window.label() == "operator" {
-                    for label in ["projection", "settings", "shortcuts", "about"] {
+                    for label in ["projection", "shortcuts", "about"] {
                         if let Some(other) = window.app_handle().get_webview_window(label) {
                             let _ = other.destroy();
                         }
                     }
-                } else if matches!(window.label(), "settings" | "shortcuts" | "about") {
+                } else if matches!(window.label(), "shortcuts" | "about") {
                     // WebView2 supporte mal le couple prevent_close + hide
                     // depuis le callback de fermeture : la fenêtre peut rester
                     // blanche puis faire tomber l'application. Sous Windows on

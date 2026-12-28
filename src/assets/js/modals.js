@@ -2,19 +2,36 @@
  * modals.js - pile des modales, partagée par la fenêtre opérateur et les
  * fenêtres utilitaires : focus, Tab, Échap et clic sur le voile.
  *
- * Chargé après utils.js, avant les scripts qui ouvrent des modales.
+ * Chargé après utils.js et avant les scripts qui ouvrent des modales : ses
+ * écouteurs doivent passer avant les leurs.
  */
 
-// ─── MODALES : FOCUS ────────────────────────────────────────────────────────
-
-// Modales ouvertes, la plus haute en dernier : { modal, opener }. `opener` est le
-// bouton qui l'a ouverte, à qui la fermeture rend le focus. On retient le bouton
-// cliqué (_actionTrigger) : sur macOS, un clic ne donne pas le focus à un bouton.
+// Modales ouvertes, la plus haute en dernier : { modal, close, opener }. `close`
+// est la fonction appelée par Échap et par un clic sur le voile ; elle peut
+// refuser (ajout en cours). `opener` est l'élément à qui la fermeture rend le
+// focus : le bouton cliqué, retenu par runAction() car sur macOS un clic ne donne
+// pas le focus à un bouton, sinon l'élément qui l'avait à l'ouverture.
 const _modalStack = [];
 let _actionTrigger = null;
 
-function _openModal(modal, focusEl, opener = _actionTrigger || document.activeElement) {
-  if (!_modalStack.some(m => m.modal === modal)) _modalStack.push({ modal, opener });
+/** Exécute l'action d'un clic en retenant le bouton `el` qui l'a déclenchée. */
+function runAction(el, run) {
+  _actionTrigger = el;
+  try { run(); }
+  finally { _actionTrigger = null; }
+}
+
+/** Vrai tant qu'une modale est ouverte : les raccourcis de l'opérateur sont inactifs. */
+function modalOpen() {
+  return _modalStack.length > 0;
+}
+
+function _topModal() {
+  return _modalStack[_modalStack.length - 1];
+}
+
+function _openModal(modal, focusEl, close, opener = _actionTrigger || document.activeElement) {
+  if (!_modalStack.some(m => m.modal === modal)) _modalStack.push({ modal, close, opener });
   modal.hidden = false;
   focusEl?.focus();
 }
@@ -24,33 +41,30 @@ function _closeModal(modal) {
   if (i < 0) return;
   const top = i === _modalStack.length - 1;
   const [{ opener }] = _modalStack.splice(i, 1);
+  // Un champ masqué peut rester l'élément actif, et capter alors les touches.
+  if (modal.contains(document.activeElement)) document.activeElement.blur();
   modal.hidden = true;
   if (top) opener?.focus();
 }
+
+const _MODAL_CONTROLS = 'button, input, textarea, select, a[href]';
 
 // Un bouton désactivé pendant l'attente, ou un champ qui vient d'être masqué,
 // perd le focus : on le remet dans la modale.
 function _restoreModalFocus(modal, el) {
   const active = document.activeElement;
-  if (!modal.hidden && !(modal.contains(active) && active.getClientRects().length)) el.focus();
-}
-
-// Boîte de fichiers du système (`null` si elle est annulée). Sur macOS, sa
-// fermeture ne rend pas le focus au bouton `btn` qui l'a ouverte.
-async function _systemDialog(open, btn) {
-  try { return await open(); }
-  catch (_) { return null; }
-  finally { _restoreModalFocus(btn.closest('.content-modal'), btn); }
+  const kept = modal.contains(active) && active.matches(_MODAL_CONTROLS) && active.getClientRects().length;
+  if (!modal.hidden && !kept) el.focus();
 }
 
 // Tab et Maj+Tab bouclent dans la modale la plus haute. Tout le parcours est
 // géré ici : sur macOS, Tab saute les boutons par défaut.
 document.addEventListener('keydown', e => {
   if (e.key !== 'Tab' || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey) return;
-  const modal = _modalStack[_modalStack.length - 1]?.modal;
+  const modal = _topModal()?.modal;
   if (!modal) return;
   e.preventDefault();
-  const items = [...modal.querySelectorAll('button, input, textarea, select, a[href]')]
+  const items = [...modal.querySelectorAll(_MODAL_CONTROLS)]
     .filter(el => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length);
   if (!items.length) return;
   const i = items.indexOf(document.activeElement);
@@ -58,56 +72,19 @@ document.addEventListener('keydown', e => {
   items[next].focus();
 });
 
+// Échap ferme la modale la plus haute, et elle seule.
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || !modalOpen()) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  _topModal().close();
+});
+
 // Ne ferme une modale que si le clic a commencé ET fini sur le fond : un
 // glisser depuis l'intérieur (sélection de texte…) relâché dehors ne compte pas.
 let _backdropPressTarget = null;
 document.addEventListener('mousedown', e => { _backdropPressTarget = e.target; }, true);
-
 document.addEventListener('click', e => {
-  if (e.target !== _backdropPressTarget) return;
-  if (e.target.id === 'replaceModal') closeReplaceConfirm();
-  else if (e.target.id === 'olImportModal') closeOpenLyricsImport();
-  else if (e.target.id === 'zefImportModal') closeBibleImport();
-  else if (e.target.id === 'editModal') closeContentEdit();
-  else if (e.target.id === 'feedbackModal') closeFeedback();
-  else if (e.target.id === 'contentModal') closeContentManager();
-});
-
-document.addEventListener('keydown', e => {
-  if (e.key !== 'Escape') return;
-  if (_popMenu) {
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    _closePopMenu(true);
-    return;
-  }
-  const importModal = document.getElementById('olImportModal');
-  const bibleModal = document.getElementById('zefImportModal');
-  const modal = document.getElementById('contentModal');
-  const feedbackModal = document.getElementById('feedbackModal');
-  if (feedbackModal && !feedbackModal.hidden) {
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    closeFeedback();
-  } else if (_replaceConfirm) {
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    closeReplaceConfirm();
-  } else if (importModal && !importModal.hidden) {
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    closeOpenLyricsImport();
-  } else if (bibleModal && !bibleModal.hidden) {
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    closeBibleImport();
-  } else if (_contentEdit) {
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    closeContentEdit();
-  } else if (modal && !modal.hidden) {
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    closeContentManager();
-  }
+  const top = _topModal();
+  if (top && e.target === top.modal && e.target === _backdropPressTarget) top.close();
 });

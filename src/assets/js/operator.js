@@ -25,26 +25,6 @@ const state = {
 };
 let lastActiveProjection = null;
 
-// Le libellé du bouton « Ouvrir le dossier Verso » dépend de la plateforme :
-// « Finder » sur macOS, « explorateur » sur Windows. On remplace les clés i18n
-// des éléments concernés avant applyI18n() pour que les changements de langue
-// (qui réappliquent les clés) restent corrects.
-(function localizeOpenVersoButton() {
-  const isMac = /Mac/i.test(navigator.platform || navigator.userAgent || '');
-  const isWin = /Win/i.test(navigator.platform || navigator.userAgent || '');
-  if (!isMac && !isWin) return;
-  const label = document.getElementById('btnOpenVersoDirLabel');
-  const btn = document.getElementById('btnOpenVersoDir');
-  if (label) {
-    label.dataset.i18n = isMac ? 'settings.openInFinder' : 'settings.openInExplorer';
-  }
-  if (btn) {
-    btn.dataset.i18nTitle = isMac
-      ? 'settings.openVersoFinderTitle'
-      : 'settings.openVersoExplorerTitle';
-  }
-})();
-
 // Traduit l'interface statique selon la langue stockée (anglais par défaut),
 // avant que le reste du script ne peuple les listes dynamiques.
 applyI18n();
@@ -129,42 +109,6 @@ tauriEvent.listen('projection-update', e => {
   if (JSON.stringify(e.payload) === JSON.stringify(state.projection)) return;
   applyProjectionState(e.payload);
 });
-
-// Les réglages vivent dans des WebViews légers et persistants. Leurs mutations
-// sont diffusées explicitement afin que l'opérateur ne dépende pas d'un partage
-// implicite de l'état JavaScript entre fenêtres.
-tauriEvent.listen('language-changed', e => {
-  if (e.payload !== currentLang()) setLang(e.payload, _retranslateDynamic);
-});
-tauriEvent.listen('theme-changed', e => setTheme(e.payload.name, e.payload.theme));
-tauriEvent.listen('content-changed', e => {
-  const { kind, renamed } = e.payload;
-  if (renamed) _applyRenamedCode(kind, renamed);
-  _reloadMainAfterContent(kind);
-});
-tauriEvent.listen('projection-screen-changed', e => {
-  try { localStorage.setItem(PROJ_SCREEN_KEY, JSON.stringify(e.payload)); } catch (_) {}
-  _updateMonitorScreen(e.payload);
-});
-tauriEvent.listen('projection-layout-changed', applyProjectionLayout);
-
-// ─── MISES À JOUR ───────────────────────────────────────────────────────────
-
-async function checkUpdateOnStartup() {
-  try {
-    const update = await apiCheckUpdate();
-    const link = document.getElementById('emptyStateUpdate');
-    if (link) link.hidden = !update;
-  } catch (err) {
-    // Une indisponibilité réseau ne doit jamais perturber l'utilisation de
-    // l'opérateur ni être présentée comme une version à jour.
-    console.warn('Update check failed:', err);
-  }
-}
-
-async function openUpdateSettings() {
-  try { await apiShowAuxiliaryWindow('settings'); } catch (_) {}
-}
 
 // ─── TABS ───────────────────────────────────────────────────────────────────
 
@@ -1244,7 +1188,7 @@ async function importMedia(paths) {
 
 try {
   window.__TAURI__.webview.getCurrentWebview().onDragDropEvent(e => {
-    if (e.payload.type === 'drop') importMedia(e.payload.paths);
+    if (e.payload.type === 'drop' && !modalOpen()) importMedia(e.payload.paths);
   }).catch(err => console.warn('Drag and drop unavailable:', err));
 } catch (err) {
   console.warn('Drag and drop unavailable:', err);
@@ -1561,11 +1505,12 @@ function tabSearchInput(tab) {
 // Tab / Maj+Tab fait défiler les onglets dans l'ordre visuel, y compris depuis un
 // champ de saisie. C'est intercepté globalement (la navigation Tab entre champs
 // est donc neutralisée dans la fenêtre opérateur, qui se pilote au clavier via
-// les champs de recherche et les flèches).
+// les champs de recherche et les flèches). Tant qu'une modale est ouverte, aucun de
+// ces raccourcis n'agit : Tab circule alors dans la modale (voir modals.js).
 const TAB_ORDER = ['cantiques', 'bible', 'pdf', 'images'];
 
 document.addEventListener('keydown', e => {
-  if (e.key !== 'Tab' || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (modalOpen() || e.key !== 'Tab' || e.metaKey || e.ctrlKey || e.altKey) return;
   e.preventDefault();
   const i = TAB_ORDER.indexOf(state.activeTab);
   const next = (i + (e.shiftKey ? -1 : 1) + TAB_ORDER.length) % TAB_ORDER.length;
@@ -1579,6 +1524,14 @@ document.addEventListener('keydown', e => {
 document.addEventListener('keydown', e => {
   if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
   const key = e.key.toLowerCase();
+  // Sous une modale, ces touches ne changent pas la projection ; elles ne doivent
+  // pas non plus ouvrir l'impression ou la recherche de la WebView. Cmd/Ctrl+W
+  // ferme la modale, et non la fenêtre, qui emporterait la projection.
+  if (modalOpen()) {
+    if (['p', 'm', 'f', 'w'].includes(key)) e.preventDefault();
+    if (key === 'w') _topModal().close();
+    return;
+  }
   if (key !== 'p' && key !== 'm' && key !== 'f') return;
   if (key === 'f') {
     const input = tabSearchInput(state.activeTab);
@@ -1594,6 +1547,8 @@ document.addEventListener('keydown', e => {
 }, true);
 
 document.addEventListener('keydown', e => {
+  if (modalOpen()) return;
+
   if (e.key === 'Escape' && e.target.tagName !== 'TEXTAREA' && !e.isComposing) {
     if (browseBack()) e.preventDefault();
     return;
@@ -1802,10 +1757,9 @@ function _savedScreen() {
 function _saveScreen(m) {
   localStorage.setItem(PROJ_SCREEN_KEY, JSON.stringify(m));
   apiSaveSettings({ projection_screen: m });
-  _updateMonitorScreen(m);
 }
 
-// Libellé d'un écran, identique dans le sélecteur et dans le retour projection.
+// Libellé d'un écran, identique dans les Réglages et dans la modale de choix.
 // `index` (optionnel) sert au fallback « Écran N » quand l'OS ne fournit pas de nom.
 function _screenLabel(m, index) {
   if (m.name) return m.name;
@@ -1814,77 +1768,6 @@ function _screenLabel(m, index) {
   if (index != null) return t('screen.numbered', { n: index + 1 });
   return (!m.x && !m.y) ? t('screen.main') : t('screen.numbered', { n: `${m.width}×${m.height}` });
 }
-
-function _updateMonitorScreen(m) {
-  const select = document.getElementById('screenSelect');
-  if (!select) return;
-  if (_screenSelectMonitors.length) {
-    _renderScreenSelect(_screenSelectMonitors);
-    return;
-  }
-
-  const option = document.createElement('option');
-  option.value = '';
-  option.textContent = m ? (m.label || _screenLabel(m)) : t('screen.none');
-  select.replaceChildren(option);
-}
-
-let _screenSelectMonitors = [];
-
-function _renderScreenSelect(monitors) {
-  const select = document.getElementById('screenSelect');
-  if (!select) return;
-  const saved = _savedScreen();
-  _screenSelectMonitors = monitors;
-  select.replaceChildren();
-
-  let selectedIndex = -1;
-
-  monitors.forEach((m, i) => {
-    const label = _screenLabel(m, i);
-    const primary = m.is_primary ? t('screen.primary') : '';
-    const selected = saved && m.x === saved.x && m.y === saved.y
-      && m.width === saved.width && m.height === saved.height;
-    const option = document.createElement('option');
-    option.value = String(i);
-    option.textContent = `${label}${primary}`;
-    option.title = `${m.width}×${m.height} - ${t('screen.position')} ${m.x},${m.y}`;
-    select.appendChild(option);
-    if (selected) selectedIndex = i;
-  });
-
-  if (selectedIndex >= 0) {
-    select.value = String(selectedIndex);
-  } else {
-    const placeholder = document.createElement('option');
-    placeholder.value = '';
-    placeholder.textContent = t('screen.none');
-    placeholder.disabled = true;
-    select.prepend(placeholder);
-    select.value = '';
-  }
-}
-
-async function _refreshScreenSelect() {
-  try {
-    const monitors = await apiListMonitors();
-    _renderScreenSelect(monitors);
-  } catch (_) {
-    _screenSelectMonitors = [];
-    _updateMonitorScreen(_savedScreen());
-  }
-}
-
-function selectProjectionScreen(index) {
-  const i = Number(index);
-  const monitor = _screenSelectMonitors[i];
-  if (!monitor) return;
-  _saveScreen({ ...monitor, label: _screenLabel(monitor, i) });
-}
-
-document.getElementById('screenSelect')?.addEventListener('change', e => {
-  selectProjectionScreen(e.currentTarget.value);
-});
 
 async function openProjection() {
   if (_openingProjection) return;
@@ -1980,7 +1863,7 @@ function _askScreenChoice(monitors) {
       const label = _screenLabel(m, i);
       const primary = m.is_primary ? t('screen.primary') : '';
       btn.innerHTML = `<strong>${esc(label)}${esc(primary)}</strong><span class="screen-modal__item-meta">${m.width}×${m.height} - ${esc(t('screen.position'))} ${m.x},${m.y}</span>`;
-      // Mémorise le libellé exact pour le retour projection (_updateMonitorScreen).
+      // Mémorise le libellé exact, réaffiché dans les Réglages.
       btn.onclick = () => finish({ ...m, label });
       list.appendChild(btn);
     });
@@ -2003,12 +1886,11 @@ window.addEventListener('focus', () => {
 (async function _initProjectionUI() {
   await _settingsReady;
   const saved = _savedScreen();
-  // Affiche d'abord la valeur stockée (instantané), puis la réconcilie avec la
-  // liste live : un écran sauvegardé par une ancienne version peut contenir un
-  // nom obsolète ("Monitor #<N>") que le back-end sait désormais résoudre en nom
-  // lisible. Un vrai nom n'est jamais remplacé : un autre écran peut occuper la
-  // même position que le projecteur mémorisé.
-  _updateMonitorScreen(saved);
+  // Réconcilie la valeur stockée avec les écrans branchés : un écran sauvegardé
+  // par une ancienne version peut contenir un nom obsolète ("Monitor #<N>") que
+  // le back-end sait désormais résoudre en nom lisible. Un vrai nom n'est jamais
+  // remplacé : un autre écran peut occuper la même position que le projecteur
+  // mémorisé.
   if (!saved || (saved.name && !isRawMonitorName(saved.name))) return;
   try {
     const live = findSavedMonitor(await apiListMonitors(), saved);
@@ -2034,7 +1916,13 @@ window.addEventListener('focus', () => {
   } catch (_) {}
 })();
 
-// Les fenêtres utilitaires notifient l'opérateur après une mutation de contenu.
+// Contenus modifiés dans les Réglages. `renamed` : { from, to }, codes d'un recueil
+// ou d'une Bible renommés.
+function applyContentChange(kind, renamed = null) {
+  if (renamed) _applyRenamedCode(kind, renamed);
+  _reloadMainAfterContent(kind);
+}
+
 // Seul le cache concerné est invalidé ou relu.
 function _reloadMainAfterContent(kind) {
   if (kind === 'songbooks') {
@@ -2067,7 +1955,6 @@ function _applyRenamedCode(kind, { from, to }) {
 function _retranslateDynamic() {
   if (state.song) renderVerseList();
   if (state.bible?.verses?.length) renderBibleTranslations();
-  _updateMonitorScreen(_savedScreen());
 }
 
 // ─── SYNCHRONISATION DES RECUEILS (superutilisateurs) ──────────────────────────
@@ -2209,12 +2096,14 @@ _scheduleOnLaunch(_updateLibraryOnLaunch);
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-action]');
   if (!el) return;
-  const action = el.dataset.action;
-  const fn = window[action];
-  if (typeof fn !== 'function') return;
+  const fn = window[el.dataset.action];
+  if (typeof fn === 'function') runAction(el, () => _dispatchAction(el, fn));
+});
+
+function _dispatchAction(el, fn) {
   const d = el.dataset;
 
-  switch (action) {
+  switch (d.action) {
     // Cette fonction attend l'élément cliqué en premier argument.
     case 'selectBibleCode':
       fn(el, d.arg);
@@ -2238,10 +2127,10 @@ document.addEventListener('click', e => {
       else if (d.arg !== undefined) fn(d.arg);
       else fn();
   }
-});
+}
 
-// Prépare les trois petites fenêtres une par une, lorsque le navigateur est au
-// repos. Le lancement de l'opérateur reste prioritaire et chaque ouverture de
+// Prépare les deux petites fenêtres (Raccourcis, À propos) une par une, lorsque
+// le navigateur est au repos. Le lancement de l'opérateur reste prioritaire et chaque ouverture de
 // menu devient ensuite un simple affichage de fenêtre déjà chargée.
 function _scheduleAuxiliaryWarmup(modes, index = 0) {
   if (index >= modes.length) return;
@@ -2256,8 +2145,8 @@ function _scheduleAuxiliaryWarmup(modes, index = 0) {
 // La vérification ne dépend pas de l'événement `load` : celui-ci attend toutes
 // les ressources de la page et peut retarder indéfiniment l'indicateur. Le DOM
 // utile est déjà prêt puisque ce script est chargé à la fin de <body>.
-checkUpdateOnStartup();
+checkUpdate(true);
 
 window.addEventListener('load', () => {
-  setTimeout(() => _scheduleAuxiliaryWarmup(['settings', 'shortcuts', 'about']), 500);
+  setTimeout(() => _scheduleAuxiliaryWarmup(['shortcuts', 'about']), 500);
 }, { once: true });

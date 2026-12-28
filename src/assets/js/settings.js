@@ -1,8 +1,95 @@
 /**
- * settings.js - Réglages : écran et disposition de la projection, thèmes,
- * langue, contenus (recueils, Bibles, PDF, images) et dossier Verso.
+ * settings.js - Réglages : modale à rubriques de la fenêtre opérateur (langue,
+ * thèmes, dossier Verso, mises à jour, projection et contenus).
+ *
+ * Chargé avant operator.js, dont il n'utilise les fonctions qu'une fois la page
+ * prête. openSettings() est le seul point d'entrée.
  */
 
+// Rubriques et clé de leur titre, dans l'ordre de la sidebar.
+const SETTINGS_SECTIONS = {
+  general:    'settings.general',
+  projection: 'settings.projectionTitle',
+  songbooks:  'settings.songbooks',
+  bibles:     'settings.bibles',
+  pdf:        'settings.pdfs',
+  images:     'settings.images',
+};
+
+/** Ouvre les Réglages sur une rubrique (Général par défaut). Déjà ouverts, ils
+ *  ne changent de rubrique que si elle est demandée et qu'aucune boîte ne les
+ *  recouvre. */
+function openSettings(section) {
+  const modal = document.getElementById('settingsModal');
+  if (!modal.hidden) {
+    if (section && _topModal().modal === modal) showSettingsSection(section);
+    return;
+  }
+  // Le choix de l'écran, au lancement d'une projection, attend sa réponse.
+  if (document.querySelector('.screen-modal-overlay')) return;
+  _syncLanguageSelect();
+  _syncThemeSelects();
+  _syncLayoutSelects();
+  showSettingsSection(section);
+  _openModal(modal, document.getElementById('settingsDialog'), closeSettings);
+  // Aucun résultat encore : la vérification du lancement a échoué (hors ligne).
+  if (!document.getElementById('settingsUpdateStatus').dataset.i18n) checkUpdate(true);
+}
+
+function closeSettings() {
+  _closePopMenu(false);
+  _contentKind = null;
+  _closeModal(document.getElementById('settingsModal'));
+}
+
+function showSettingsSection(name) {
+  const section = Object.hasOwn(SETTINGS_SECTIONS, name) ? name : 'general';
+  const content = Object.hasOwn(CONTENT_ADD_KEY, section);
+  _closePopMenu(false);
+  document.querySelectorAll('.settings-nav-item').forEach(item => {
+    const active = item.dataset.arg === section;
+    item.classList.toggle('active', active);
+    if (active) item.setAttribute('aria-current', 'page');
+    else item.removeAttribute('aria-current');
+  });
+  _setI18n('settingsPaneTitle', SETTINGS_SECTIONS[section]);
+  document.getElementById('settingsGeneral').hidden = section !== 'general';
+  document.getElementById('settingsProjection').hidden = section !== 'projection';
+  document.getElementById('settingsContent').hidden = !content;
+  document.getElementById('settingsBody').scrollTop = 0;
+  _contentKind = content ? section : null;
+  _setContentStatus('', '');
+  if (section === 'projection') {
+    _renderSavedScreen(_savedScreen());
+    refreshScreenSelect();
+  } else if (content) {
+    _setI18n('contentAddLabel', CONTENT_ADD_KEY[section]);
+    _fillContentList(_contentRows('', 'list.loading'));
+    refreshContentList();
+  }
+}
+
+// La clé reste sur l'élément : applyI18n le retraduit quand la langue change.
+function _setI18n(id, key) {
+  const el = document.getElementById(id);
+  el.dataset.i18n = key;
+  el.textContent = t(key);
+}
+
+// Menu « Réglages… » (voir lib.rs).
+tauriEvent.listen('open-settings', () => openSettings());
+
+// Un écran a pu être branché entre-temps.
+window.addEventListener('focus', () => {
+  if (modalOpen() && !document.getElementById('settingsProjection').hidden) refreshScreenSelect();
+});
+
+apiAppVersion()
+  .then(version => { document.getElementById('settingsVersion').textContent = version; })
+  .catch(() => {});
+
+// « Finder » sur macOS, « explorateur » sur Windows : les clés sont remplacées
+// avant le premier applyI18n() (operator.js).
 function localizeOpenVersoButton() {
   const isMac = /Mac/i.test(navigator.platform || navigator.userAgent || '');
   const isWin = /Win/i.test(navigator.platform || navigator.userAgent || '');
@@ -16,6 +103,7 @@ function localizeOpenVersoButton() {
       : 'settings.openVersoExplorerTitle';
   }
 }
+localizeOpenVersoButton();
 
 // ─── MENUS ──────────────────────────────────────────────────────────────────
 
@@ -83,6 +171,15 @@ document.addEventListener('mousedown', e => {
   if (!_popMenu) return;
   if (_popMenu.el.contains(e.target) || _popMenu.trigger.contains(e.target)) return;
   _closePopMenu(false);
+  // Ce clic ferme le menu, pas en plus la modale s'il tombe sur le voile.
+  _backdropPressTarget = null;
+}, true);
+// Échap ferme le menu avant la modale qui le porte.
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || !_popMenu) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  _closePopMenu(true);
 }, true);
 document.addEventListener('scroll', e => {
   if (_popMenu && !_popMenu.el.contains(e.target)) _closePopMenu(false);
@@ -129,22 +226,8 @@ document.querySelectorAll('.settings-select').forEach(select => {
 
 // ─── ÉCRAN DE PROJECTION ────────────────────────────────────────────────────
 
-const PROJ_SCREEN_KEY = 'verso.projectionMonitor';
+// _savedScreen, _screenLabel et _saveScreen : voir operator.js.
 let _screenSelectMonitors = [];
-
-function _savedScreen() {
-  try { return JSON.parse(localStorage.getItem(PROJ_SCREEN_KEY) || 'null'); }
-  catch (_) { return null; }
-}
-
-function _screenLabel(m, index) {
-  if (m.name) return m.name;
-  if (m.is_internal) return t('screen.builtin');
-  if (index != null) return t('screen.numbered', { n: index + 1 });
-  return (!m.x && !m.y)
-    ? t('screen.main')
-    : t('screen.numbered', { n: `${m.width}×${m.height}` });
-}
 
 function _renderSavedScreen(m) {
   const select = document.getElementById('screenSelect');
@@ -190,7 +273,6 @@ function _renderScreenSelect(monitors) {
 }
 
 async function refreshScreenSelect() {
-  if (UTILITY_MODE !== 'settings') return;
   try {
     _renderScreenSelect(await apiListMonitors());
   } catch (_) {
@@ -199,14 +281,11 @@ async function refreshScreenSelect() {
   }
 }
 
-async function selectProjectionScreen(index) {
+function selectProjectionScreen(index) {
   const i = Number(index);
   const monitor = _screenSelectMonitors[i];
   if (!monitor) return;
-  const saved = { ...monitor, label: _screenLabel(monitor, i) };
-  localStorage.setItem(PROJ_SCREEN_KEY, JSON.stringify(saved));
-  await apiSaveSettings({ projection_screen: saved });
-  await tauriEvent.emit('projection-screen-changed', saved);
+  _saveScreen({ ...monitor, label: _screenLabel(monitor, i) });
 }
 
 document.getElementById('screenSelect')?.addEventListener('change', e => {
@@ -231,6 +310,7 @@ for (const [name, id] of Object.entries(LAYOUT_SELECTS)) {
   document.getElementById(id)?.addEventListener('change', async e => {
     const value = e.currentTarget.value;
     try { localStorage.setItem(PROJECTION_LAYOUT[name].key, value); } catch (_) {}
+    applyProjectionLayout();
     await apiSaveSettings({ [name]: value });
     await tauriEvent.emit('projection-layout-changed');
   });
@@ -273,21 +353,22 @@ document.getElementById('langSelect')?.addEventListener('change', e => {
   apiSetMenuLanguage(lang).catch(() => {});
 });
 
+// Boîte de fichiers du système (`null` si elle est annulée). Sur macOS, sa
+// fermeture ne rend pas le focus au bouton `btn` qui l'a ouverte.
+async function _systemDialog(open, btn) {
+  try { return await open(); }
+  catch (_) { return null; }
+  finally { _restoreModalFocus(btn.closest('.content-modal'), btn); }
+}
+
 // ─── GESTION DES CONTENUS ───────────────────────────────────────────────────
 
-const CONTENT_KINDS = ['songbooks', 'bibles', 'pdf', 'images'];
 const CONTENT_FILTERS = {
   // Recueils : la boîte d'import a son propre filtre (Verso et OpenLyrics).
   // Bibles : format Verso (.vbible, ou .json d'avant ce format) ou Zefania XML.
   bibles:    { name: 'Verso, Zefania XML', extensions: ['vbible', 'json', 'xml'] },
   pdf:       { name: 'PDF', extensions: ['pdf'] },
   images:    { name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp'] },
-};
-const CONTENT_TITLE_KEY = {
-  songbooks: 'settings.songbooks',
-  bibles:    'settings.bibles',
-  pdf:       'settings.pdfs',
-  images:    'settings.images',
 };
 const CONTENT_ADD_KEY = {
   songbooks: 'settings.addSongbook',
@@ -296,68 +377,46 @@ const CONTENT_ADD_KEY = {
   images:    'settings.addImages',
 };
 
-let _contentKind = null;
+let _contentKind = null; // rubrique de contenus affichée, ou null
 let _contentItems = []; // derniers contenus listés (voir `list_content`)
 
-// Titre de la modale et libellé du bouton d'ajout, selon le type de contenu.
-function _renderContentLabels() {
-  document.getElementById('contentModalTitle').textContent = t(CONTENT_TITLE_KEY[_contentKind]);
-  document.getElementById('contentAddLabel').textContent = t(CONTENT_ADD_KEY[_contentKind]);
-}
-
-function _setContentStatus(text, kind) {
+// Message au pied du volet. `contentKind` : type concerné par une opération qui a
+// pu durer ; le message est abandonné si une autre rubrique est affichée.
+function _setContentStatus(text, kind, contentKind = _contentKind) {
+  if (contentKind !== _contentKind) return;
   const el = document.getElementById('contentStatus');
-  if (!el) return;
   el.textContent = text || '';
   el.className = 'settings-update-status' + (kind ? ' ' + kind : '');
 }
 
-async function manageContent(kind) {
-  if (!CONTENT_KINDS.includes(kind)) return;
-  _contentKind = kind;
-  _renderContentLabels();
-  _setContentStatus('', '');
-  _fillContentList(_contentRows('', 'list.loading'));
-  _openModal(document.getElementById('contentModal'), document.getElementById('contentAddBtn'));
-  await refreshContentList();
-}
-
-function closeContentManager() {
-  _closePopMenu(false);
-  closeReplaceConfirm();
-  closeOpenLyricsImport();
-  closeBibleImport();
-  closeContentEdit();
-  const modal = document.getElementById('contentModal');
-  if (modal) _closeModal(modal);
-  _contentKind = null;
-}
-
-// Liste de la modale, ou message centré (clé i18n) si elle n'a aucune ligne.
+// Liste du volet, ou message centré (clé i18n) si elle n'a aucune ligne.
 function _contentRows(rows, emptyKey) {
   return `<ul class="content-mgr-list">${rows || `<li class="content-mgr-empty">${esc(t(emptyKey))}</li>`}</ul>`;
 }
 
-// Remplit la modale. `empty` : l'utilisateur n'a encore rien ajouté, le bouton
+// Remplit le volet. `empty` : l'utilisateur n'a encore rien ajouté, le bouton
 // d'ajout se centre alors sous le message.
 function _fillContentList(html, empty = false) {
-  const list = document.getElementById('contentModalList');
+  const list = document.getElementById('settingsContentList');
   list.toggleAttribute('data-empty', empty);
   list.innerHTML = html;
 }
 
 async function refreshContentList() {
   _closePopMenu(false);
-  if (!_contentKind) return;
+  const kind = _contentKind;
+  if (!kind) return;
   let items;
-  try {
-    items = _contentItems = await apiListContent(_contentKind);
-  } catch (_) {
+  try { items = await apiListContent(kind); }
+  catch (_) { items = null; }
+  if (kind !== _contentKind) return; // rubrique quittée entre-temps
+  if (!items) {
     _fillContentList(_contentRows('', 'settings.contentError'));
     return;
   }
-  const songbooks = _contentKind === 'songbooks';
-  const exportable = songbooks || _contentKind === 'bibles';
+  _contentItems = items;
+  const songbooks = kind === 'songbooks';
+  const exportable = songbooks || kind === 'bibles';
   const exportBtn = it => `<button class="hdr-btn content-mgr-export"
           aria-haspopup="menu" aria-expanded="false" data-export-file="${esc(it.filename)}"
           data-export-code="${esc(songbooks && it.code || '')}" data-export-label="${esc(it.label)}"
@@ -423,11 +482,6 @@ function _countMsg(key, count) {
   return count === 1 ? t(key + 'One') : t(key, { count: String(count) });
 }
 
-// `renamed` : { from, to }, codes d'un recueil ou d'une Bible modifiés.
-async function _notifyContentChanged(kind, renamed = null) {
-  await tauriEvent.emit('content-changed', { kind, renamed });
-}
-
 async function _importPaths(paths) {
   const kind = _contentKind;
   if (!kind || !paths?.length) return;
@@ -439,7 +493,7 @@ async function _importPaths(paths) {
   }
   if (ok) {
     await refreshContentList();
-    await _notifyContentChanged(kind);
+    applyContentChange(kind);
   }
   const refused = paths.length - ok;
   if (refused && ok) {
@@ -447,11 +501,11 @@ async function _importPaths(paths) {
       added: _countMsg('settings.partialAdded', ok),
       refused: _countMsg('settings.partialRefused', refused),
       err: lastErr,
-    }), 'error');
+    }), 'error', kind);
   } else if (refused) {
-    _setContentStatus(t('settings.importError', { err: lastErr }), 'error');
+    _setContentStatus(t('settings.importError', { err: lastErr }), 'error', kind);
   } else {
-    _setContentStatus(_countMsg('settings.imported', ok), 'ok');
+    _setContentStatus(_countMsg('settings.imported', ok), 'ok', kind);
   }
 }
 
@@ -478,11 +532,11 @@ async function _setContentVisible(box) {
     await apiSetContentVisible(box.dataset.showFile, visible);
   } catch (err) {
     box.checked = !visible;
-    _setContentStatus(t('common.error', { err: String(err) }), 'error');
+    _setContentStatus(t('common.error', { err: String(err) }), 'error', kind);
     return;
   }
-  _setContentStatus('', '');
-  await _notifyContentChanged(kind);
+  _setContentStatus('', '', kind);
+  applyContentChange(kind);
 }
 
 async function _deleteContent(filename) {
@@ -491,12 +545,12 @@ async function _deleteContent(filename) {
   try {
     await apiDeleteContent(kind, filename);
   } catch (err) {
-    _setContentStatus(t('settings.deleteError', { err: String(err) }), 'error');
+    _setContentStatus(t('settings.deleteError', { err: String(err) }), 'error', kind);
     return;
   }
   await refreshContentList();
-  await _notifyContentChanged(kind);
-  _setContentStatus('', '');
+  applyContentChange(kind);
+  _setContentStatus('', '', kind);
 }
 
 function _askDeleteConfirm(item, filename) {
@@ -525,13 +579,13 @@ function _confirmMatches(input) {
   return expected !== '' && input.value.trim().toLowerCase() === expected;
 }
 
-const _contentModalList = document.getElementById('contentModalList');
+const _contentList = document.getElementById('settingsContentList');
 
-_contentModalList?.addEventListener('change', e => {
+_contentList.addEventListener('change', e => {
   if (e.target.matches('[data-show-file]')) _setContentVisible(e.target);
 });
 
-_contentModalList?.addEventListener('click', e => {
+_contentList.addEventListener('click', e => {
   const cancel = e.target.closest('[data-confirm="cancel"]');
   if (cancel) { refreshContentList(); return; }
   const confirm = e.target.closest('[data-confirm="delete"]');
@@ -565,7 +619,7 @@ function _openContentEdit(btn) {
   _setContentStatus('', '');
   _setEditStatus('');
   _renderContentEdit();
-  _openModal(document.getElementById('editModal'), name, btn);
+  _openModal(document.getElementById('editModal'), name, closeContentEdit, btn);
   name.select();
 }
 
@@ -637,9 +691,9 @@ async function saveContentEdit() {
   closeContentEdit();
   await refreshContentList();
   // La liste a été réécrite : le focus revient au bouton de la même ligne.
-  _contentModalList.querySelector(`[data-edit-file="${CSS.escape(filename)}"]`)?.focus();
-  await _notifyContentChanged(kind, { from: item.code || '', to: code });
-  _setContentStatus(t(kind === 'bibles' ? 'edit.savedBible' : 'edit.savedSongbook'), 'ok');
+  _contentList.querySelector(`[data-edit-file="${CSS.escape(filename)}"]`)?.focus();
+  applyContentChange(kind, { from: item.code || '', to: code });
+  _setContentStatus(t(kind === 'bibles' ? 'edit.savedBible' : 'edit.savedSongbook'), 'ok', kind);
 }
 
 document.getElementById('editModal')?.addEventListener('input', () => {
@@ -670,8 +724,8 @@ const _EXPORT_MENU = {
 // Accroché à la modale, et non à la liste, qui défile et le couperait.
 function _openExportMenu(trigger) {
   const formats = _EXPORT_MENU[_contentKind];
-  const modal = document.getElementById('contentModal');
-  if (!formats || !modal) return;
+  const modal = document.getElementById('settingsModal');
+  if (!formats) return;
   _openPopMenu(trigger, {
     parent: modal,
     items: formats.map(([value, labelKey, descKey]) => ({
@@ -681,8 +735,8 @@ function _openExportMenu(trigger) {
   });
 }
 
-// Export : boîte d'enregistrement du système, puis une ligne dans le pied de
-// la modale. Format Verso : un fichier .vsongs (recueil) ou .vbible (Bible).
+// Export : boîte d'enregistrement du système, puis une ligne dans le pied du
+// volet. Format Verso : un fichier .vsongs (recueil) ou .vbible (Bible).
 // OpenLyrics : une archive .zip d'un fichier OpenLyrics par chant.
 // Zefania : un fichier .xml pour toute la Bible.
 const _EXPORT_FORMATS = {
@@ -709,20 +763,20 @@ async function _exportContent(btn, format) {
   try {
     if (format === 'openlyrics') {
       const count = await apiExportOpenLyrics(file, dest);
-      _setContentStatus(_countMsg('settings.exported', count), 'ok');
+      _setContentStatus(_countMsg('settings.exported', count), 'ok', kind);
     } else if (format === 'zefania') {
       await apiExportZefania(file, dest);
-      _setContentStatus(t('settings.exportedZefania'), 'ok');
+      _setContentStatus(t('settings.exportedZefania'), 'ok', kind);
     } else {
       await apiExportContent(kind, file, dest);
-      _setContentStatus(t('settings.exportedVerso'), 'ok');
+      _setContentStatus(t('settings.exportedVerso'), 'ok', kind);
     }
   } catch (err) {
-    _setContentStatus(t('settings.exportError', { err: String(err) }), 'error');
+    _setContentStatus(t('settings.exportError', { err: String(err) }), 'error', kind);
   } finally {
     btn.disabled = false;
     if (span) span.textContent = t(btn.dataset.labelKey);
-    _restoreModalFocus(document.getElementById('contentModal'), btn);
+    _restoreModalFocus(document.getElementById('settingsModal'), btn);
   }
 }
 
@@ -758,7 +812,7 @@ async function openOpenLyricsImport() {
   document.getElementById('olCode').value = '';
   _setOlStatus('', '');
   _renderOpenLyricsImport();
-  _openModal(modal, document.getElementById('olPickBtn'));
+  _openModal(modal, document.getElementById('olPickBtn'), closeOpenLyricsImport);
   try { _olImport.books = await apiListSongbooks(); } catch (_) { _olImport.books = []; }
   _renderOpenLyricsImport();
 }
@@ -883,13 +937,13 @@ async function runOpenLyricsImport() {
   let msg = _countMsg('openlyrics.imported', result.imported);
   if (result.ignored) msg += ' ' + _countMsg('openlyrics.ignored', result.ignored);
   await refreshContentList();
-  await _notifyContentChanged('songbooks');
-  _setContentStatus(msg, 'ok');
+  applyContentChange('songbooks');
+  _setContentStatus(msg, 'ok', 'songbooks');
 }
 
 // Recueil au format Verso, ajouté comme par l'ancien « Ajouter ». Si un recueil
 // de même code existe, rien n'est importé avant confirmation. En cas d'échec,
-// l'erreur reste dans la boîte ; sinon le bilan passe dans la modale « Recueils ».
+// l'erreur reste dans la boîte ; sinon le bilan passe au pied des Réglages.
 async function _runVersoSongbookImport(replace = false) {
   _olImport.busy = true;
   _setOlStatus('', '');
@@ -911,8 +965,8 @@ async function _runVersoSongbookImport(replace = false) {
   }
   closeOpenLyricsImport();
   await refreshContentList();
-  await _notifyContentChanged('songbooks');
-  _setContentStatus(t(replace ? 'openlyrics.replacedOne' : 'openlyrics.addedOne'), 'ok');
+  applyContentChange('songbooks');
+  _setContentStatus(t(replace ? 'openlyrics.replacedOne' : 'openlyrics.addedOne'), 'ok', 'songbooks');
 }
 
 // Confirmation avant de remplacer un recueil ou une Bible de même code, par-
@@ -925,7 +979,7 @@ function _openReplaceConfirm(kind, existing, onConfirm) {
   _renderReplaceConfirm();
   // La fermeture rend le focus au bouton « Ajouter » de la boîte d'import.
   const importBtn = document.getElementById(kind === 'bibles' ? 'zefImportBtn' : 'olImportBtn');
-  _openModal(document.getElementById('replaceModal'), document.getElementById('replaceCancelBtn'), importBtn);
+  _openModal(document.getElementById('replaceModal'), document.getElementById('replaceCancelBtn'), closeReplaceConfirm, importBtn);
 }
 
 function _renderReplaceConfirm() {
@@ -981,7 +1035,7 @@ async function openBibleImport() {
   document.getElementById('zefCode').value = '';
   _setZefStatus('', '');
   _renderBibleImport();
-  _openModal(modal, document.getElementById('zefPickBtn'));
+  _openModal(modal, document.getElementById('zefPickBtn'), closeBibleImport);
   try { _bibleImport.bibles = await apiListBibles(); } catch (_) { _bibleImport.bibles = []; }
   _renderBibleImport();
 }
@@ -1024,7 +1078,7 @@ async function pickBibleFiles() {
   if (readErr) _setZefStatus(t('zefania.readError', { err: readErr }), 'error');
 }
 
-// Ferme la boîte ; après un import réussi, bilan dans la modale « Bibles »
+// Ferme la boîte ; après un import réussi, bilan au pied des Réglages
 // (`replaced` : une Bible de même code vient d'être remplacée).
 async function _finishBibleImport(imported, replaced = false) {
   const modal = document.getElementById('zefImportModal');
@@ -1032,8 +1086,8 @@ async function _finishBibleImport(imported, replaced = false) {
   Object.assign(_bibleImport, { open: false, candidate: null, verso: '', reading: null });
   if (!imported) return;
   await refreshContentList();
-  await _notifyContentChanged('bibles');
-  _setContentStatus(t(replaced ? 'settings.replacedBiblesOne' : 'settings.importedBiblesOne'), 'ok');
+  applyContentChange('bibles');
+  _setContentStatus(t(replaced ? 'settings.replacedBiblesOne' : 'settings.importedBiblesOne'), 'ok', 'bibles');
 }
 
 function closeBibleImport() {
@@ -1136,14 +1190,14 @@ document.getElementById('zefImportModal')?.addEventListener('keydown', e => {
   }
 });
 
-_contentModalList?.addEventListener('input', e => {
+_contentList.addEventListener('input', e => {
   const input = e.target.closest('.content-mgr-confirm-input');
   if (!input) return;
   const btn = input.closest('.content-mgr-confirm')?.querySelector('[data-confirm="delete"]');
   if (btn) btn.disabled = !_confirmMatches(input);
 });
 
-_contentModalList?.addEventListener('keydown', e => {
+_contentList.addEventListener('keydown', e => {
   const input = e.target.closest('.content-mgr-confirm-input');
   if (!input) return;
   if (e.key === 'Enter' && _confirmMatches(input)) {
