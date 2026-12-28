@@ -1,5 +1,5 @@
 /**
- * projection-render.js — rendu partagé du contenu de projection (version Tauri).
+ * projection-render.js - rendu partagé du contenu de projection (version Tauri).
  *
  * Identique à la version web pour les chants/bible/logo. Les médias (PDF, image)
  * passent par `mediaUrl(kind, filename)` (asset:// Tauri) au lieu des URLs PHP.
@@ -38,10 +38,10 @@ function renderProjectionContent(state, container) {
         ? `<span class="reference-current">${esc(l)}</span>`
         : esc(l)
     ).join(' ');
-    const headerBase = [bookPart, state.title].filter(Boolean).map(esc).join(' — ');
+    const headerBase = [bookPart, state.title].filter(Boolean).map(esc).join(' - ');
     div.innerHTML = `
       <div class="verse-text"><div class="verse-inner">${esc(state.verseText || '')}</div></div>
-      <div class="reference">${headerBase}${headerBase ? ' — ' : ''}${labelsHtml}</div>
+      <div class="reference">${headerBase}${headerBase ? ' - ' : ''}${labelsHtml}</div>
       ${footer}`;
     container.appendChild(div);
     scheduleFit(div.querySelector('.verse-text'), div.querySelector('.verse-inner'), '--song-font-size');

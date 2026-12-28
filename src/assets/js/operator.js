@@ -1,5 +1,5 @@
 /**
- * operator.js — logique de l'opérateur (version Tauri).
+ * operator.js - logique de l'opérateur (version Tauri).
  *
  * Adapté de la version web : les appels API PHP sont remplacés par les helpers
  * de api.js (invoke), le BroadcastChannel par l'event Tauri "projection-update",
@@ -502,7 +502,7 @@ function projectVerse(i) {
     verseLabels: state.song.verses.map(v => verseShortLabel(v.type, v.number)),
     // Ligne de crédit : l'auteur, suivi du copyright quand il existe.
     copyright: [state.song.author, state.song.copyright]
-      .map(s => (s || '').trim()).filter(Boolean).join(' · '),
+      .map(s => (s || '').trim()).filter(Boolean).join(' - '),
   });
 }
 
@@ -919,7 +919,7 @@ async function fetchBibleChapter(ref, show = true) {
   const last  = data.verses[data.verses.length - 1];
   const title = first.verse === last.verse
     ? `${first.book} ${first.chapter}:${first.verse}`
-    : `${first.book} ${first.chapter}:${first.verse}–${last.verse}`;
+    : `${first.book} ${first.chapter}:${first.verse}-${last.verse}`;
   document.getElementById('bibleHeader').style.display = '';
   updateEmptyState();
   document.getElementById('bibleTitle').textContent = title;
@@ -1079,7 +1079,7 @@ async function renderPdfThumbnails(filename) {
         thumb.innerHTML = '';
         thumb.appendChild(canvas);
       } catch (e) {
-        thumb.innerHTML = '<div class="thumb-loading">—</div>';
+        thumb.innerHTML = '<div class="thumb-loading">-</div>';
       }
     }
     doc.destroy();
@@ -1715,7 +1715,7 @@ function textToVerses(text) {
 
 // Référence affichée dans l'en-tête, ex. « HEC 12 – Titre ».
 function songReference(song) {
-  const prefix = song.songbook_code && song.source_number ? `${song.songbook_code} ${song.source_number} – ` : '';
+  const prefix = song.songbook_code && song.source_number ? `${song.songbook_code} ${song.source_number} - ` : '';
   return prefix + song.title;
 }
 
@@ -1848,7 +1848,7 @@ function _renderScreenSelect(monitors) {
     const option = document.createElement('option');
     option.value = String(i);
     option.textContent = `${label}${primary}`;
-    option.title = `${m.width}×${m.height} — ${t('screen.position')} ${m.x},${m.y}`;
+    option.title = `${m.width}×${m.height} - ${t('screen.position')} ${m.x},${m.y}`;
     select.appendChild(option);
     if (selected) selectedIndex = i;
   });
@@ -1979,7 +1979,7 @@ function _askScreenChoice(monitors) {
       btn.className = 'screen-modal__item';
       const label = _screenLabel(m, i);
       const primary = m.is_primary ? t('screen.primary') : '';
-      btn.innerHTML = `<strong>${esc(label)}${esc(primary)}</strong><span class="screen-modal__item-meta">${m.width}×${m.height} — ${esc(t('screen.position'))} ${m.x},${m.y}</span>`;
+      btn.innerHTML = `<strong>${esc(label)}${esc(primary)}</strong><span class="screen-modal__item-meta">${m.width}×${m.height} - ${esc(t('screen.position'))} ${m.x},${m.y}</span>`;
       // Mémorise le libellé exact pour le retour projection (_updateMonitorScreen).
       btn.onclick = () => finish({ ...m, label });
       list.appendChild(btn);

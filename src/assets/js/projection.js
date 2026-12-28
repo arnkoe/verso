@@ -1,5 +1,5 @@
 /**
- * projection.js — logique de la fenêtre de projection.
+ * projection.js - logique de la fenêtre de projection.
  *
  * Externalisé depuis projection.html : la CSP du build (nonce injecté par Tauri)
  * bloque les scripts inline.

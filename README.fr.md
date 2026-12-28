@@ -264,7 +264,7 @@ Une traduction est un fichier `bible-<code>.json` rangé dans `bibles`. `<code>`
 {
   "bible_code": "S21",
   "bible_name": "Segond 21",
-  "bible_copyright": "Éditeur — Traduction, licence CC BY-NC-ND 4.0",
+  "bible_copyright": "Éditeur - Traduction, licence CC BY-NC-ND 4.0",
   "books": [
     {
       "name": "Genèse",

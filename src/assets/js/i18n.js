@@ -1,5 +1,5 @@
 /**
- * i18n.js — internationalisation des interfaces Verso (FR / EN).
+ * i18n.js - internationalisation des interfaces Verso (FR / EN).
  *
  * La langue est lue dans localStorage (clé LANG_KEY), copie du réglage enregistré
  * dans settings.json (voir api.js), et appliquée au DOM

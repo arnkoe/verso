@@ -1,5 +1,5 @@
 /**
- * utils.js — helpers partagés (tous les rôles).
+ * utils.js - helpers partagés (tous les rôles).
  * Chargé avant projection-render.js, operator.js.
  */
 

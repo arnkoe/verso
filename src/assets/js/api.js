@@ -1,5 +1,5 @@
 /**
- * api.js — couche d'accès aux données.
+ * api.js - couche d'accès aux données.
  *
  * Remplace les appels `fetch(../api/*.php)` de la version web par des commandes
  * Tauri (`invoke`). Expose les mêmes signatures logiques pour que operator.js et
