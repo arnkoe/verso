@@ -291,11 +291,12 @@ document.getElementById('screenSelect')?.addEventListener('change', e => {
   selectProjectionScreen(e.currentTarget.value);
 });
 
-// ─── DISPOSITION DU TEXTE PROJETÉ ───────────────────────────────────────────
+// ─── DISPOSITION ET POLICE DU TEXTE PROJETÉ ─────────────────────────────────
 
 const LAYOUT_SELECTS = {
   projection_align: 'projectionAlignSelect',
   projection_valign: 'projectionValignSelect',
+  projection_font: 'projectionFontSelect',
 };
 
 function _syncLayoutSelects() {
