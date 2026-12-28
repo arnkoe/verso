@@ -63,6 +63,9 @@ tauriEvent.listen('projection-update', e => applyState(e.payload));
 applyProjectionLayout();
 tauriEvent.listen('projection-layout-changed', applyProjectionLayout);
 
+// Thème de projection changé dans les Réglages, projection ouverte.
+tauriEvent.listen('theme-changed', e => setTheme(e.payload.name, e.payload.theme));
+
 // État initial : reprend le dernier état persisté.
 (async function _init() {
   try {

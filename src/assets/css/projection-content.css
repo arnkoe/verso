@@ -1,6 +1,20 @@
 /* ─── CONTENU DE PROJECTION (partagé entre projection.php, watch, operator) ── */
 /* Ne définit que les styles du contenu lui-même, pas le layout du conteneur.   */
 
+/* Couleurs du slide, communes à la fenêtre de projection et à l'aperçu opérateur.
+   Elles ne dépendent que du thème de projection (theme.js), jamais de celui de
+   l'opérateur. */
+:root {
+  --slide-bg: #fff;
+  --slide-ink: #000;
+  --slide-line: #ddd;  /* contour du slide dans la fenêtre de projection */
+}
+:root[data-projection-theme="dark"] {
+  --slide-bg: #000;
+  --slide-ink: #fff;
+  --slide-line: #222;
+}
+
 /* Tailles exprimées en unités de conteneur (cqh/cqw) : le rendu est calibré pour
    le plein écran de projection, et l'aperçu opérateur (conteneur plus petit avec
    container-type: size) en obtient automatiquement une version réduite à la même
@@ -76,14 +90,14 @@
   text-align: left;
   font-size: 5cqh;
   font-weight: 700;
-  color: #000;
+  color: var(--slide-ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 /* Pied de page de crédit : auteur du chant (author) ou crédit/licence de la
-   traduction (bible_copyright). En bas du slide, en noir, plus petit et moins
+   traduction (bible_copyright). En bas du slide, plus petit et moins
    gras que la référence. Deux lignes au maximum : au-delà, le texte est coupé
    par une ellipsis (line-clamp) plutôt que de manger la hauteur du slide. */
 .content-text .copyright {
@@ -93,7 +107,7 @@
   font-size: 3.5cqh;
   line-height: 1.25;
   font-weight: 400;
-  color: #000;
+  color: var(--slide-ink);
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;

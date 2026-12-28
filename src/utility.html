@@ -6,6 +6,7 @@
 <title>Verso</title>
 <link rel="icon" type="image/png" href="assets/logo.png">
 <script src="assets/js/platform.js"></script>
+<script src="assets/js/theme.js"></script>
 <link rel="stylesheet" href="assets/css/operator.css">
 <script src="assets/js/i18n.js"></script>
 </head>
@@ -102,6 +103,32 @@
                 <select class="settings-select" id="projectionValignSelect" data-i18n-aria-label="settings.projectionValign">
                   <option value="top" data-i18n="settings.valignTop">En haut</option>
                   <option value="center" data-i18n="settings.valignCenter">Au centre</option>
+                </select>
+              </div>
+            </div>
+          </section>
+
+          <section class="utility-section">
+            <h3 class="info-h" data-i18n="settings.themeTitle">Apparence</h3>
+            <div class="utility-group">
+              <div class="settings-row">
+                <div>
+                  <div class="settings-row-label" data-i18n="settings.operatorTheme">Thème de l'opérateur</div>
+                  <div class="settings-row-desc" data-i18n="settings.operatorThemeDesc">Fenêtre principale, Réglages, Raccourcis et À propos.</div>
+                </div>
+                <select class="settings-select" id="operatorThemeSelect" data-i18n-aria-label="settings.operatorTheme">
+                  <option value="light" data-i18n="settings.themeLight">Clair</option>
+                  <option value="dark" data-i18n="settings.themeDark">Sombre</option>
+                </select>
+              </div>
+              <div class="settings-row">
+                <div>
+                  <div class="settings-row-label" data-i18n="settings.projectionTheme">Thème de la projection</div>
+                  <div class="settings-row-desc" data-i18n="settings.projectionThemeDesc">Fond et texte des chants et des versets projetés.</div>
+                </div>
+                <select class="settings-select" id="projectionThemeSelect" data-i18n-aria-label="settings.projectionTheme">
+                  <option value="light" data-i18n="settings.themeLight">Clair</option>
+                  <option value="dark" data-i18n="settings.themeDark">Sombre</option>
                 </select>
               </div>
             </div>
