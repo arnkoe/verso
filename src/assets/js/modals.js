@@ -30,8 +30,15 @@ function _topModal() {
   return _modalStack[_modalStack.length - 1];
 }
 
+// Une seule modale porte `aria-modal` : avec deux à la fois, WebKit vide l'arbre
+// d'accessibilité de la page.
+function _markTopModal() {
+  for (const m of _modalStack) m.modal.setAttribute('aria-modal', String(m === _topModal()));
+}
+
 function _openModal(modal, focusEl, close, opener = _actionTrigger || document.activeElement) {
   if (!_modalStack.some(m => m.modal === modal)) _modalStack.push({ modal, close, opener });
+  _markTopModal();
   modal.hidden = false;
   focusEl?.focus();
 }
@@ -44,6 +51,7 @@ function _closeModal(modal) {
   // Un champ masqué peut rester l'élément actif, et capter alors les touches.
   if (modal.contains(document.activeElement)) document.activeElement.blur();
   modal.hidden = true;
+  _markTopModal();
   if (top) opener?.focus();
 }
 
