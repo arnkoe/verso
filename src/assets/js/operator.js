@@ -71,6 +71,8 @@ async function _restoreSettings() {
   const same = v => v;
   sync('projection_screen', 'verso.projectionMonitor', JSON.stringify, JSON.parse);
   sync('default_bible', 'verso.defaultBible', same, same);
+  for (const [name, { key }] of Object.entries(PROJECTION_LAYOUT)) sync(name, key, same, same);
+  applyProjectionLayout();
   // setLang met lui-même à jour la copie locale de la langue.
   if (SUPPORTED_LANGS.includes(stored.language)) {
     if (stored.language !== currentLang()) {
@@ -82,6 +84,7 @@ async function _restoreSettings() {
   }
   if (Object.keys(missing).length) await apiSaveSettings(missing);
 }
+applyProjectionLayout();
 const _settingsReady = _restoreSettings();
 
 // Indicateur « en projection » affiché sur l'item live d'une liste.
@@ -140,6 +143,7 @@ tauriEvent.listen('projection-screen-changed', e => {
   try { localStorage.setItem(PROJ_SCREEN_KEY, JSON.stringify(e.payload)); } catch (_) {}
   _updateMonitorScreen(e.payload);
 });
+tauriEvent.listen('projection-layout-changed', applyProjectionLayout);
 
 // ─── MISES À JOUR ───────────────────────────────────────────────────────────
 

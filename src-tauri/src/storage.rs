@@ -1400,7 +1400,13 @@ pub fn write_projection_state(app: &AppHandle, state: &serde_json::Value) -> Res
 type Settings = serde_json::Map<String, serde_json::Value>;
 
 /// Réglages que l'interface peut enregistrer dans `settings.json`.
-const SETTING_KEYS: &[&str] = &["projection_screen", "default_bible", "language"];
+const SETTING_KEYS: &[&str] = &[
+    "projection_screen",
+    "default_bible",
+    "language",
+    "projection_align",
+    "projection_valign",
+];
 
 fn settings_path(app: &AppHandle) -> PathBuf {
     data_dir(app).join("settings.json")
@@ -1487,6 +1493,13 @@ mod tests {
         merge_settings_file(&path, change(serde_json::json!({ "language": "fr" }))).unwrap();
         let settings = read_settings_file(&path).unwrap();
         assert_eq!(settings["default_bible"], "LSG");
+        assert_eq!(settings["language"], "fr");
+
+        let layout = serde_json::json!({ "projection_align": "center", "projection_valign": "center" });
+        merge_settings_file(&path, change(layout)).unwrap();
+        let settings = read_settings_file(&path).unwrap();
+        assert_eq!(settings["projection_align"], "center");
+        assert_eq!(settings["projection_valign"], "center");
         assert_eq!(settings["language"], "fr");
 
         assert!(merge_settings_file(&path, change(serde_json::json!({ "autre": 1 }))).is_err());

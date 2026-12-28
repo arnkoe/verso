@@ -58,6 +58,11 @@ window.addEventListener('keydown', e => {
 // Event Tauri émis par l'opérateur (remplace BroadcastChannel).
 tauriEvent.listen('projection-update', e => applyState(e.payload));
 
+// Disposition du texte : copie locale à l'ouverture, puis à chaque changement
+// fait dans les Réglages.
+applyProjectionLayout();
+tauriEvent.listen('projection-layout-changed', applyProjectionLayout);
+
 // État initial : reprend le dernier état persisté.
 (async function _init() {
   try {

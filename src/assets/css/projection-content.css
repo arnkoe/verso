@@ -17,8 +17,8 @@
   padding: 2cqh 2cqw;
 }
 
-/* Bloc texte : occupe tout l'espace au-dessus de la référence. Aligné à gauche
-   horizontalement, centré verticalement.
+/* Bloc texte : occupe tout l'espace entre la référence et le crédit. Aligné à
+   gauche et en haut par défaut (voir « Disposition » plus bas).
    Taille de base 6.48cqh = 70px sur un écran 1080p (proportionnelle à la hauteur). */
 .content-text .verse-text,
 .content-text .bible-text {
@@ -66,7 +66,7 @@
   width: 100%;
 }
 
-/* Référence (header) : en haut, alignée à gauche, grise à fort contraste, sur une
+/* Référence (header) : en haut, alignée à gauche par défaut, grise à fort contraste, sur une
    seule ligne. Taille FIXE 4.63cqh = 50px sur un écran 1080p, jamais ajustée par JS.
    `order: -1` la place avant le bloc texte dans le flex-column. */
 .content-text .reference {
@@ -106,6 +106,19 @@
    projection (nonce Tauri) bloque les attributs `style` inline. */
 .content-text .reference .reference-current {
   text-decoration: underline;
+}
+
+/* Disposition choisie dans les Réglages : attributs posés sur <html> par
+   applyProjectionLayout() (utils.js). Le centrage vertical se fait dans l'espace
+   laissé par la référence et le crédit. Sans effet sur la taille de police. */
+:root[data-slide-align="center"] .content-text :is(.verse-text, .bible-text, .reference, .copyright) {
+  text-align: center;
+}
+:root[data-slide-align="center"] .content-text :is(.verse-text, .bible-text) {
+  align-items: center;
+}
+:root[data-slide-valign="center"] .content-text :is(.verse-text, .bible-text) {
+  justify-content: center;
 }
 
 #screen.media-mode,

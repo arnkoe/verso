@@ -70,7 +70,7 @@ Il contient quatre dossiers :
 - **`pdf`** : les documents PDF à projeter.
 - **`images`** : les images à projeter.
 
-Il contient aussi le fichier **`settings.json`**, où Verso enregistre l'écran de projection, la Bible par défaut (la dernière choisie) et la langue. Ces réglages sont conservés lors des mises à jour.
+Il contient aussi le fichier **`settings.json`**, où Verso enregistre l'écran de projection, la Bible par défaut (la dernière choisie), la langue et la disposition du texte projeté. Ces réglages sont conservés lors des mises à jour.
 
 Pour ajouter des PDF ou des images, le plus simple est de les faire glisser sur la fenêtre opérateur, quel que soit l'onglet affiché, ou de cliquer sur le bouton **+** à droite du champ de recherche des onglets **PDF** et **Images**. Verso les copie dans le dossier `pdf` ou `images`, affiche l'onglet du premier fichier ajouté et le sélectionne, sans changer ce qui est projeté. Les fichiers d'un autre type sont ignorés. Un fichier qui porte le même nom qu'un fichier déjà présent le remplace. Vous pouvez aussi les déposer directement dans le dossier `pdf` ou `images`.
 
@@ -140,7 +140,7 @@ Des raccourcis clavier permettent de changer d'onglet, de chercher et de projete
 
 Ouvrez les Réglages par **Verso → Réglages…** (`⌘,`) sur macOS, **Fichier → Réglages…** (`Ctrl+,`) sous Windows, ou le menu **Aide** sous Linux. Ils s'ouvrent dans une fenêtre séparée, avec quatre rubriques :
 
-- **Projection** : l'écran utilisé pour la projection, à choisir dans la liste déroulante. Ce choix est mémorisé, même quand l'écran est débranché : Verso utilise alors un autre écran en attendant, puis revient à l'écran choisi dès qu'il est rebranché et que vous cliquez sur **Projeter**.
+- **Projection** : l'écran utilisé pour la projection, à choisir dans la liste déroulante. Ce choix est mémorisé, même quand l'écran est débranché : Verso utilise alors un autre écran en attendant, puis revient à l'écran choisi dès qu'il est rebranché et que vous cliquez sur **Projeter**. Vous pouvez aussi choisir la disposition des chants et des versets : **Alignement du texte** (à gauche ou centré) s'applique à la référence, au texte et au crédit ; **Position verticale du texte** (en haut ou au centre) place le texte dans l'espace sous la référence. Le changement est visible aussitôt sur le vidéoprojecteur et dans l'aperçu.
 - **Contenus** : pour chaque catégorie (recueils, Bibles, PDF, images), **Gérer** ouvre la liste des éléments : vous pouvez les **Supprimer**, et en ajouter avec le bouton placé sous la liste (**Ajouter un recueil…**, **Ajouter une Bible…**, **Ajouter des PDF…** ou **Ajouter des images…**). Vous pouvez aussi **Modifier** le nom et le code de vos recueils et de vos Bibles. Chacun de vos recueils indique sa date d'ajout. Les recueils et les Bibles [fournis avec Verso](#les-contenus-fournis-avec-verso) ont leur propre section, avec la date de leur dernière mise à jour sur votre ordinateur ; vous pouvez seulement choisir de les **Afficher** ou non. Les recueils et les Bibles s'ajoutent et s'exportent au format Verso (fichiers `.vsongs` et `.vbible`), les recueils peuvent aussi être importés et exportés au format OpenLyrics, et les Bibles au format Zefania XML (voir plus bas). Vous pouvez aussi ouvrir le dossier Verso.
 - **Langue** : la langue de l'interface.
 - **Mises à jour** : l'état de la mise à jour, la vérification manuelle et l'installation d'une nouvelle version.
