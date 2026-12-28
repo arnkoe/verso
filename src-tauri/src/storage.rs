@@ -9,7 +9,7 @@
 //!   songbooks/songbook-<recueil>.json — un fichier par recueil (déposés/édités par l'utilisateur)
 //!   bibles/bible-<traduction>.json — une bible par traduction (déposées par l'utilisateur)
 //!   library.json            — état des contenus fournis avec Verso (masqués, versions et dates d'installation)
-//!   settings.json           — réglages choisis (écran de projection, Bible par défaut, langue)
+//!   settings.json           — réglages choisis (écran de projection, Bible par défaut, langue, thèmes)
 //!   projection_state.json   — dernier état projeté (repris à l'ouverture de la projection)
 //!   pdf/<fichier>           — PDFs déposés par l'utilisateur
 //!   images/<fichier>        — images déposées par l'utilisateur
@@ -1400,7 +1400,13 @@ pub fn write_projection_state(app: &AppHandle, state: &serde_json::Value) -> Res
 type Settings = serde_json::Map<String, serde_json::Value>;
 
 /// Réglages que l'interface peut enregistrer dans `settings.json`.
-const SETTING_KEYS: &[&str] = &["projection_screen", "default_bible", "language"];
+const SETTING_KEYS: &[&str] = &[
+    "projection_screen",
+    "default_bible",
+    "language",
+    "operator_theme",
+    "projection_theme",
+];
 
 fn settings_path(app: &AppHandle) -> PathBuf {
     data_dir(app).join("settings.json")

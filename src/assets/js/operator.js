@@ -71,6 +71,8 @@ async function _restoreSettings() {
   const same = v => v;
   sync('projection_screen', 'verso.projectionMonitor', JSON.stringify, JSON.parse);
   sync('default_bible', 'verso.defaultBible', same, same);
+  for (const [name, { key }] of Object.entries(THEME_SETTINGS)) sync(name, key, same, same);
+  applySavedThemes();
   // setLang met lui-même à jour la copie locale de la langue.
   if (SUPPORTED_LANGS.includes(stored.language)) {
     if (stored.language !== currentLang()) {
@@ -131,6 +133,7 @@ tauriEvent.listen('projection-update', e => {
 tauriEvent.listen('language-changed', e => {
   if (e.payload !== currentLang()) setLang(e.payload, _retranslateDynamic);
 });
+tauriEvent.listen('theme-changed', e => setTheme(e.payload.name, e.payload.theme));
 tauriEvent.listen('content-changed', e => {
   const { kind, renamed } = e.payload;
   if (renamed) _applyRenamedCode(kind, renamed);

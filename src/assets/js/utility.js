@@ -238,6 +238,34 @@ document.getElementById('screenSelect')?.addEventListener('change', e => {
   selectProjectionScreen(e.currentTarget.value);
 });
 
+// ─── THÈMES ─────────────────────────────────────────────────────────────────
+
+const THEME_SELECTS = {
+  operator_theme: 'operatorThemeSelect',
+  projection_theme: 'projectionThemeSelect',
+};
+
+function _syncThemeSelects() {
+  for (const [name, id] of Object.entries(THEME_SELECTS)) {
+    const select = document.getElementById(id);
+    if (select) select.value = savedTheme(name);
+  }
+}
+
+for (const [name, id] of Object.entries(THEME_SELECTS)) {
+  document.getElementById(id)?.addEventListener('change', async e => {
+    const theme = e.currentTarget.value;
+    setTheme(name, theme);
+    await apiSaveSettings({ [name]: theme });
+    await tauriEvent.emit('theme-changed', { name, theme });
+  });
+}
+
+tauriEvent.listen('theme-changed', e => {
+  setTheme(e.payload.name, e.payload.theme);
+  _syncThemeSelects();
+});
+
 // ─── LANGUE ─────────────────────────────────────────────────────────────────
 
 function _syncLanguageSelect() {
@@ -1762,6 +1790,8 @@ function prepareForOpen() {
     applyI18n();
     if (_pendingUpdate) _renderAvailableUpdate();
     _syncLanguageSelect();
+    applySavedThemes();
+    _syncThemeSelects();
     if (UTILITY_MODE === 'settings') await refreshScreenSelect();
     if ((UTILITY_MODE === 'settings' || UTILITY_MODE === 'about') && !_updateChecked) {
       checkUpdate(true);
