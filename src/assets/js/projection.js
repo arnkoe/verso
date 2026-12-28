@@ -58,6 +58,11 @@ window.addEventListener('keydown', e => {
 // Event Tauri émis par l'opérateur (remplace BroadcastChannel).
 tauriEvent.listen('projection-update', e => applyState(e.payload));
 
+// Disposition du texte : copie locale à l'ouverture, puis à chaque changement
+// fait dans les Réglages.
+applyProjectionLayout();
+tauriEvent.listen('projection-layout-changed', applyProjectionLayout);
+
 // Thème de projection changé dans les Réglages, projection ouverte.
 tauriEvent.listen('theme-changed', e => setTheme(e.payload.name, e.payload.theme));
 

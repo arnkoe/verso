@@ -238,6 +238,29 @@ document.getElementById('screenSelect')?.addEventListener('change', e => {
   selectProjectionScreen(e.currentTarget.value);
 });
 
+// ─── DISPOSITION DU TEXTE PROJETÉ ───────────────────────────────────────────
+
+const LAYOUT_SELECTS = {
+  projection_align: 'projectionAlignSelect',
+  projection_valign: 'projectionValignSelect',
+};
+
+function _syncLayoutSelects() {
+  for (const [name, id] of Object.entries(LAYOUT_SELECTS)) {
+    const select = document.getElementById(id);
+    if (select) select.value = savedProjectionLayout(name);
+  }
+}
+
+for (const [name, id] of Object.entries(LAYOUT_SELECTS)) {
+  document.getElementById(id)?.addEventListener('change', async e => {
+    const value = e.currentTarget.value;
+    try { localStorage.setItem(PROJECTION_LAYOUT[name].key, value); } catch (_) {}
+    await apiSaveSettings({ [name]: value });
+    await tauriEvent.emit('projection-layout-changed');
+  });
+}
+
 // ─── THÈMES ─────────────────────────────────────────────────────────────────
 
 const THEME_SELECTS = {
@@ -1790,6 +1813,7 @@ function prepareForOpen() {
     applyI18n();
     if (_pendingUpdate) _renderAvailableUpdate();
     _syncLanguageSelect();
+    _syncLayoutSelects();
     applySavedThemes();
     _syncThemeSelects();
     if (UTILITY_MODE === 'settings') await refreshScreenSelect();
@@ -1831,6 +1855,7 @@ document.addEventListener('click', e => {
 
 (async function initializeUtility() {
   _syncLanguageSelect();
+  _syncLayoutSelects();
   _renderSavedScreen(_savedScreen());
   const year = document.getElementById('aboutYear');
   if (year) year.textContent = new Date().getFullYear();

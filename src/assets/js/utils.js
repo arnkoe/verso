@@ -12,6 +12,29 @@ function esc(str) {
     .replace(/'/g, '&#39;');
 }
 
+// Disposition du texte projeté, commune à la fenêtre de projection et à l'aperçu.
+// Chaque réglage pose un attribut sur <html>, lu par projection-content.css. La
+// première valeur est celle par défaut.
+const PROJECTION_LAYOUT = {
+  projection_align:  { key: 'verso.projectionAlign',  attr: 'data-slide-align',  values: ['left', 'center'] },
+  projection_valign: { key: 'verso.projectionValign', attr: 'data-slide-valign', values: ['top', 'center'] },
+};
+
+/** Valeur enregistrée dans la copie locale, ou celle par défaut. */
+function savedProjectionLayout(name) {
+  const { key, values } = PROJECTION_LAYOUT[name];
+  let value = null;
+  try { value = localStorage.getItem(key); } catch (_) {}
+  return values.includes(value) ? value : values[0];
+}
+
+/** Applique à cette fenêtre la disposition enregistrée dans la copie locale. */
+function applyProjectionLayout() {
+  for (const [name, { attr }] of Object.entries(PROJECTION_LAYOUT)) {
+    document.documentElement.setAttribute(attr, savedProjectionLayout(name));
+  }
+}
+
 // Ancien nom brut de tao, enregistré par les premières versions de Verso.
 function isRawMonitorName(name) {
   return /^Monitor #\d+$/.test(name || '');

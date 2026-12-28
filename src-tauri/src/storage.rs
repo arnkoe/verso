@@ -1404,6 +1404,8 @@ const SETTING_KEYS: &[&str] = &[
     "projection_screen",
     "default_bible",
     "language",
+    "projection_align",
+    "projection_valign",
     "operator_theme",
     "projection_theme",
 ];
@@ -1493,6 +1495,13 @@ mod tests {
         merge_settings_file(&path, change(serde_json::json!({ "language": "fr" }))).unwrap();
         let settings = read_settings_file(&path).unwrap();
         assert_eq!(settings["default_bible"], "LSG");
+        assert_eq!(settings["language"], "fr");
+
+        let layout = serde_json::json!({ "projection_align": "center", "projection_valign": "center" });
+        merge_settings_file(&path, change(layout)).unwrap();
+        let settings = read_settings_file(&path).unwrap();
+        assert_eq!(settings["projection_align"], "center");
+        assert_eq!(settings["projection_valign"], "center");
         assert_eq!(settings["language"], "fr");
 
         assert!(merge_settings_file(&path, change(serde_json::json!({ "autre": 1 }))).is_err());

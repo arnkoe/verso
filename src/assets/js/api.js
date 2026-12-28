@@ -156,7 +156,7 @@ async function apiGetSettings() {
 }
 
 /** Enregistre un ou plusieurs réglages : projection_screen, default_bible, language,
- *  operator_theme, projection_theme. */
+ *  projection_align, projection_valign, operator_theme, projection_theme. */
 async function apiSaveSettings(changes) {
   try { await invoke('save_settings', { changes }); }
   catch (e) { console.error('settings.json:', e); }
