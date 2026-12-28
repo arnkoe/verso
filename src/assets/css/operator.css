@@ -416,6 +416,27 @@ html[data-window-mode="about"] .main.card {
   color: var(--ink); background: transparent; outline: none;
 }
 .search-input::placeholder { color: var(--mute-2); }
+/* Croix d'effacement : elle remplace le rappel de raccourci dès que le champ
+   contient du texte. La marge négative cale la croix, plus petite que sa zone
+   de clic, sur le retrait du champ. */
+.field .field-clear {
+  appearance: none;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px; height: 22px;
+  margin-right: calc(-1 * var(--sp-1));
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--mute);
+  cursor: pointer;
+}
+.field .field-clear:hover { background: var(--hover); color: var(--ink); }
+.field .field-clear svg { width: 14px; height: 14px; color: inherit; stroke-width: 2; stroke-linecap: round; }
+.search-input:placeholder-shown ~ .field-clear,
+.search-input:not(:placeholder-shown) ~ .shortcut-hint { display: none; }
 
 /* compat: l'ancien code utilise input[type=text] dans .search-box */
 .search-box input[type=text] {
@@ -519,16 +540,68 @@ html[data-window-mode="about"] .main.card {
 
 /* Résultat Bible : sans recueil ni numéro, le texte reprend toute la ligne et
    part donc du retrait de la rangée, pas de la colonne titre. */
-.content-item[data-bible-ref] {
+.content-item:is([data-bible-ref], [data-bible-book]) {
   grid-template-columns: 1fr;
 }
-.content-item[data-bible-ref] .item-title {
+.content-item:is([data-bible-ref], [data-bible-book]) .item-title {
   grid-column: 1;
 }
 #pdfList .content-item,
 #imageList .content-item { grid-template-columns: minmax(0, 1fr); }
 #pdfList .content-item .item-title,
 #imageList .content-item .item-title { grid-column: 1; }
+
+/* ── PARCOURS (champ de recherche vide) ──────────────────────────────────────
+   Niveau 1 : recueils ou livres, avec un chevron quand la ligne ouvre une liste.
+   Niveau 2 : ligne de retour fixe au-dessus de la liste, puis les chants du
+   recueil (gabarit des résultats) ou la grille des chapitres du livre. */
+.content-item.browse-row, .chapter-cell { position: relative; }
+#songList .browse-row .item-title, .browse-back .item-title { grid-column: 2 / -1; }
+.browse-chevron, .browse-back svg {
+  width: 14px; height: 14px;
+  fill: none; stroke: var(--mute-2);
+  stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+}
+.browse-chevron { position: absolute; right: var(--row-inset); top: 50%; transform: translateY(-50%); }
+.browse-head { padding: 0 var(--sidebar-gutter); }
+.browse-back .item-title { font-weight: 600; }
+.browse-back svg { stroke: var(--ink-2); }
+
+/* La ligne de retour de la Bible et la grille ont les mêmes colonnes : le
+   chevron tombe au-dessus du chapitre 1, le nom du livre au-dessus du 2. */
+.chapter-grid, .content-item.browse-back.bible {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 0;
+}
+.content-item.browse-back.bible { padding: 0; }
+.browse-back.bible svg { justify-self: center; }
+.browse-back.bible .item-title { padding-left: var(--sp-3); }
+/* Et la même largeur : l'ascenseur, toujours réservé, prend la place de la
+   gouttière droite au lieu de s'y ajouter, que les chapitres débordent ou non. */
+.content-list:has(> .chapter-grid) {
+  overflow-y: scroll;
+  padding-right: calc(var(--sidebar-gutter) - var(--content-scrollbar-w));
+}
+.chapter-cell {
+  display: grid;
+  place-items: center;
+  height: var(--segmented-track-h);
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-md);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.chapter-cell:hover, .chapter-cell.active, .chapter-cell.cursor { background: var(--row-hover); }
+.chapter-cell.active { font-weight: 600; }
+.chapter-cell.active::after {
+  content: "";
+  position: absolute;
+  top: 5px; right: 5px;
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--live);
+}
 
 .search-empty {
   padding: var(--sp-5) var(--sp-4); color: var(--mute-2); font-size: var(--fs-sm); text-align: center;
@@ -605,6 +678,18 @@ html[data-window-mode="about"] .main.card {
   box-shadow: var(--field-shadow);
   pointer-events: none;
 }
+/* Fermeture de la fenêtre de projection : visible au survol de l'aperçu, tant
+   que cette fenêtre est ouverte (attribut hidden sinon). */
+.hdr-btn.monitor-close {
+  display: none;
+  position: absolute;
+  top: 6px; right: 6px;
+  z-index: 2;
+  width: 24px; height: 24px;
+  padding: 0;
+  justify-content: center;
+}
+.monitor-screen:hover > .monitor-close:not([hidden]) { display: flex; }
 .monitor-actions {
   margin-top: 0;
   display: flex;

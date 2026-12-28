@@ -96,9 +96,13 @@ When you reopen Verso, it brings back what was being projected last time.
 
 The operator window has four tabs: **Songs**, **Bible**, **PDF** and **Images**.
 
-It works the same way everywhere: search for an item, select it, and it appears on the projector.
+It works the same way everywhere: search for an item or pick it from the list, select it, and it appears on the projector. Everything can be done with the mouse as well as the keyboard.
 
-Below the projection preview, **Project** opens the projection window on the screen chosen in Settings, and **Hide** temporarily replaces its content with a white screen. Their shortcuts, **Cmd/Ctrl P** and **Cmd/Ctrl M**, are shown on the buttons. They also work when the projection window is active: **Cmd/Ctrl M** clears the screen without closing or minimizing the window, and **Cmd/Ctrl P** restores the last projected content.
+While the search field is empty, the **Songs** tab lists your songbooks and the **Bible** tab lists the books of the chosen translation. Click a songbook to see all its songs, or a book to see the grid of its chapters; the row showing its name, above the list, goes back to the previous list (**Esc** on the keyboard). With a single songbook, its songs are shown directly.
+
+The search covers the open songbook, or all of them when none is open. Inside an open book, a number on its own means one of its chapters; text that contains a book name (`john 3`) searches the whole Bible. The cross in the field clears the search.
+
+Below the projection preview, **Previous** and **Next** project the verse, stanza or page before and after (**↑** and **↓** keys). **Project** opens the projection window on the screen chosen in Settings, and **Hide** temporarily replaces its content with a white screen. Their shortcuts, **Cmd/Ctrl P** and **Cmd/Ctrl M**, are shown on the buttons. They also work when the projection window is active: **Cmd/Ctrl M** clears the screen without closing or minimizing the window, and **Cmd/Ctrl P** restores the last projected content. To close the projection window, move the mouse over the preview and click the cross, or press **Esc** in that window.
 
 Song search is forgiving: it ignores accents and apostrophes, accepts several words, and finds a song by its number as well as by its opening words (incipit).
 

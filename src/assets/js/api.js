@@ -40,6 +40,7 @@ async function apiListBibles() {
 }
 
 async function apiBibleBooks(bibleCode) {
+  // Retourne {bible_code, books: [nom], chapter_counts: [nombre]}, dans l'ordre des données.
   return await invoke('bible_books', { bibleCode });
 }
 
@@ -176,6 +177,16 @@ async function apiListMonitors() {
 
 async function apiOpenProjection(x, y, width, height) {
   return await invoke('open_projection', { x, y, width, height });
+}
+
+/** Vrai si la fenêtre de projection est ouverte. L'événement
+ *  `projection-window` (true | false) signale ensuite chaque changement. */
+async function apiIsProjectionOpen() {
+  return await invoke('is_projection_open');
+}
+
+async function apiCloseProjection() {
+  return await invoke('close_projection');
 }
 
 // ─── VERSION & MISE À JOUR ────────────────────────────────────────────────────

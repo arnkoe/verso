@@ -36,11 +36,18 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6"/><path d="M20 20l-3.5-3.5"/></svg>
               <input type="text" class="search-input" id="songSearchInput" placeholder="Ex : 240" data-i18n-placeholder="search.songsPlaceholder" autocomplete="off">
               <span class="shortcut-hint" aria-hidden="true"><span data-key="mod">Ctrl</span><span class="shortcut-hint-sep">+</span><span>F</span></span>
+              <button class="field-clear" data-action="clearSearch" title="Effacer la recherche" aria-label="Effacer la recherche" data-i18n-title="search.clear" data-i18n-aria-label="search.clear">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+              </button>
             </div>
           </div>
-          <div class="content-list" id="songList">
-            <div class="search-empty search-prompt" data-i18n="search.songsEmpty">Recherchez un chant</div>
+          <div class="browse-head" id="songBrowseHead" hidden>
+            <div class="content-item browse-back" data-action="closeSongbook" title="Tous les recueils" data-i18n-title="browse.allSongbooks">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+              <span class="item-title" id="songBrowseTitle"></span>
+            </div>
           </div>
+          <div class="content-list" id="songList"></div>
         </div>
 
         <!-- Bible -->
@@ -50,11 +57,18 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6"/><path d="M20 20l-3.5-3.5"/></svg>
               <input type="text" class="search-input" id="bibleSearchInput" placeholder="Ex : col3" data-i18n-placeholder="search.biblePlaceholder" autocomplete="off">
               <span class="shortcut-hint" aria-hidden="true"><span data-key="mod">Ctrl</span><span class="shortcut-hint-sep">+</span><span>F</span></span>
+              <button class="field-clear" data-action="clearSearch" title="Effacer la recherche" aria-label="Effacer la recherche" data-i18n-title="search.clear" data-i18n-aria-label="search.clear">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+              </button>
             </div>
           </div>
-          <div class="content-list" id="bibleList">
-            <div class="search-empty search-prompt" data-i18n="search.bibleEmpty">Recherchez un chapitre</div>
+          <div class="browse-head" id="bibleBrowseHead" hidden>
+            <div class="content-item browse-back bible" data-action="closeBibleBook" title="Tous les livres" data-i18n-title="browse.allBooks">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+              <span class="item-title" id="bibleBrowseTitle"></span>
+            </div>
           </div>
+          <div class="content-list" id="bibleList"></div>
         </div>
 
         <!-- PDF -->
@@ -64,6 +78,9 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6"/><path d="M20 20l-3.5-3.5"/></svg>
               <input type="text" class="search-input" id="pdfSearchInput" placeholder="Rechercher un PDF" data-i18n-placeholder="search.pdfPlaceholder" autocomplete="off">
               <span class="shortcut-hint" aria-hidden="true"><span data-key="mod">Ctrl</span><span class="shortcut-hint-sep">+</span><span>F</span></span>
+              <button class="field-clear" data-action="clearSearch" title="Effacer la recherche" aria-label="Effacer la recherche" data-i18n-title="search.clear" data-i18n-aria-label="search.clear">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+              </button>
             </div>
             <button class="hdr-btn add-media" data-action="addMedia" data-arg="pdf" title="Ajouter un PDF" aria-label="Ajouter un PDF" data-i18n-title="media.addPdf" data-i18n-aria-label="media.addPdf">
               <svg viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
@@ -81,6 +98,9 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6"/><path d="M20 20l-3.5-3.5"/></svg>
               <input type="text" class="search-input" id="imageSearchInput" placeholder="Rechercher une image" data-i18n-placeholder="search.imagePlaceholder" autocomplete="off">
               <span class="shortcut-hint" aria-hidden="true"><span data-key="mod">Ctrl</span><span class="shortcut-hint-sep">+</span><span>F</span></span>
+              <button class="field-clear" data-action="clearSearch" title="Effacer la recherche" aria-label="Effacer la recherche" data-i18n-title="search.clear" data-i18n-aria-label="search.clear">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+              </button>
             </div>
             <button class="hdr-btn add-media" data-action="addMedia" data-arg="images" title="Ajouter une image" aria-label="Ajouter une image" data-i18n-title="media.addImage" data-i18n-aria-label="media.addImage">
               <svg viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
@@ -107,6 +127,21 @@
           <div class="preview-stage" id="previewStage">
             <div class="preview-content" id="previewContent"></div>
           </div>
+          <button class="hdr-btn monitor-close" id="btnCloseProjection" data-action="closeProjection" title="Fermer la projection" aria-label="Fermer la projection" data-i18n-title="monitor.close" data-i18n-aria-label="monitor.close" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+        <div class="actions-bar monitor-actions" role="toolbar" aria-label="Élément projeté" data-i18n-aria-label="monitor.itemControls">
+          <button class="hdr-btn" id="btnPrev" data-action="projectPrevious" title="Projeter l'élément précédent" data-i18n-title="help.itemPrev" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+            <span data-i18n="monitor.prev">Précédent</span>
+            <span class="shortcut-hint" aria-hidden="true"><span>↑</span></span>
+          </button>
+          <button class="hdr-btn" id="btnNext" data-action="projectNext" title="Projeter l'élément suivant" data-i18n-title="help.itemNext" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+            <span data-i18n="monitor.next">Suivant</span>
+            <span class="shortcut-hint" aria-hidden="true"><span>↓</span></span>
+          </button>
         </div>
         <div class="actions-bar monitor-actions" role="toolbar" aria-label="Contrôles de projection" data-i18n-aria-label="monitor.controls">
           <button class="hdr-btn" id="btnProject" data-action="openProjection" title="Ouvrir la projection sur l'écran sélectionné" data-i18n-title="monitor.projectTitle">
@@ -135,7 +170,7 @@
           </svg>
         </div>
         <div class="empty-state-title" data-i18n="empty.title">Aucun contenu sélectionné</div>
-        <div class="empty-state-text" data-i18n="empty.text">Faites une recherche dans la barre latérale</div>
+        <div class="empty-state-text" data-i18n="empty.text">Choisissez un contenu dans la barre latérale</div>
         <button class="empty-state-update" id="emptyStateUpdate" data-action="openUpdateSettings" data-i18n="update.available" hidden>Mise à jour disponible</button>
       </div>
 

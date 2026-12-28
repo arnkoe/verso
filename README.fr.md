@@ -96,9 +96,13 @@ Vos propres recueils et Bibles ne sont jamais modifiés par ces mises à jour. �
 
 La fenêtre opérateur a quatre onglets : **Chants**, **Bible**, **PDF** et **Images**.
 
-Le principe est le même partout : cherchez un contenu, sélectionnez-le, et il s'affiche sur le vidéoprojecteur.
+Le principe est le même partout : cherchez un contenu ou choisissez-le dans la liste, sélectionnez-le, et il s'affiche sur le vidéoprojecteur. Tout peut se faire à la souris comme au clavier.
 
-Sous l'aperçu de la projection, **Projeter** ouvre la fenêtre de projection sur l'écran choisi dans les Réglages, et **Masquer** remplace temporairement son contenu par un écran blanc. Leurs raccourcis, **Cmd/Ctrl P** et **Cmd/Ctrl M**, sont rappelés sur les boutons. Ils fonctionnent aussi quand la fenêtre de projection est active : **Cmd/Ctrl M** vide l'écran sans fermer ni réduire la fenêtre, **Cmd/Ctrl P** réaffiche le dernier contenu projeté.
+Tant que le champ de recherche est vide, l'onglet **Chants** liste vos recueils et l'onglet **Bible** les livres de la traduction choisie. Cliquez sur un recueil pour voir tous ses chants, ou sur un livre pour voir la grille de ses chapitres ; la ligne qui porte son nom, au-dessus de la liste, ramène à la liste précédente (**Échap** au clavier). S'il n'y a qu'un recueil, ses chants s'affichent directement.
+
+La recherche porte sur le recueil ouvert, ou sur tous si aucun ne l'est. Dans un livre ouvert, un numéro seul désigne un de ses chapitres ; une saisie qui contient un nom de livre (`jean 3`) cherche dans toute la Bible. La croix du champ efface la saisie.
+
+Sous l'aperçu de la projection, **Précédent** et **Suivant** projettent la strophe, le verset ou la page d'avant et d'après (flèches **↑** et **↓**). **Projeter** ouvre la fenêtre de projection sur l'écran choisi dans les Réglages, et **Masquer** remplace temporairement son contenu par un écran blanc. Leurs raccourcis, **Cmd/Ctrl P** et **Cmd/Ctrl M**, sont rappelés sur les boutons. Ils fonctionnent aussi quand la fenêtre de projection est active : **Cmd/Ctrl M** vide l'écran sans fermer ni réduire la fenêtre, **Cmd/Ctrl P** réaffiche le dernier contenu projeté. Pour fermer la fenêtre de projection, passez la souris sur l'aperçu et cliquez sur la croix, ou appuyez sur **Échap** dans cette fenêtre.
 
 La recherche de chants est tolérante : elle ignore les accents et les apostrophes, accepte plusieurs mots, et trouve un chant par son numéro comme par ses premiers mots (incipit).
 

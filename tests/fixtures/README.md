@@ -68,7 +68,19 @@ API simulée (`operator-song-stub.js`) :
 - `http://127.0.0.1:4173/tests/fixtures/operator-song.html`
   (ajouter `?lang=en` pour l'anglais)
 
-Chercher `chant` : un chant de HEC affiche « Signaler une erreur », un chant de
+Dans la liste des recueils, ou en cherchant `chant` : un chant de HEC affiche « Signaler une erreur », un chant de
 « Mon recueil » affiche « Modifier ». `window.__fixtureHide(fichier, visible)`
 simule la case « Afficher » des Réglages, et
 `window.__fixtureRename('songbooks', 'MR', 'Nos chants', 'NC')` leur bouton « Modifier ».
+
+La fixture Parcours charge la même fenêtre avec des listes plus longues (HEC : 60
+chants, donnés dans le désordre ; dix livres, dont Psaumes, nommé « Psaume » dans
+DRB, deux livres à un chapitre et « Cantique des Cantiques ») :
+
+- `http://127.0.0.1:4173/tests/fixtures/operator-browse.html`
+
+Elle sert à contrôler la liste des recueils et des livres, la ligne de retour,
+l'alignement de cette ligne sur la grille des chapitres, la recherche limitée au
+recueil ou au livre ouvert, la croix d'effacement et les boutons Précédent et
+Suivant. « Projeter » y simule l'ouverture de la fenêtre de projection : la croix
+apparaît alors au survol de l'aperçu.
