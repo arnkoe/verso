@@ -255,6 +255,7 @@ function _retranslateDynamic() {
   }
   _renderOpenLyricsImport();
   _renderBibleImport();
+  _renderContentEdit();
   _renderReplaceConfirm();
   _renderAvailableUpdate();
 }
@@ -352,6 +353,7 @@ const CONTENT_ADD_KEY = {
 };
 
 let _contentKind = null;
+let _contentItems = []; // derniers contenus listés (voir `list_content`)
 
 // Titre de la modale et libellé du bouton d'ajout, selon le type de contenu.
 function _renderContentLabels() {
@@ -381,6 +383,7 @@ function closeContentManager() {
   closeReplaceConfirm();
   closeOpenLyricsImport();
   closeBibleImport();
+  closeContentEdit();
   const modal = document.getElementById('contentModal');
   if (modal) _closeModal(modal);
   _contentKind = null;
@@ -404,7 +407,7 @@ async function refreshContentList() {
   if (!_contentKind) return;
   let items;
   try {
-    items = await apiListContent(_contentKind);
+    items = _contentItems = await apiListContent(_contentKind);
   } catch (_) {
     _fillContentList(_contentRows('', 'settings.contentError'));
     return;
@@ -413,9 +416,12 @@ async function refreshContentList() {
   const exportable = songbooks || _contentKind === 'bibles';
   const exportBtn = it => `<button class="hdr-btn content-mgr-export"
           aria-haspopup="menu" aria-expanded="false" data-export-file="${esc(it.filename)}"
-          data-export-code="${esc(it.code || '')}" data-export-label="${esc(it.label)}"
+          data-export-code="${esc(songbooks && it.code || '')}" data-export-label="${esc(it.label)}"
           data-label-key="settings.export">
           <span>${esc(t('settings.export'))}</span>
+        </button>`;
+  const editBtn = it => `<button class="hdr-btn content-mgr-edit" data-edit-file="${esc(it.filename)}">
+          <span>${esc(t('edit.edit'))}</span>
         </button>`;
   // Contenu fourni avec Verso : pour seule action, la case « Afficher ».
   const officialRow = it => `
@@ -438,7 +444,7 @@ async function refreshContentList() {
         ${it.added_at ? `<span class="content-mgr-date">${esc(_formatDate('settings.addedOn', it.added_at))}</span>` : ''}
       </span>` : `<span class="content-mgr-name">${esc(it.label)}</span>`}
       <span class="content-mgr-actions">
-        ${exportable ? exportBtn(it) : ''}
+        ${exportable ? editBtn(it) + exportBtn(it) : ''}
         <button class="hdr-btn content-mgr-del" data-del-file="${esc(it.filename)}">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
           <span>${esc(t('settings.delete'))}</span>
@@ -473,8 +479,9 @@ function _countMsg(key, count) {
   return count === 1 ? t(key + 'One') : t(key, { count: String(count) });
 }
 
-async function _notifyContentChanged(kind) {
-  await tauriEvent.emit('content-changed', kind);
+// `renamed` : { from, to }, codes d'un recueil ou d'une Bible modifiés.
+async function _notifyContentChanged(kind, renamed = null) {
+  await tauriEvent.emit('content-changed', { kind, renamed });
 }
 
 async function _importPaths(paths) {
@@ -590,10 +597,116 @@ _contentModalList?.addEventListener('click', e => {
   }
   const del = e.target.closest('.content-mgr-del');
   if (del) { _askDeleteConfirm(del.closest('.content-mgr-item'), del.dataset.delFile); return; }
+  const edit = e.target.closest('.content-mgr-edit');
+  if (edit) { _openContentEdit(edit); return; }
   const exp = e.target.closest('.content-mgr-export');
   if (exp && !exp.disabled) {
     if (_popMenu?.trigger === exp) _closePopMenu(true);
     else _openExportMenu(exp);
+  }
+});
+
+// ─── MODIFIER LE NOM ET LE CODE ─────────────────────────────────────────────
+
+// Recueil ou Bible de l'utilisateur en cours de modification : { kind, item, busy }.
+let _contentEdit = null;
+
+function _openContentEdit(btn) {
+  const item = _contentItems.find(it => it.filename === btn.dataset.editFile);
+  if (!item || !_contentKind) return;
+  _contentEdit = { kind: _contentKind, item, busy: false };
+  const name = document.getElementById('editName');
+  name.value = item.label;
+  document.getElementById('editCode').value = item.code || '';
+  _setContentStatus('', '');
+  _setEditStatus('');
+  _renderContentEdit();
+  _openModal(document.getElementById('editModal'), name, btn);
+  name.select();
+}
+
+function closeContentEdit() {
+  if (!_contentEdit || _contentEdit.busy) return;
+  _contentEdit = null;
+  _closeModal(document.getElementById('editModal'));
+}
+
+function _setEditStatus(text) {
+  const el = document.getElementById('editStatus');
+  el.textContent = text;
+  el.className = 'settings-update-status' + (text ? ' error' : '');
+}
+
+function _renderContentEdit() {
+  if (!_contentEdit) return;
+  const { kind, item, busy } = _contentEdit;
+  const bible = kind === 'bibles';
+  const nameInput = document.getElementById('editName');
+  const codeInput = document.getElementById('editCode');
+  const name = nameInput.value.trim();
+  const code = codeInput.value.trim();
+  document.getElementById('editTitle').textContent = t(bible ? 'edit.titleBible' : 'edit.titleSongbook');
+  document.getElementById('editCodeHelp').textContent = t(bible ? 'zefania.codeHelp' : 'openlyrics.codeHelp');
+  // Mêmes règles que côté Rust : seul ce qui change est comparé aux autres.
+  const others = _contentItems.filter(it => it.filename !== item.filename);
+  const same = (a, b) => (a || '').toLowerCase() === b.toLowerCase();
+  const nameTaken = !!name && name !== item.label && others.some(it => same(it.label, name));
+  const codeTaken = code && code !== item.code ? others.find(it => same(it.code, code))?.code : '';
+  const invalid = !!code && !/[A-Za-z0-9]/.test(code);
+  nameInput.classList.toggle('error', nameTaken);
+  codeInput.classList.toggle('error', !!codeTaken || invalid);
+  const keys = bible ? 'zefania' : 'openlyrics';
+  const msg = nameTaken && codeTaken ? t(keys + '.bothTaken')
+    : codeTaken ? t(keys + '.codeTaken', { code: codeTaken })
+    : nameTaken ? t(keys + '.nameTaken', { name })
+    : invalid ? t('zefania.codeInvalid')
+    : '';
+  const errorLine = document.getElementById('editError');
+  errorLine.textContent = msg;
+  errorLine.hidden = !msg;
+  nameInput.disabled = codeInput.disabled = busy;
+  const saveBtn = document.getElementById('editSaveBtn');
+  saveBtn.querySelector('span').textContent = t(busy ? 'edit.saving' : 'edit.save');
+  saveBtn.disabled = busy || !!msg || !name || !code || (name === item.label && code === item.code);
+  _setCloseDisabled('closeContentEdit', busy);
+}
+
+async function saveContentEdit() {
+  if (!_contentEdit || document.getElementById('editSaveBtn').disabled) return;
+  const { kind, item } = _contentEdit;
+  const name = document.getElementById('editName').value.trim();
+  const code = document.getElementById('editCode').value.trim();
+  _contentEdit.busy = true;
+  _setEditStatus('');
+  _renderContentEdit();
+  let filename;
+  try {
+    filename = await apiRenameContent(kind, item.filename, name, code);
+  } catch (err) {
+    _setEditStatus(t('edit.error', { err: String(err) }));
+    return;
+  } finally {
+    _contentEdit.busy = false;
+    _renderContentEdit();
+    _restoreModalFocus(document.getElementById('editModal'), document.getElementById('editName'));
+  }
+  closeContentEdit();
+  await refreshContentList();
+  // La liste a été réécrite : le focus revient au bouton de la même ligne.
+  _contentModalList.querySelector(`[data-edit-file="${CSS.escape(filename)}"]`)?.focus();
+  await _notifyContentChanged(kind, { from: item.code || '', to: code });
+  _setContentStatus(t(kind === 'bibles' ? 'edit.savedBible' : 'edit.savedSongbook'), 'ok');
+}
+
+document.getElementById('editModal')?.addEventListener('input', () => {
+  _setEditStatus('');
+  _renderContentEdit();
+});
+
+document.getElementById('editModal')?.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.closest('.ol-input')) {
+    e.preventDefault();
+    saveContentEdit();
   }
 });
 
@@ -1480,6 +1593,7 @@ document.addEventListener('click', e => {
   if (e.target.id === 'replaceModal') closeReplaceConfirm();
   else if (e.target.id === 'olImportModal') closeOpenLyricsImport();
   else if (e.target.id === 'zefImportModal') closeBibleImport();
+  else if (e.target.id === 'editModal') closeContentEdit();
   else if (e.target.id === 'feedbackModal') closeFeedback();
   else if (e.target.id === 'contentModal') closeContentManager();
 });
@@ -1512,6 +1626,10 @@ document.addEventListener('keydown', e => {
     e.preventDefault();
     e.stopImmediatePropagation();
     closeBibleImport();
+  } else if (_contentEdit) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    closeContentEdit();
   } else if (modal && !modal.hidden) {
     e.preventDefault();
     e.stopImmediatePropagation();

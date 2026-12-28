@@ -137,7 +137,7 @@ Des raccourcis clavier permettent de changer d'onglet, de chercher et de projete
 Ouvrez les Réglages par **Verso → Réglages…** (`⌘,`) sur macOS, **Fichier → Réglages…** (`Ctrl+,`) sous Windows, ou le menu **Aide** sous Linux. Ils s'ouvrent dans une fenêtre séparée, avec quatre rubriques :
 
 - **Projection** : l'écran utilisé pour la projection, à choisir dans la liste déroulante. Ce choix est mémorisé, même quand l'écran est débranché : Verso utilise alors un autre écran en attendant, puis revient à l'écran choisi dès qu'il est rebranché et que vous cliquez sur **Projeter**.
-- **Contenus** : pour chaque catégorie (recueils, Bibles, PDF, images), **Gérer** ouvre la liste des éléments : vous pouvez les **Supprimer**, et en ajouter avec le bouton placé sous la liste (**Ajouter un recueil…**, **Ajouter une Bible…**, **Ajouter des PDF…** ou **Ajouter des images…**). Chacun de vos recueils indique sa date d'ajout. Les recueils et les Bibles [fournis avec Verso](#les-contenus-fournis-avec-verso) ont leur propre section, avec la date de leur dernière mise à jour sur votre ordinateur ; vous pouvez seulement choisir de les **Afficher** ou non. Les recueils et les Bibles s'ajoutent et s'exportent au format Verso (fichiers `.vsongs` et `.vbible`), les recueils peuvent aussi être importés et exportés au format OpenLyrics, et les Bibles au format Zefania XML (voir plus bas). Vous pouvez aussi ouvrir le dossier Verso.
+- **Contenus** : pour chaque catégorie (recueils, Bibles, PDF, images), **Gérer** ouvre la liste des éléments : vous pouvez les **Supprimer**, et en ajouter avec le bouton placé sous la liste (**Ajouter un recueil…**, **Ajouter une Bible…**, **Ajouter des PDF…** ou **Ajouter des images…**). Vous pouvez aussi **Modifier** le nom et le code de vos recueils et de vos Bibles. Chacun de vos recueils indique sa date d'ajout. Les recueils et les Bibles [fournis avec Verso](#les-contenus-fournis-avec-verso) ont leur propre section, avec la date de leur dernière mise à jour sur votre ordinateur ; vous pouvez seulement choisir de les **Afficher** ou non. Les recueils et les Bibles s'ajoutent et s'exportent au format Verso (fichiers `.vsongs` et `.vbible`), les recueils peuvent aussi être importés et exportés au format OpenLyrics, et les Bibles au format Zefania XML (voir plus bas). Vous pouvez aussi ouvrir le dossier Verso.
 - **Langue** : la langue de l'interface.
 - **Mises à jour** : l'état de la mise à jour, la vérification manuelle et l'installation d'une nouvelle version.
 
@@ -149,9 +149,9 @@ Pour signaler un bug ou proposer une amélioration, utilisez les liens **Signale
 
 Les menus suivent la langue choisie dans les Réglages.
 
-### Ajouter et exporter des recueils et des Bibles
+### Ajouter, modifier et exporter des recueils et des Bibles
 
-Les deux se font dans **Réglages → Contenus → Recueils → Gérer** (ou **Bibles → Gérer**).
+Tout se fait dans **Réglages → Contenus → Recueils → Gérer** (ou **Bibles → Gérer**).
 
 **Ajouter** : sous la liste de vos recueils ou de vos Bibles, **Ajouter un recueil…** ou **Ajouter une Bible…** ouvre la fenêtre **Ajouter un recueil** ou **Ajouter une Bible**, qui ajoute un seul recueil ou une seule Bible à la fois. Cliquez sur **Choisir les fichiers…** (**Choisir un fichier…** pour une Bible) ; les formats acceptés sont indiqués juste en dessous.
 
@@ -164,6 +164,8 @@ Le code s'affiche devant le numéro des chants (`ALF 12`), ou sert à choisir la
 Avec OpenLyrics ou Zefania, **Ajouter** reste désactivé tant que les deux champs ne sont pas remplis, et tant qu'un recueil ou une Bible utilise déjà ce nom ou ce code : ces imports ne remplacent jamais un contenu existant. Le résultat s'affiche en bas de la fenêtre (« 128 chants ajoutés. », « 1 Bible ajoutée. »).
 
 N'importez que des Bibles du domaine public ou dont la licence permet la projection en assemblée : de nombreux fichiers Zefania circulent sans que leur diffusion soit autorisée.
+
+**Modifier** : **Modifier**, sur la ligne d'un de vos recueils ou d'une de vos Bibles, ouvre une fenêtre avec son **Nom** et son **Code**. Changez l'un, l'autre ou les deux, puis cliquez sur **Enregistrer**. Un nom ou un code déjà utilisé par un autre recueil ou une autre Bible est refusé. Les chants et les versets ne changent pas, et la projection en cours n'est pas interrompue. Les contenus fournis avec Verso ne peuvent pas être modifiés.
 
 **Exporter** : **Exporter**, sur la ligne d'un de vos recueils ou d'une de vos Bibles, ouvre un menu de deux formats. **Verso** (`.vsongs` ou `.vbible`) permet de transmettre le recueil ou la Bible à un autre utilisateur de Verso. **OpenLyrics (.zip)** pour un recueil, ou **Zefania XML (.xml)** pour une Bible, permet de l'ouvrir dans d'autres logiciels de projection. Échap ou un clic ailleurs ferme le menu sans exporter.
 
@@ -207,7 +209,7 @@ Ces deux champs sont facultatifs : les anciens fichiers `.json`, sans en-tête, 
 
 ### Ajouter un recueil de chants
 
-Un recueil est un fichier `songbook-<code>.json` rangé dans `songbooks`. `<code>` est le code du recueil (`songbook_code`) en minuscules, sans accents ni ponctuation, les espaces remplacés par des tirets : pour le code `ABC`, le fichier est `songbook-abc.json`. Verso donne lui-même ce nom au fichier à l'ajout.
+Un recueil est un fichier `songbook-<code>.json` rangé dans `songbooks`. `<code>` est le code du recueil (`songbook_code`) en minuscules, sans accents ni ponctuation, les espaces remplacés par des tirets : pour le code `ABC`, le fichier est `songbook-abc.json`. Verso donne lui-même ce nom au fichier à l'ajout, et quand vous changez le code dans les Réglages.
 
 Le fichier contient le code et le nom du recueil, puis la liste des chants :
 
@@ -251,7 +253,7 @@ Le fichier contient le code et le nom du recueil, puis la liste des chants :
 
 ### Ajouter une Bible
 
-Une traduction est un fichier `bible-<code>.json` rangé dans `bibles`. `<code>` est le code de la traduction (`bible_code`) en minuscules, sans accents ni ponctuation, les espaces remplacés par des tirets : pour le code `S21`, le fichier est `bible-s21.json`. Verso donne lui-même ce nom au fichier à l'ajout. Le bouton **Ajouter une Bible…** des Réglages accepte un fichier `.vbible` (voir [Format Verso](#format-verso)) ou le Zefania XML (voir plus bas).
+Une traduction est un fichier `bible-<code>.json` rangé dans `bibles`. `<code>` est le code de la traduction (`bible_code`) en minuscules, sans accents ni ponctuation, les espaces remplacés par des tirets : pour le code `S21`, le fichier est `bible-s21.json`. Verso donne lui-même ce nom au fichier à l'ajout, et quand vous changez le code dans les Réglages. Le bouton **Ajouter une Bible…** des Réglages accepte un fichier `.vbible` (voir [Format Verso](#format-verso)) ou le Zefania XML (voir plus bas).
 
 ```json
 {

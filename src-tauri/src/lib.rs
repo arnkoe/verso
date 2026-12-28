@@ -259,6 +259,24 @@ fn delete_content(
     storage::delete_content(&app, &state, &kind, &filename)
 }
 
+/// Change le nom et le code d'un recueil ou d'une Bible de l'utilisateur. Renvoie
+/// le nom du fichier, qui suit le code.
+#[tauri::command]
+async fn rename_content(
+    app: AppHandle,
+    kind: String,
+    filename: String,
+    name: String,
+    code: String,
+) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        storage::rename_content(&app, &state, &kind, &filename, &name, &code)
+    })
+    .await
+    .map_err(|e| msg!("Modification interrompue : {e}", "Editing interrupted: {e}"))?
+}
+
 /// Affiche ou masque un contenu fourni avec Verso.
 #[tauri::command]
 fn set_content_visible(app: AppHandle, filename: String, visible: bool) -> Result<(), String> {
@@ -1332,6 +1350,7 @@ pub fn run() {
             zefania_candidate,
             import_zefania,
             delete_content,
+            rename_content,
             set_content_visible,
             update_library,
             open_song_feedback,

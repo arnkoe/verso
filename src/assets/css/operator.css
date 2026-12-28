@@ -1433,7 +1433,7 @@ html[data-window-mode="shortcuts"] .utility-section + .utility-section {
 .content-modal-dialog {
   display: flex;
   flex-direction: column;
-  width: min(480px, 90vw);
+  width: min(560px, 90vw);
   height: min(560px, 85vh);
   background: var(--sidebar);
   border: 1px solid var(--line);
@@ -1652,6 +1652,7 @@ html[data-window-mode="settings"] :is(.settings-row, .content-modal) .hdr-btn sv
 .ol-fields { display: grid; grid-template-columns: 1fr 96px; gap: var(--sp-2); margin-top: var(--sp-4); }
 .ol-fields + .zef-formats { margin-top: var(--sp-2); }
 .ol-fields[hidden] { display: none; }
+.ol-fields:first-child { margin-top: 0; }
 .ol-fields label { display: grid; gap: var(--sp-1); font-size: var(--fs-sm); color: var(--mute); }
 /* Champs des Réglages : la boîte en creux du champ de recherche (--field-*). */
 .ol-input {
