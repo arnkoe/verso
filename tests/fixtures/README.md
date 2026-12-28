@@ -58,7 +58,7 @@ pris.
 `__fixtureFail.import = 'nom'` ne refuse que les fichiers dont le chemin contient
 `nom` (bilan partiel de plusieurs PDF ou images, choisis avec `__fixturePick`).
 
-Avec `?window=about`, `window.__fixtureSongFeedback = 'HEC 1 – Titre'` puis
+Avec `?window=about`, `window.__fixtureSongFeedback = 'HEC 1 - Titre'` puis
 `window.dispatchEvent(new Event('focus'))` simule « Signaler une erreur » depuis
 la fenêtre principale : le formulaire s'ouvre, prérempli.
 

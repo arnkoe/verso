@@ -919,7 +919,7 @@ async function fetchBibleChapter(ref, show = true) {
   const last  = data.verses[data.verses.length - 1];
   const title = first.verse === last.verse
     ? `${first.book} ${first.chapter}:${first.verse}`
-    : `${first.book} ${first.chapter}:${first.verse}–${last.verse}`;
+    : `${first.book} ${first.chapter}:${first.verse}-${last.verse}`;
   document.getElementById('bibleHeader').style.display = '';
   updateEmptyState();
   document.getElementById('bibleTitle').textContent = title;
@@ -1715,7 +1715,7 @@ function textToVerses(text) {
 
 // Référence affichée dans l'en-tête, ex. « HEC 12 – Titre ».
 function songReference(song) {
-  const prefix = song.songbook_code && song.source_number ? `${song.songbook_code} ${song.source_number} – ` : '';
+  const prefix = song.songbook_code && song.source_number ? `${song.songbook_code} ${song.source_number} - ` : '';
   return prefix + song.title;
 }
 
