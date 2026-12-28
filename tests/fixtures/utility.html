@@ -1,10 +1,9 @@
 <!DOCTYPE html>
 <meta charset="UTF-8">
-<title>Verso : fixture Raccourcis et À propos</title>
+<title>Verso : fixture Raccourcis</title>
 <script>
 // Charge la vraie page utilitaire (src/utility.html) avec une API Tauri simulée
-// (operator-song-stub.js) injectée avant ses scripts. Ouvrir avec
-// ?window=about ou ?window=shortcuts (et &lang=en pour l'anglais).
+// (operator-song-stub.js) injectée avant ses scripts (?lang=en pour l'anglais).
 (async () => {
   const html = await (await fetch('../../src/utility.html')).text();
   const inject = '<base href="../../src/">'

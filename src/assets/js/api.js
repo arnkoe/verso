@@ -228,19 +228,15 @@ async function apiSetMenuLanguage(lang) {
   return await invoke('set_menu_language', { lang });
 }
 
-/** Prépare une fenêtre utilitaire masquée sans charger l'interface opérateur. */
-async function apiWarmAuxiliaryWindow(mode) {
-  return await invoke('warm_auxiliary_window', { mode });
+/** Prépare la fenêtre Raccourcis, masquée, sans charger l'interface opérateur. */
+async function apiWarmShortcutsWindow() {
+  return await invoke('warm_shortcuts_window');
 }
 
-/** Ouvre le formulaire de signalement de « À propos », prérempli avec `reference`. */
-async function apiOpenSongFeedback(reference) {
-  return await invoke('open_song_feedback', { reference });
-}
-
-/** Référence du chant à signaler en attente (null s'il n'y en a pas), rendue une seule fois. */
-async function apiTakeSongFeedback() {
-  return await invoke('take_song_feedback');
+/** Contenu (ArrayBuffer) d'un fichier déposé sur le formulaire de signalement.
+ *  Rejette 'too_large' ou 'unreadable'. */
+async function apiReadDroppedFile(path) {
+  return await invoke('read_dropped_file', { path });
 }
 
 /** Ouvre le dossier Verso (racine des données) dans le gestionnaire de fichiers. */

@@ -1188,6 +1188,7 @@ async function importMedia(paths) {
 
 try {
   window.__TAURI__.webview.getCurrentWebview().onDragDropEvent(e => {
+    handleFeedbackDrag(e.payload);
     if (e.payload.type === 'drop' && !modalOpen()) importMedia(e.payload.paths);
   }).catch(err => console.warn('Drag and drop unavailable:', err));
 } catch (err) {
@@ -1676,10 +1677,8 @@ function songReference(song) {
 
 // Recueil fourni avec Verso : l'erreur est signalée à l'éditeur, qui la
 // corrige pour tout le monde.
-async function reportSong() {
-  if (!state.song) return;
-  try { await apiOpenSongFeedback(songReference(state.song)); }
-  catch (e) { alert(t('common.error', { err: String(e) })); }
+function reportSong() {
+  if (state.song) openSongFeedback(songReference(state.song));
 }
 
 function enterEditMode() {
@@ -2129,15 +2128,11 @@ function _dispatchAction(el, fn) {
   }
 }
 
-// Prépare les deux petites fenêtres (Raccourcis, À propos) une par une, lorsque
-// le navigateur est au repos. Le lancement de l'opérateur reste prioritaire et chaque ouverture de
-// menu devient ensuite un simple affichage de fenêtre déjà chargée.
-function _scheduleAuxiliaryWarmup(modes, index = 0) {
-  if (index >= modes.length) return;
-  const warm = async () => {
-    try { await apiWarmAuxiliaryWindow(modes[index]); } catch (_) {}
-    setTimeout(() => _scheduleAuxiliaryWarmup(modes, index + 1), 200);
-  };
+// Prépare la fenêtre Raccourcis lorsque le navigateur est au repos : le lancement
+// de l'opérateur reste prioritaire, et l'ouverture du menu devient ensuite un simple
+// affichage de fenêtre déjà chargée.
+function _scheduleShortcutsWarmup() {
+  const warm = () => apiWarmShortcutsWindow().catch(() => {});
   if ('requestIdleCallback' in window) requestIdleCallback(warm, { timeout: 2000 });
   else setTimeout(warm, 250);
 }
@@ -2148,5 +2143,5 @@ function _scheduleAuxiliaryWarmup(modes, index = 0) {
 checkUpdate(true);
 
 window.addEventListener('load', () => {
-  setTimeout(() => _scheduleAuxiliaryWarmup(['shortcuts', 'about']), 500);
+  setTimeout(_scheduleShortcutsWarmup, 500);
 }, { once: true });

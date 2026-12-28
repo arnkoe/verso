@@ -73,7 +73,7 @@ function withinLimit(string $key, int $max, int $window): bool {
 }
 
 // Accepted extensions: the content types the file may be detected as, and the
-// type announced in the e-mail. Same list as _FEEDBACK_EXTS in utility.js.
+// type announced in the e-mail. Same list as _FEEDBACK_EXTS in about.js.
 const TEXT_TYPES = ['text/plain', 'text/xml', 'text/html', 'application/xml', 'application/json'];
 const ATTACHMENT_TYPES = [
     'png'    => [['image/png'], 'image/png'],

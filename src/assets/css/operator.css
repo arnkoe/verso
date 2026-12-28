@@ -225,44 +225,34 @@ body {
   min-height: 0;
 }
 
-/* La page utilitaire partage les styles visuels de l'opérateur, sans charger
-   sa navigation ni ses contenus. Son mode est posé dans le <head> par
-   platform.js avant le premier rendu. */
-html[data-window-mode="shortcuts"] .body,
-html[data-window-mode="about"] .body {
+/* La fenêtre Raccourcis (utility.html) partage les styles visuels de
+   l'opérateur, sans charger sa navigation ni ses contenus. */
+html[data-window-mode="shortcuts"] .body {
   grid-template-columns: minmax(0, 1fr);
 }
-html[data-window-mode="shortcuts"] .sidebar-left,
-html[data-window-mode="about"] .sidebar-left {
+html[data-window-mode="shortcuts"] .sidebar-left {
   display: none;
 }
-html[data-window-mode="shortcuts"] .main.card,
-html[data-window-mode="about"] .main.card {
+html[data-window-mode="shortcuts"] .main.card {
   height: 100vh;
 }
-html[data-window-mode="shortcuts"] .body::before,
-html[data-window-mode="about"] .body::before {
+html[data-window-mode="shortcuts"] .body::before {
   display: none;
 }
-html[data-window-mode="shortcuts"] .main > :not(#panelHelp),
-html[data-window-mode="about"] .main > :not(#panelAbout) {
+html[data-window-mode="shortcuts"] .main > :not(#panelHelp) {
   display: none !important;
 }
-html[data-window-mode="shortcuts"] #panelHelp,
-html[data-window-mode="about"] #panelAbout {
+html[data-window-mode="shortcuts"] #panelHelp {
   display: flex;
 }
-/* Les fenêtres utilitaires gardent un seul rendu multiplateforme. Leur fond
+/* Cette fenêtre garde un seul rendu multiplateforme. Son fond
    reprend exactement celui de la sidebar ; seules les cases à cocher
    sont dessinées par le moteur du système. */
-html[data-window-mode="shortcuts"],
-html[data-window-mode="about"] {
+html[data-window-mode="shortcuts"] {
   color-scheme: light;
 }
 html[data-window-mode="shortcuts"] body,
-html[data-window-mode="about"] body,
-html[data-window-mode="shortcuts"] .main.card,
-html[data-window-mode="about"] .main.card {
+html[data-window-mode="shortcuts"] .main.card {
   background: var(--sidebar);
 }
 /* La barre de titre macOS est superposée au contenu (titleBarStyle: Overlay).
@@ -1309,7 +1299,7 @@ html[data-window-mode="about"] .main.card {
 
 }
 
-/* ─── Panneaux des fenêtres Aide et À propos ────────────────────────────────── */
+/* ─── Fenêtre Raccourcis et À propos ───────────────────────────────────────── */
 /* Contenu centré horizontalement et déroulant dans sa fenêtre dédiée. */
 #panelHelp {
   grid-row: 1 / -1;
@@ -1374,21 +1364,19 @@ html[data-window-mode="about"] .main.card {
   color: var(--ink);
 }
 
-/* La fenêtre À propos reprend les informations historiques de la page dédiée,
-   dans une composition compacte adaptée à une petite fenêtre native. */
-#panelAbout {
-  grid-row: 1 / -1;
-  justify-content: center;
-  align-items: center;
-  overflow: hidden;
+/* À propos : une colonne centrée sous l'en-tête de la modale. */
+#aboutDialog {
+  width: min(440px, 90vw);
+  max-height: 85vh;
+  outline: none; /* reçoit le focus à l'ouverture, sans être un contrôle */
 }
-.info-pane-about {
-  text-align: center;
+.content-modal-body.about-body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  max-width: 520px;
+  padding: var(--sp-5) var(--sp-5) var(--sp-6);
+  text-align: center;
+  color: var(--ink);
 }
 .about-logo {
   width: 56px;
@@ -1837,13 +1825,9 @@ html[data-window-mode="shortcuts"] .utility-section + .utility-section {
 .ol-input:focus { border-color: var(--accent); }
 .ol-input.error { border-color: var(--danger); }
 
-/* Signaler un problème : la fenêtre « À propos » est petite (440 × 420), la
-   boîte en occupe toute la surface et le champ de message prend la place
-   restante. */
-#feedbackModal .content-modal-dialog {
-  width: calc(100vw - 2 * var(--sp-3));
-  height: calc(100vh - 2 * var(--sp-3));
-}
+/* Signaler un problème : la boîte suit son contenu ; dans une fenêtre basse, le
+   champ de message se réduit. */
+#feedbackModal .content-modal-dialog { max-height: 90vh; }
 .fb-body { display: flex; flex-direction: column; gap: var(--sp-3); }
 .ol-input.fb-message {
   flex: 1;

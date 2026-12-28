@@ -57,8 +57,9 @@
     window.__fixtureRenameCode(kind, from, name, to);
     applyContentChange(kind, { from, to });
   };
-  // « Signaler une erreur » : référence en attente, lue par « À propos ».
-  window.__fixtureSongFeedback = null;
+  // Fichiers glissés sur la fenêtre : __fixtureDrag('enter' | 'leave' | 'drop', chemins).
+  const dragListeners = [];
+  window.__fixtureDrag = (type, paths = []) => dragListeners.forEach(fn => fn({ payload: { type, paths } }));
 
   const handlers = {
     list_songs: () => songs.filter(s => !hidden.has(s.file)).map(s => ({
@@ -95,10 +96,12 @@
     sync_status: () => false,
     update_library: () => [],
     app_version: () => '0.7.0',
-    take_song_feedback() {
-      const reference = window.__fixtureSongFeedback;
-      window.__fixtureSongFeedback = null;
-      return reference;
+    // Une image d'un pixel, ou un texte.
+    async read_dropped_file({ path }) {
+      if (path.includes('lourd')) throw 'too_large';
+      if (!/\.(png|jpe?g|webp)$/i.test(path)) return new TextEncoder().encode('texte').buffer;
+      const canvas = Object.assign(document.createElement('canvas'), { width: 1, height: 1 });
+      return (await new Promise(resolve => canvas.toBlob(resolve))).arrayBuffer();
     },
   };
   window.__fixtureHandlers = handlers;
@@ -118,7 +121,7 @@
     },
     dialog: { open: async () => null },
     window: { getCurrentWindow: () => ({ isVisible: async () => true, onDragDropEvent: async () => () => {} }) },
-    webview: { getCurrentWebview: () => ({ onDragDropEvent: async () => () => {} }) },
+    webview: { getCurrentWebview: () => ({ onDragDropEvent: async fn => { dragListeners.push(fn); return () => {}; } }) },
     updater: {
       async check() {
         const version = window.__fixtureUpdate;

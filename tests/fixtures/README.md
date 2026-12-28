@@ -41,6 +41,11 @@ vérifiée de part et d'autre de 900 px, et à 500 × 600, taille minimale de la
 fenêtre. `__TAURI__.event.emit('open-settings')` simule le menu « Réglages… », et
 `openSettings('songbooks')` ouvre une rubrique précise.
 
+`__TAURI__.event.emit('open-about')` simule le menu « À propos de Verso », et ferme les
+Réglages s'ils sont ouverts. `window.__fixtureDrag('drop', ['/Users/demo/capture.png'])`
+simule des fichiers déposés sur la fenêtre (`enter` et `leave` pour le survol) ; un
+chemin qui contient `lourd` est refusé comme trop volumineux.
+
 Rubriques Recueils et Bibles : la section « Fournis avec Verso » montre la date de
 mise à jour et la case « Afficher », sans Exporter ni Supprimer ; sous un filet qui
 traverse le volet, « Vos recueils » garde la date d'ajout et les boutons, ou
@@ -64,15 +69,10 @@ pris.
 `__fixtureFail.import = 'nom'` ne refuse que les fichiers dont le chemin contient
 `nom` (bilan partiel de plusieurs PDF ou images, choisis avec `__fixturePick`).
 
-La fixture Utilitaire charge la page des fenêtres Raccourcis et À propos
+La fixture Utilitaire charge la page de la fenêtre Raccourcis
 (`src/utility.html`) :
 
-- `http://127.0.0.1:4173/tests/fixtures/utility.html?window=about`
-- `http://127.0.0.1:4173/tests/fixtures/utility.html?window=shortcuts`
-
-Avec `?window=about`, `window.__fixtureSongFeedback = 'HEC 1 - Titre'` puis
-`window.dispatchEvent(new Event('focus'))` simule « Signaler une erreur » depuis
-la fenêtre principale : le formulaire s'ouvre, prérempli.
+- `http://127.0.0.1:4173/tests/fixtures/utility.html`
 
 La fixture Chant charge la vraie fenêtre opérateur (`src/operator.html`) avec une
 API simulée (`operator-song-stub.js`) :

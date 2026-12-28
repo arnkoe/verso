@@ -1,6 +1,6 @@
 /**
- * modals.js - pile des modales, partagée par la fenêtre opérateur et les
- * fenêtres utilitaires : focus, Tab, Échap et clic sur le voile.
+ * modals.js - pile des modales de la fenêtre opérateur : focus, Tab, Échap et
+ * clic sur le voile.
  *
  * Chargé après utils.js et avant les scripts qui ouvrent des modales : ses
  * écouteurs doivent passer avant les leurs.
@@ -8,9 +8,11 @@
 
 // Modales ouvertes, la plus haute en dernier : { modal, close, opener }. `close`
 // est la fonction appelée par Échap et par un clic sur le voile ; elle peut
-// refuser (ajout en cours). `opener` est l'élément à qui la fermeture rend le
-// focus : le bouton cliqué, retenu par runAction() car sur macOS un clic ne donne
-// pas le focus à un bouton, sinon l'élément qui l'avait à l'ouverture.
+// refuser (ajout en cours), et reçoit 'outside' quand l'utilisateur ne l'a pas
+// demandé sur la modale elle-même (voile, autre modale). `opener` est l'élément à
+// qui la fermeture rend le focus : le bouton cliqué, retenu par runAction() car sur
+// macOS un clic ne donne pas le focus à un bouton, sinon l'élément qui l'avait à
+// l'ouverture.
 const _modalStack = [];
 let _actionTrigger = null;
 
@@ -30,16 +32,17 @@ function _topModal() {
   return _modalStack[_modalStack.length - 1];
 }
 
-// Une seule modale porte `aria-modal` : avec deux à la fois, WebKit vide l'arbre
-// d'accessibilité de la page.
+// Une seule modale porte `aria-modal` : avec deux à la fois, même si l'une est
+// refermée, WebKit vide l'arbre d'accessibilité de la page. Il ignore aussi
+// l'attribut posé sur une modale encore masquée : l'afficher d'abord.
 function _markTopModal() {
   for (const m of _modalStack) m.modal.setAttribute('aria-modal', String(m === _topModal()));
 }
 
 function _openModal(modal, focusEl, close, opener = _actionTrigger || document.activeElement) {
   if (!_modalStack.some(m => m.modal === modal)) _modalStack.push({ modal, close, opener });
-  _markTopModal();
   modal.hidden = false;
+  _markTopModal();
   focusEl?.focus();
 }
 
@@ -51,8 +54,18 @@ function _closeModal(modal) {
   // Un champ masqué peut rester l'élément actif, et capter alors les touches.
   if (modal.contains(document.activeElement)) document.activeElement.blur();
   modal.hidden = true;
+  modal.setAttribute('aria-modal', 'false');
   _markTopModal();
   if (top) opener?.focus();
+}
+
+/** Réglages et À propos ne se superposent pas : ferme celle qui est ouverte pour
+ *  laisser la place à l'autre. Faux si une boîte attend une réponse. */
+function _makeRoomForModal() {
+  // Le choix de l'écran, au lancement d'une projection, attend sa réponse.
+  if (_modalStack.length > 1 || document.querySelector('.screen-modal-overlay')) return false;
+  _topModal()?.close('outside');
+  return !modalOpen();
 }
 
 const _MODAL_CONTROLS = 'button, input, textarea, select, a[href]';
@@ -94,5 +107,5 @@ let _backdropPressTarget = null;
 document.addEventListener('mousedown', e => { _backdropPressTarget = e.target; }, true);
 document.addEventListener('click', e => {
   const top = _topModal();
-  if (top && e.target === top.modal && e.target === _backdropPressTarget) top.close();
+  if (top && e.target === top.modal && e.target === _backdropPressTarget) top.close('outside');
 });

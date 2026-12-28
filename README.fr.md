@@ -140,17 +140,17 @@ Des raccourcis clavier permettent de changer d'onglet, de chercher et de projete
 
 Ouvrez les Réglages par **Verso → Réglages…** (`⌘,`) sur macOS, **Fichier → Réglages…** (`Ctrl+,`) sous Windows, ou le menu **Aide** sous Linux. Ils s'ouvrent par-dessus la fenêtre principale, avec leurs rubriques à gauche :
 
-- **Général** : la langue de l'interface ; le thème, clair ou sombre, de l'opérateur (fenêtre principale, Raccourcis et À propos) ; l'accès au dossier Verso ; et les mises à jour, avec la version installée, la vérification manuelle et l'installation d'une nouvelle version.
+- **Général** : la langue de l'interface ; le thème, clair ou sombre, de l'opérateur (fenêtre principale et Raccourcis) ; l'accès au dossier Verso ; et les mises à jour, avec la version installée, la vérification manuelle et l'installation d'une nouvelle version.
 - **Projection** : l'écran utilisé pour la projection, à choisir dans la liste déroulante. Ce choix est mémorisé, même quand l'écran est débranché : Verso utilise alors un autre écran en attendant, puis revient à l'écran choisi dès qu'il est rebranché et que vous cliquez sur **Projeter**. Vous pouvez aussi choisir la disposition des chants et des versets : **Alignement du texte** (à gauche ou centré) s'applique à la référence, au texte et au crédit ; **Position verticale du texte** (en haut ou au centre) place le texte dans l'espace sous la référence. Le **Thème de la projection**, clair ou sombre, se choisit séparément de celui de l'opérateur : le thème sombre affiche les chants et les versets en blanc sur fond noir ; les PDF et les images gardent leurs couleurs, sur fond noir. Ces changements sont visibles aussitôt sur le vidéoprojecteur et dans l'aperçu, même pendant une projection.
 - **Recueils**, **Bibles**, **PDF** et **Images** : chaque rubrique affiche la liste de vos éléments : vous pouvez les **Supprimer**, et en ajouter avec le bouton placé sous la liste (**Ajouter un recueil…**, **Ajouter une Bible…**, **Ajouter des PDF…** ou **Ajouter des images…**). Vous pouvez aussi **Modifier** le nom et le code de vos recueils et de vos Bibles. Chacun de vos recueils indique sa date d'ajout. Les recueils et les Bibles [fournis avec Verso](#les-contenus-fournis-avec-verso) ont leur propre section, avec la date de leur dernière mise à jour sur votre ordinateur ; vous pouvez seulement choisir de les **Afficher** ou non. Les recueils et les Bibles s'ajoutent et s'exportent au format Verso (fichiers `.vsongs` et `.vbible`), les recueils peuvent aussi être importés et exportés au format OpenLyrics, et les Bibles au format Zefania XML (voir plus bas).
 
 Les Réglages se ferment avec leur croix, avec **Échap** ou d'un clic en dehors. Tant qu'ils sont ouverts, la projection reste affichée telle quelle : les raccourcis de la fenêtre principale, y compris `Cmd/Ctrl P` et `Cmd/Ctrl M`, sont sans effet.
 
-Les fenêtres **Raccourcis clavier** et **À propos de Verso** se ferment avec leur bouton de fermeture ou `Cmd/Ctrl W` ; leurs boîtes de dialogue se ferment avec **Échap**. Elles restent prêtes en arrière-plan et se rouvrent donc instantanément.
+La fenêtre **Raccourcis clavier** se ferme avec son bouton de fermeture ou `Cmd/Ctrl W`. Elle reste prête en arrière-plan et se rouvre donc instantanément.
 
-La fenêtre **À propos de Verso** (menu **Aide**, et menu **Verso** sur macOS) indique la version, l'auteur et le contact, et permet aussi de vérifier et d'installer les mises à jour.
+**À propos de Verso** (menu **Aide**, et menu **Verso** sur macOS) s'ouvre par-dessus la fenêtre principale, comme les Réglages, et se ferme de la même façon. Vous y trouvez la version, l'auteur et le contact, et pouvez aussi y vérifier et installer les mises à jour.
 
-Pour signaler un bug ou proposer une amélioration, utilisez les liens **Signaler un problème** et **Suggérer une idée** de la fenêtre **À propos de Verso**. Ils ouvrent un court formulaire : décrivez le problème ou l'idée, ajoutez si vous le souhaitez votre adresse e-mail (pour recevoir une réponse) et jusqu'à 5 fichiers, puis cliquez sur **Envoyer** (ou `Cmd/Ctrl Entrée`). Les fichiers s'ajoutent avec **Joindre des fichiers…**, en les déposant sur le formulaire ou en collant une capture d'écran copiée (`Cmd Ctrl Maj 4` sur Mac, `Win Maj S` sur Windows) ; la croix d'un fichier le retire. Sont acceptés : captures d'écran (PNG, JPEG, WebP), PDF, texte, XML, JSON, fichiers Verso (`.vsongs`, `.vbible`) et ZIP, 10 Mo par fichier et 20 Mo au total ; les grandes captures sont réduites avant l'envoi. Le message parvient à l'auteur par e-mail avec les fichiers joints, la version de Verso et le nom du système ; rien d'autre n'est transmis. Une connexion Internet est nécessaire.
+Pour signaler un bug ou proposer une amélioration, utilisez les liens **Signaler un problème** et **Suggérer une idée** dans **À propos de Verso**. Ils ouvrent un court formulaire : décrivez le problème ou l'idée, ajoutez si vous le souhaitez votre adresse e-mail (pour recevoir une réponse) et jusqu'à 5 fichiers, puis cliquez sur **Envoyer** (ou `Cmd/Ctrl Entrée`). Les fichiers s'ajoutent avec **Joindre des fichiers…**, en les déposant sur le formulaire ou en collant une capture d'écran copiée (`Cmd Ctrl Maj 4` sur Mac, `Win Maj S` sur Windows) ; la croix d'un fichier le retire. Une fois un message commencé, un clic en dehors ne ferme plus le formulaire : utilisez sa croix, **Annuler** ou **Échap**. Sont acceptés : captures d'écran (PNG, JPEG, WebP), PDF, texte, XML, JSON, fichiers Verso (`.vsongs`, `.vbible`) et ZIP, 10 Mo par fichier et 20 Mo au total ; les grandes captures sont réduites avant l'envoi. Le message parvient à l'auteur par e-mail avec les fichiers joints, la version de Verso et le nom du système ; rien d'autre n'est transmis. Une connexion Internet est nécessaire.
 
 Les menus suivent la langue choisie dans les Réglages.
 
@@ -373,10 +373,11 @@ Le mode d'emploi du site (https://verso.akurba.com/fr/guide.html) reprend le tex
 src/                       frontend (HTML/JS, pas d'étape de build)
   operator.html            fenêtre opérateur
   projection.html          fenêtre de projection
-  utility.html             fenêtres Raccourcis et À propos
+  utility.html             fenêtre Raccourcis
   assets/js/               logique opérateur, rendu, accès aux données
   assets/js/theme.js       thèmes clair et sombre (opérateur, projection)
   assets/js/settings.js    Réglages (modale de la fenêtre opérateur)
+  assets/js/about.js       À propos et formulaire de signalement (modales)
   assets/js/modals.js      pile des modales : focus, Échap, clic en dehors
   assets/js/updates.js     recherche et installation des mises à jour
   assets/js/utility.js     logique légère des fenêtres utilitaires
