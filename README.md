@@ -264,7 +264,7 @@ A translation is a `bible-<code>.json` file kept in `bibles`. `<code>` is the tr
 {
   "bible_code": "S21",
   "bible_name": "Segond 21",
-  "bible_copyright": "Publisher — Translation, CC BY-NC-ND 4.0 license",
+  "bible_copyright": "Publisher - Translation, CC BY-NC-ND 4.0 license",
   "books": [
     {
       "name": "Genesis",

@@ -729,7 +729,7 @@ async fn open_projection(
         "projection",
         WebviewUrl::App("projection.html".into()),
     )
-    .title("Verso — Projection")
+    .title("Verso - Projection")
     .position(x as f64, y as f64)
     .inner_size(width as f64, height as f64)
     .decorations(false)

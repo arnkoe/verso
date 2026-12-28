@@ -176,7 +176,7 @@ h1 {
 .button:hover { opacity: .88; }
 .button svg { width: 22px; height: 22px; flex: none; }
 .cta-meta { margin: 0; color: var(--muted); font-size: 1rem; }
-.cta-meta span + a::before { content: "·"; display: inline-block; margin: 0 .6em; color: var(--muted); }
+.cta-meta span + a::before { content: "-"; display: inline-block; margin: 0 .6em; color: var(--muted); }
 .cta-meta a { text-underline-offset: 3px; }
 #version-line:empty { display: none; }
 

@@ -96,7 +96,7 @@
      retrait et tout gap passe par ces tokens. N'utiliser qu'eux, et ne jamais
      introduire de valeur intermédiaire (10, 14, 20, 28…) : c'est exactement ce
      qui a fait diverger les densités par le passé.
-     Le niveau layout — gouttières, marges de section, hauteurs de rangée — se
+     Le niveau layout - gouttières, marges de section, hauteurs de rangée - se
      tient aux multiples de 8. --sp-1 et --sp-3 ne servent qu'à l'intérieur
      d'une boîte : écart picto → libellé, retrait d'une touche, écart d'un
      libellé à sa description.
@@ -126,7 +126,7 @@
      leur contenu utilise partout le même retrait horizontal. Les deux valant
      --sp-3, la boîte d'un onglet, du champ de recherche et d'une ligne de
      résultat tombe à --sp-3 du bord de la sidebar, et ce qu'elles contiennent
-     — picto du champ, libellé d'un résultat — à --sp-5. */
+     - picto du champ, libellé d'un résultat - à --sp-5. */
   --sidebar-gutter: var(--sp-3);
   --content-gutter: var(--sp-6);
   --content-scrollbar-w: 12px;
@@ -1163,7 +1163,7 @@ html[data-window-mode="about"] .main.card {
 .pdf-page-item .strophe-number { align-self: flex-start; }
 .pdf-page-item .strophe-action { align-self: flex-start; }
 
-/* Image items — layout partagé via .list-item */
+/* Image items - layout partagé via .list-item */
 .image-page-item .strophe-number { align-self: flex-start; }
 .image-page-item .strophe-action { align-self: flex-start; }
 .image-page-item img { display: block; max-width: 100%; max-height: 400px; object-fit: contain; }
@@ -1455,7 +1455,7 @@ html[data-window-mode="about"] .main.card {
 .about-update-link.about-feedback-link { font-size: var(--fs-md); }
 
 /* En-tête de section des pages Aide et Paramètres, et de la modale des contenus.
-   Toutes sont bâties pareil — des sections de rangées séparées par des filets —
+   Toutes sont bâties pareil - des sections de rangées séparées par des filets -
    et partagent donc une seule règle : deux règles jumelles avaient fini par
    diverger. */
 .info-pane-help .info-h,

@@ -1,5 +1,5 @@
 /**
- * utility.js — logique légère des fenêtres Réglages, Raccourcis et À propos.
+ * utility.js - logique légère des fenêtres Réglages, Raccourcis et À propos.
  *
  * Ces fenêtres ne chargent volontairement ni PDF.js ni operator.js : leur
  * ouverture ne doit déclencher aucun chargement de contenu de projection.
@@ -195,7 +195,7 @@ function _renderScreenSelect(monitors) {
     const option = document.createElement('option');
     option.value = String(i);
     option.textContent = `${label}${primary}`;
-    option.title = `${m.width}×${m.height} — ${t('screen.position')} ${m.x},${m.y}`;
+    option.title = `${m.width}×${m.height} - ${t('screen.position')} ${m.x},${m.y}`;
     select.appendChild(option);
   });
 
@@ -1292,7 +1292,7 @@ function _feedbackPlatform() {
 
 function _feedbackVersion() {
   const text = document.getElementById('aboutVersion')?.textContent?.trim();
-  return text && text !== '—' ? text : '?';
+  return text && text !== '-' ? text : '?';
 }
 
 function _setFeedbackStatus(text, kind) {

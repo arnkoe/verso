@@ -6,13 +6,13 @@
 //! appartient à l'utilisateur.
 //!
 //! Arborescence (sous app_data_dir) :
-//!   songbooks/songbook-<recueil>.json — un fichier par recueil (déposés/édités par l'utilisateur)
-//!   bibles/bible-<traduction>.json — une bible par traduction (déposées par l'utilisateur)
-//!   library.json            — état des contenus fournis avec Verso (masqués, versions et dates d'installation)
-//!   settings.json           — réglages choisis (écran de projection, Bible par défaut, langue, thèmes)
-//!   projection_state.json   — dernier état projeté (repris à l'ouverture de la projection)
-//!   pdf/<fichier>           — PDFs déposés par l'utilisateur
-//!   images/<fichier>        — images déposées par l'utilisateur
+//!   songbooks/songbook-<recueil>.json - un fichier par recueil (déposés/édités par l'utilisateur)
+//!   bibles/bible-<traduction>.json - une bible par traduction (déposées par l'utilisateur)
+//!   library.json            - état des contenus fournis avec Verso (masqués, versions et dates d'installation)
+//!   settings.json           - réglages choisis (écran de projection, Bible par défaut, langue, thèmes)
+//!   projection_state.json   - dernier état projeté (repris à l'ouverture de la projection)
+//!   pdf/<fichier>           - PDFs déposés par l'utilisateur
+//!   images/<fichier>        - images déposées par l'utilisateur
 //!
 //! Les bibles sont en lecture seule pour l'app : elles sont lues à la demande
 //! depuis le dossier `bibles/` et mises en cache mémoire.

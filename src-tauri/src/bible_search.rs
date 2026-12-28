@@ -1,4 +1,4 @@
-//! Recherche biblique — portage de api/bible/search.php.
+//! Recherche biblique - portage de api/bible/search.php.
 //! Résout une référence ("Jean 3:16", "rom3", "1jean3:16-20") ou liste les livres
 //! dont le nom contient la requête.
 
