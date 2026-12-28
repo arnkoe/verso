@@ -1,4 +1,5 @@
-// API Tauri simulée pour la fixture operator-song.html : données déterministes,
+// API Tauri simulée pour operator-song.html et operator-browse.html (cette
+// dernière pose window.__fixtureBrowse) : données déterministes,
 // aucun accès fichier. Appels notés dans window.__fixtureCalls.
 (() => {
   const lang = new URLSearchParams(location.search).get('lang');
@@ -20,6 +21,18 @@
     { file: 'bible-drb.json', code: 'DRB', name: 'Darby' },
     { file: 'bible-lsg.json', code: 'LSG', name: 'Louis Segond 1910' },
   ];
+  // operator-browse.html : recueil et livres assez longs pour défiler, avec un
+  // livre à un chapitre, un nom à plusieurs mots et un nom propre à chaque Bible.
+  const browse = window.__fixtureBrowse;
+  if (browse) for (let n = 60; n >= 2; n--) {
+    songs.push({ id: n, title: `Chant officiel ${n}`, songbook_code: 'HEC', source_number: n, file: 'songbook-hec.json', read_only: true, verses });
+  }
+  const books = code => !browse ? { Genèse: 1 } : {
+    Genèse: 50, Exode: 40, Ruth: 4, [code === 'DRB' ? 'Psaume' : 'Psaumes']: 150,
+    'Cantique des Cantiques': 8, Abdias: 1, Jean: 21, '1 Jean': 5, Jude: 1, Apocalypse: 22,
+  };
+  let projectionOpen = false;
+  const setProjection = open => { projectionOpen = open; return emit('projection-window', open); };
   const hidden = new Set();
   const listeners = {};
   const emit = async (name, payload) => (listeners[name] || []).forEach(fn => fn({ payload }));
@@ -51,14 +64,26 @@
     update_song: ({ id, verses: v }) => { songs.find(s => s.id === id).verses = v; return null; },
     list_songbooks: () => structuredClone(songbooks),
     list_bibles: () => bibles.filter(b => !hidden.has(b.file)).map(({ code, name }) => ({ code, name })),
-    bible_books: ({ bibleCode }) => ({ bible_code: bibleCode, books: ['Genèse'] }),
-    bible_search: ({ bibleCode }) => ({
-      bible_code: bibleCode,
-      verses: [1, 2].map(verse => ({ book: 'Genèse', chapter: 1, verse, text: `Verset ${verse} (${bibleCode})` })),
+    bible_books: ({ bibleCode }) => ({
+      bible_code: bibleCode, books: Object.keys(books(bibleCode)), chapter_counts: Object.values(books(bibleCode)),
     }),
+    // Comme search() côté Rust, réduit à « nom chapitre » : nom exact, sinon début.
+    bible_search({ q, bibleCode }) {
+      const [, name, chapter] = q.match(/^(.+) (\d+)$/);
+      const names = Object.keys(books(bibleCode));
+      const book = names.find(b => b === name) || names.find(b => b.startsWith(name) || name.startsWith(b));
+      if (!book) throw 'Référence introuvable';
+      return {
+        bible_code: bibleCode,
+        verses: [1, 2].map(verse => ({ book, chapter: +chapter, verse, text: `Verset ${verse} (${bibleCode})` })),
+      };
+    },
     list_pdfs: () => [],
     list_images: () => [],
-    list_monitors: () => [],
+    list_monitors: () => [{ name: 'Écran', x: 0, y: 0, width: 1920, height: 1080, is_primary: true }],
+    open_projection: () => setProjection(true),
+    close_projection: () => setProjection(false),
+    is_projection_open: () => projectionOpen,
     sync_status: () => false,
     update_library: () => [],
   };

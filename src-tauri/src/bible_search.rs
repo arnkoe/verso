@@ -223,6 +223,22 @@ pub fn search(bible: &Bible, q: &str) -> Result<BibleSearchResult, String> {
         return Err("q (référence) requis".into());
     }
 
+    // « nom exact chapitre », tel que l'envoie le parcours des livres. À traiter
+    // avant `parse_ref`, qui n'accepte qu'un nom d'un seul mot : « Song of
+    // Solomon 2 » ou « Actes des Apôtres 2 » lui échapperaient.
+    if let Some((name, chapter)) = q.rsplit_once(' ') {
+        if let Ok(chapter) = chapter.parse::<i64>() {
+            let verses = collect_verses(bible, &[name.to_string()], chapter, None, None);
+            if !verses.is_empty() {
+                return Ok(BibleSearchResult::Verses {
+                    verses,
+                    bible_code: bible.bible_code.clone(),
+                    bible_copyright: bible.bible_copyright.clone(),
+                });
+            }
+        }
+    }
+
     if let Some(r) = parse_ref(q) {
         // "1chr" → chiffre initial + nom ; "jean" → nom seul.
         let book_raw = &r.book_raw;
@@ -321,6 +337,19 @@ mod tests {
                 assert_eq!(verses.len(), 1);
                 assert_eq!(verses[0].verse, 16);
                 assert!(verses[0].text.contains("aimé"));
+            }
+            _ => panic!("attendu des versets"),
+        }
+    }
+
+    #[test]
+    fn multi_word_book() {
+        let mut b = fixture();
+        b.books[0].name = "Song of Solomon".into();
+        match search(&b, "Song of Solomon 1").unwrap() {
+            BibleSearchResult::Verses { verses, .. } => {
+                assert_eq!(verses.len(), 2);
+                assert_eq!(verses[0].book, "Song of Solomon");
             }
             _ => panic!("attendu des versets"),
         }

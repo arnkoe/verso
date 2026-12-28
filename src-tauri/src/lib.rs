@@ -92,6 +92,8 @@ fn update_song(
 struct BooksResponse {
     bible_code: String,
     books: Vec<String>,
+    /// Nombre de chapitres de chaque livre, dans l'ordre de `books`.
+    chapter_counts: Vec<usize>,
 }
 
 #[tauri::command]
@@ -114,6 +116,7 @@ fn bible_books(
     Ok(BooksResponse {
         bible_code,
         books: bible.books.iter().map(|b| b.name.clone()).collect(),
+        chapter_counts: bible.books.iter().map(|b| b.chapters.len()).collect(),
     })
 }
 
@@ -715,7 +718,29 @@ async fn open_projection(
     let _ = win.set_size(PhysicalSize::new(width, height));
     let _ = win.set_position(PhysicalPosition::new(x, y));
     let _ = win.set_focus();
+    let _ = app.emit(PROJECTION_WINDOW_EVENT, true);
     Ok(())
+}
+
+/// Prévient l'opérateur que la fenêtre de projection s'ouvre (`true`) ou vient
+/// d'être fermée (`false`), quelle que soit la façon dont elle l'a été.
+const PROJECTION_WINDOW_EVENT: &str = "projection-window";
+
+#[tauri::command]
+fn is_projection_open(app: AppHandle) -> bool {
+    app.get_webview_window("projection").is_some()
+}
+
+/// Ferme la fenêtre de projection depuis l'opérateur, comme Échap depuis la
+/// projection elle-même. Sans effet si elle est déjà fermée.
+#[tauri::command]
+fn close_projection(app: AppHandle) -> Result<(), String> {
+    match app.get_webview_window("projection") {
+        Some(win) => win
+            .close()
+            .map_err(|e| format!("Fermeture fenêtre projection : {e}")),
+        None => Ok(()),
+    }
 }
 
 #[tauri::command]
@@ -1370,6 +1395,8 @@ pub fn run() {
             set_projection_state,
             list_monitors,
             open_projection,
+            is_projection_open,
+            close_projection,
             app_version,
             simulated_update_version,
             store_managed_updates,
@@ -1382,6 +1409,9 @@ pub fn run() {
         // Sous Windows elles sont détruites normalement. La fermeture de
         // l'opérateur détruit dans tous les cas les fenêtres encore présentes.
         .on_window_event(|window, event| {
+            if matches!(event, tauri::WindowEvent::Destroyed) && window.label() == "projection" {
+                let _ = window.app_handle().emit(PROJECTION_WINDOW_EVENT, false);
+            }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 if window.label() == "operator" {
                     for label in ["projection", "settings", "shortcuts", "about"] {

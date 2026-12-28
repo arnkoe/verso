@@ -20,6 +20,8 @@ const state = {
   projection: null,
   bibleCode: null,
   searchCursor: 0,
+  openSongbook: null,   // code du recueil ouvert dans l'onglet Chants
+  openBibleBook: null,  // livre ouvert dans l'onglet Bible : { name, rank, total }
 };
 let lastActiveProjection = null;
 
@@ -107,6 +109,7 @@ function applyProjectionState(payload) {
   state.projection = payload;
   updatePreview(payload);
   syncActiveItems(payload);
+  updateNavButtons();
 }
 
 async function project(payload) {
@@ -185,9 +188,7 @@ function switchSideTab(tab) {
   // Aligne le curseur clavier sur l'élément déjà chargé (classe .active) plutôt
   // que de le remettre en tête : sans ça, le curseur surlignerait le 1er résultat
   // en plus de l'élément actif au retour sur l'onglet.
-  const active = searchListEl()?.querySelector('.content-item.active');
-  const idx = active ? searchItems().indexOf(active) : -1;
-  state.searchCursor = idx >= 0 ? idx : 0;
+  state.searchCursor = activeSearchIndex();
   updateSearchCursor();
   return reload;
 }
@@ -213,6 +214,46 @@ function activeTabHasContent() {
 // après qu'un contenu a été chargé dans un autre onglet.
 function updateEmptyState() {
   document.querySelector('.main').dataset.loaded = activeTabHasContent() ? 'true' : 'false';
+  updateNavButtons();
+}
+
+// ─── PARCOURS SANS RECHERCHE ─────────────────────────────────────────────────
+// Champ vide, les onglets Chants et Bible listent leurs recueils ou leurs livres,
+// puis le contenu de celui qu'on ouvre. Une ligne de retour, au-dessus de la
+// liste, porte alors son nom ; Échap a le même effet.
+
+const BROWSE_CHEVRON = '<svg class="browse-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
+
+// Affiche la ligne de retour (`kind` : song | bible), ou la masque sans titre.
+function setBrowseHead(kind, title) {
+  document.getElementById(kind + 'BrowseHead').hidden = title == null;
+  document.getElementById(kind + 'BrowseTitle').textContent = title ?? '';
+}
+
+// Ligne à placer sous le curseur au prochain rendu de la liste : en revenant aux
+// recueils ou aux livres, celle d'où l'on vient.
+let browseReturnTo = null;
+
+function clearSearch() {
+  const input = tabSearchInput(state.activeTab);
+  input.value = '';
+  input.dispatchEvent(new Event('input'));
+  input.focus();
+}
+
+// Échap : efface d'abord la saisie, puis referme le recueil ou le livre. Renvoie
+// false si rien n'est ouvert dans l'onglet courant.
+function browseBack() {
+  const close = state.activeTab === 'cantiques' && state.openSongbook !== null ? closeSongbook
+              : state.activeTab === 'bible' && state.openBibleBook !== null ? closeBibleBook
+              : null;
+  if (!close) return false;
+  const input = tabSearchInput(state.activeTab);
+  if (input.value) {
+    input.value = '';
+    input.dispatchEvent(new Event('input'));
+  } else close();
+  return true;
 }
 
 // ─── CANTIQUES ───────────────────────────────────────────────────────────────
@@ -249,7 +290,10 @@ async function loadSongCache() {
   return songCachePromise;
 }
 
-loadSongCache().catch(() => {}); // préchargement, erreurs gérées à la recherche
+// Une saisie faite pendant ce chargement affiche elle-même son résultat.
+loadSongCache()
+  .then(() => { if (!songQuery()) refreshSongList(); })
+  .catch(err => { if (!songQuery()) showSongsError(err); });
 
 function searchPrompt(key) {
   return `<div class="search-empty search-prompt" data-i18n="${key}">${esc(t(key))}</div>`;
@@ -257,24 +301,85 @@ function searchPrompt(key) {
 
 document.getElementById('songSearchInput').addEventListener('input', async e => {
   const q = e.target.value.trim();
-  if (q.length < 1) {
-    document.getElementById('songList').innerHTML = searchPrompt('search.songsEmpty');
-    return;
-  }
   if (!songCache) {
     const list = document.getElementById('songList');
     list.innerHTML = searchPrompt('list.loading');
     try {
       await loadSongCache();
     } catch (err) {
-      list.innerHTML = `<div class="search-empty search-prompt">${esc(t('list.songsError', { err: String(err) }))}</div>`;
+      showSongsError(err);
       return;
     }
     // L'utilisateur a pu continuer à taper pendant le chargement.
     if (e.target.value.trim() !== q) return;
   }
-  searchSongs(q);
+  refreshSongList();
 });
+
+function songQuery() {
+  return document.getElementById('songSearchInput').value.trim();
+}
+
+function showSongsError(err) {
+  document.getElementById('songList').innerHTML =
+    `<div class="search-empty search-prompt">${esc(t('list.songsError', { err: String(err) }))}</div>`;
+}
+
+// Recueils présents dans le cache, `{ code, name }` : ceux que `list_songbooks`
+// nomme, dans son ordre, puis les chants dont le recueil n'a pas de nom.
+function browsableSongbooks() {
+  const used = new Set(songCache.map(s => s.songbook_code || ''));
+  const codes = [...songbookNames.keys()].filter(code => used.delete(code));
+  return [...codes, ...used].map(code => ({ code, name: songbookName(code) || t('browse.otherSongs') }));
+}
+
+// Réaffiche la liste des chants d'après le champ de recherche et le recueil
+// ouvert : résultats, chants du recueil, ou liste des recueils.
+function refreshSongList() {
+  if (!songCache) return;
+  const books = browsableSongbooks();
+  const open = books.find(b => b.code === state.openSongbook);
+  // Le recueil ouvert a pu être supprimé ou masqué entre-temps.
+  if (!open) state.openSongbook = null;
+  setBrowseHead('song', open?.name);
+
+  const q = songQuery();
+  if (q) searchSongs(q);
+  else if (open) renderSongbook(open.code);
+  // Un seul recueil : rien à choisir, ses chants s'affichent directement.
+  else if (books.length === 1) renderSongbook(books[0].code);
+  else if (!books.length) document.getElementById('songList').innerHTML = searchPrompt('list.noSongbookAvailable');
+  else {
+    document.getElementById('songList').innerHTML = books.map(({ code, name }) => `
+      <div class="content-item browse-row" data-action="openSongbook" data-arg="${esc(code)}">
+        <span class="item-source">${esc(code)}</span>
+        <span class="item-title">${esc(name)}</span>
+        ${BROWSE_CHEVRON}
+      </div>
+    `).join('');
+  }
+}
+
+function bySourceNumber(a, b) {
+  return (a.source_number ?? Infinity) - (b.source_number ?? Infinity) || 0;
+}
+
+function renderSongbook(code) {
+  const songs = songCache.filter(s => (s.songbook_code || '') === code).sort(bySourceNumber);
+  renderSongList({ [code]: songs });
+}
+
+function openSongbook(code) {
+  state.openSongbook = code;
+  refreshSongList();
+}
+
+function closeSongbook() {
+  browseReturnTo = state.openSongbook;
+  state.openSongbook = null;
+  document.getElementById('songSearchInput').value = '';
+  refreshSongList();
+}
 
 function searchSongs(q) {
   if (!songCache) return;
@@ -291,6 +396,10 @@ function searchSongs(q) {
         norm(s.title).includes(needle) ||
         (s.incipits || []).some(line => norm(line).includes(needle))
       );
+  // Recueil ouvert : la recherche s'y limite, dans l'ordre de sa liste.
+  if (state.openSongbook !== null) {
+    hits = hits.filter(s => (s.songbook_code || '') === state.openSongbook).sort(bySourceNumber);
+  }
   // Groupé par code de recueil ; le nom lisible est résolu au rendu.
   const grouped = {};
   for (const s of hits) {
@@ -393,6 +502,8 @@ function projectVerse(i) {
 // ─── BIBLE ───────────────────────────────────────────────────────────────────
 
 const bibleBooksCache = {};
+// Par traduction : nom du livre → nombre de chapitres.
+const bibleChapterCounts = {};
 
 // Bible par défaut : mémorise la dernière traduction sélectionnée.
 const DEFAULT_BIBLE_KEY = 'verso.defaultBible';
@@ -412,6 +523,8 @@ async function loadBibleBooks(bibleCode) {
   if (bibleBooksCache[bibleCode]) return bibleBooksCache[bibleCode];
   const data = await apiBibleBooks(bibleCode);
   bibleBooksCache[bibleCode] = data.books || [];
+  bibleChapterCounts[bibleCode] = new Map(
+    bibleBooksCache[bibleCode].map((name, i) => [name, data.chapter_counts[i]]));
   return bibleBooksCache[bibleCode];
 }
 
@@ -442,6 +555,7 @@ async function initBibleTranslations() {
 
   if (!translations.length) {
     state.bibleCode = null;
+    refreshBibleList();
     if (state.bible?.verses?.length) renderBibleTranslations();
     return;
   }
@@ -449,7 +563,7 @@ async function initBibleTranslations() {
   const codes = translations.map(x => x.code);
   const saved = _savedDefaultBible();
   state.bibleCode = codes.includes(saved) ? saved : codes[0];
-  loadBibleBooks(state.bibleCode);
+  refreshBibleList();
 
   // Un chapitre est déjà affiché (rechargement après ajout/suppression de
   // bibles) : rafraîchit les boutons de traduction dans son en-tête. Si sa
@@ -605,17 +719,64 @@ function renderBibleBookList(candidates, entry) {
   return html;
 }
 
-document.getElementById('bibleSearchInput').addEventListener('input', async e => {
-  const q = e.target.value.trim();
+function bibleQuery() {
+  return document.getElementById('bibleSearchInput').value.trim();
+}
+
+// Réaffiche la liste de la Bible hors saisie : au lancement, après un changement
+// de traduction ou de contenus. Des résultats de recherche affichés restent en
+// place, sauf ceux du livre ouvert, dont le nom a pu changer.
+function refreshBibleList() {
+  if (!bibleQuery() || state.openBibleBook !== null || !state.bibleCode) return updateBibleList(false);
+}
+
+document.getElementById('bibleSearchInput').addEventListener('input', () => updateBibleList(true));
+
+// Affiche la liste d'après le champ de recherche et le livre ouvert. `load` :
+// charge aussi le chapitre que la saisie désigne sans ambiguïté.
+async function updateBibleList(load) {
+  const q = bibleQuery();
   const list = document.getElementById('bibleList');
-  if (!q) { list.innerHTML = searchPrompt('search.bibleEmpty'); return; }
   if (!state.bibleCode) {
+    setBrowseHead('bible');
     list.innerHTML = searchPrompt('list.noBibleAvailable');
     return;
   }
 
-  const books = await loadBibleBooks(state.bibleCode);
-  const ref   = resolveRef(q, books);
+  const code = state.bibleCode;
+  let books;
+  try {
+    books = await loadBibleBooks(code);
+  } catch (err) {
+    list.innerHTML = `<div class="search-empty search-prompt">${esc(String(err))}</div>`;
+    return;
+  }
+  // La saisie ou la traduction a pu changer pendant le chargement.
+  if (q !== bibleQuery() || code !== state.bibleCode) return;
+
+  const open = openBookName(books);
+  // Livre ouvert : un numéro seul désigne un de ses chapitres.
+  const inBook = open !== null && q.match(/^(\d+)(?::\d+(?:-\d+)?)?$/);
+  // Une saisie qui nomme un livre cherche dans toute la Bible : le nom du livre
+  // ouvert ne doit pas coiffer les résultats d'un autre.
+  setBrowseHead('bible', !q || inBook ? open : null);
+  if (!q) {
+    if (open !== null) renderChapterGrid(open);
+    else renderBibleBooks(books);
+    return;
+  }
+  if (inBook) {
+    const chapter = parseInt(inBook[1], 10);
+    if (chapter < 1 || chapter > bibleChapterCounts[code].get(open)) {
+      list.innerHTML = searchPrompt('list.noResult');
+      return;
+    }
+    renderChapterGrid(open, chapter);
+    if (load) fetchBibleChapter({ book: open, chapter });
+    return;
+  }
+
+  const ref = resolveRef(q, books);
 
   if (ref) {
     const candidates = ref.ambiguous ? ref.candidates : [ref.book];
@@ -625,7 +786,7 @@ document.getElementById('bibleSearchInput').addEventListener('input', async e =>
     }));
     if (candidates.length === 1) {
       list.querySelector('.content-item').classList.add('active');
-      fetchBibleChapter({ book: candidates[0], chapter: ref.chapter });
+      if (load) fetchBibleChapter({ book: candidates[0], chapter: ref.chapter });
     }
     return;
   }
@@ -636,13 +797,69 @@ document.getElementById('bibleSearchInput').addEventListener('input', async e =>
     ref: bibleRefAttr(b, 1),
     title: b,
   }));
-});
+}
+
+// Tous les livres de la traduction. Celui qui n'a qu'un chapitre l'ouvre
+// directement : sa ligne n'a donc pas de chevron.
+function renderBibleBooks(books) {
+  const counts = bibleChapterCounts[state.bibleCode];
+  document.getElementById('bibleList').innerHTML = books.map(b => counts.get(b) > 1
+    ? `<div class="content-item browse-row" data-action="openBibleBook" data-bible-book="${esc(b)}" data-arg="${esc(b)}"><span class="item-title">${esc(b)}</span>${BROWSE_CHEVRON}</div>`
+    : `<div class="content-item browse-row" data-bible-ref='${bibleRefAttr(b, 1)}'><span class="item-title">${esc(b)}</span></div>`
+  ).join('');
+  markActiveChapter();
+}
+
+// Grille des chapitres d'un livre. `chapter` : chapitre désigné par la saisie, à
+// marquer sans attendre son chargement ; à défaut, celui qui est affiché.
+function renderChapterGrid(book, chapter) {
+  const cells = Array.from({ length: bibleChapterCounts[state.bibleCode].get(book) }, (_, i) =>
+    `<div class="chapter-cell${i + 1 === chapter ? ' active' : ''}" data-bible-ref='${bibleRefAttr(book, i + 1)}'>${i + 1}</div>`);
+  document.getElementById('bibleList').innerHTML = `<div class="chapter-grid">${cells.join('')}</div>`;
+  if (!chapter) markActiveChapter();
+}
+
+// Marque, dans le parcours, le chapitre affiché dans la zone centrale.
+function markActiveChapter() {
+  const cur = state.bible?.verses[0];
+  document.querySelectorAll('#bibleList :is(.chapter-cell, .browse-row)[data-bible-ref]').forEach(el => {
+    const ref = JSON.parse(el.dataset.bibleRef);
+    el.classList.toggle('active', !!cur && ref.book === cur.book && ref.chapter === cur.chapter);
+  });
+}
+
+function openBibleBook(name) {
+  const books = bibleBooksCache[state.bibleCode];
+  state.openBibleBook = { name, rank: books.indexOf(name), total: books.length };
+  return updateBibleList(false);
+}
+
+// Nom du livre ouvert dans la traduction courante, null si aucun. Il peut changer
+// d'une traduction à l'autre (« Psaume », « Psaumes ») : le retrouve par son nom,
+// sinon par son rang quand les deux Bibles ont autant de livres. À défaut, le
+// livre se referme.
+function openBookName(books) {
+  const open = state.openBibleBook;
+  if (!open) return null;
+  if (!books.includes(open.name)) {
+    const name = findBooks(books, open.name)[0] ?? (books.length === open.total ? books[open.rank] : null);
+    state.openBibleBook = name ? { name, rank: books.indexOf(name), total: books.length } : null;
+  }
+  return state.openBibleBook?.name ?? null;
+}
+
+function closeBibleBook() {
+  browseReturnTo = state.openBibleBook.name;
+  state.openBibleBook = null;
+  document.getElementById('bibleSearchInput').value = '';
+  return updateBibleList(false);
+}
 
 document.getElementById('bibleList').addEventListener('click', e => {
   const refItem = e.target.closest('[data-bible-ref]');
   if (!refItem) return;
   const ref = JSON.parse(refItem.getAttribute('data-bible-ref'));
-  document.querySelectorAll('#bibleList .content-item').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('#bibleList .active').forEach(el => el.classList.remove('active'));
   refItem.classList.add('active');
   fetchBibleChapter(ref);
 });
@@ -654,6 +871,7 @@ async function selectBibleCode(btn, code) {
   state.bibleCode = code;
   _saveDefaultBible(code);
   await loadBibleBooks(code);
+  refreshBibleList();
 
   // Aucun chapitre affiché : rien à recharger.
   const cur = state.bible?.verses[0];
@@ -702,6 +920,7 @@ async function fetchBibleChapter(ref, show = true) {
   renderBibleTranslations();
   if (show) showPanel('panelBible');
   renderBibleVerses(data.verses);
+  markActiveChapter();
 
   // Reprojection après changement de traduction. On vise le même numéro de
   // verset ; si la versification diffère (numéro absent, ou texte trop éloigné),
@@ -815,6 +1034,7 @@ function selectPdf(filename) {
 
 function renderPdfPageList(filename, pageCount) {
   state.pdf.page_count = pageCount;
+  updateNavButtons();
   document.getElementById('pdfSubtitle').textContent = `${pageCount} pages`;
   const list = document.getElementById('pdfPageList');
   list.innerHTML = Array.from({ length: pageCount }, (_, i) => `
@@ -1148,10 +1368,18 @@ function searchListEl() {
   })[state.activeTab] || null;
 }
 
+// Lignes de résultat ou de parcours, et cases de la grille des chapitres.
+const SEARCH_ITEM = '.content-item[data-action], [data-bible-ref]';
+
 function searchItems() {
   const list = searchListEl();
   if (!list) return [];
-  return Array.from(list.querySelectorAll('.content-item[data-action], .content-item[data-bible-ref]'));
+  return Array.from(list.querySelectorAll(SEARCH_ITEM));
+}
+
+// Position de l'élément déjà chargé dans la liste, 0 à défaut.
+function activeSearchIndex() {
+  return Math.max(0, searchItems().findIndex(el => el.classList.contains('active')));
 }
 
 function updateSearchCursor() {
@@ -1168,6 +1396,23 @@ function moveSearchCursor(delta) {
   updateSearchCursor();
 }
 
+// Dans la grille des chapitres, les flèches suivent les deux dimensions : haut et
+// bas changent de rangée (en restant sur place au bord), gauche et droite de case.
+// Renvoie false hors de la grille, où l'appelant garde son comportement.
+function moveChapterCursor(key) {
+  const grid = searchListEl()?.querySelector('.chapter-grid');
+  if (!grid) return false;
+  const cols = getComputedStyle(grid).gridTemplateColumns.split(' ').length;
+  const last = grid.children.length - 1;
+  const cur = state.searchCursor;
+  if (key === 'ArrowLeft') moveSearchCursor(-1);
+  else if (key === 'ArrowRight') moveSearchCursor(1);
+  else if (key === 'ArrowUp' && cur >= cols) moveSearchCursor(-cols);
+  // La dernière rangée peut être incomplète : s'arrête alors sur sa fin.
+  else if (key === 'ArrowDown' && Math.floor(cur / cols) < Math.floor(last / cols)) moveSearchCursor(cols);
+  return true;
+}
+
 function activateSearchCursor() {
   const items = searchItems();
   const el = items[state.searchCursor];
@@ -1179,11 +1424,18 @@ function activateSearchCursor() {
   const target = document.getElementById(id);
   if (!target) return;
   new MutationObserver(() => {
-    state.searchCursor = 0;
+    const back = browseReturnTo;
+    browseReturnTo = null;
+    // Un parcours s'ouvre sur l'élément chargé, ou sur celui dont on revient ;
+    // des résultats de recherche, toujours sur le premier.
+    const returned = back === null ? -1 : searchItems().findIndex(el => el.dataset.arg === back);
+    const browsing = target.querySelector('.chapter-grid')
+      || !document.getElementById(id.replace('List', 'SearchInput')).value.trim();
+    state.searchCursor = returned >= 0 ? returned : browsing ? activeSearchIndex() : 0;
     updateSearchCursor();
   }).observe(target, { childList: true });
   target.addEventListener('click', e => {
-    const el = e.target.closest('.content-item[data-action], .content-item[data-bible-ref]');
+    const el = e.target.closest(SEARCH_ITEM);
     if (!el) return;
     const idx = searchItems().indexOf(el);
     if (idx >= 0) { state.searchCursor = idx; updateSearchCursor(); }
@@ -1194,9 +1446,19 @@ function activateSearchCursor() {
   const input = document.getElementById(id);
   if (!input) return;
   input.addEventListener('keydown', e => {
-    if (e.key === 'ArrowDown') { e.preventDefault(); moveSearchCursor(1); }
-    else if (e.key === 'ArrowUp')   { e.preventDefault(); moveSearchCursor(-1); }
-    else if (e.key === 'Enter')     { e.preventDefault(); activateSearchCursor(); input.blur(); }
+    const sideways = e.key === 'ArrowLeft' || e.key === 'ArrowRight';
+    if (e.key === 'ArrowDown') { e.preventDefault(); moveChapterCursor(e.key) || moveSearchCursor(1); }
+    else if (e.key === 'ArrowUp')   { e.preventDefault(); moveChapterCursor(e.key) || moveSearchCursor(-1); }
+    // Champ vide : gauche et droite n'ont pas de texte à parcourir.
+    else if (sideways && !input.value && moveChapterCursor(e.key)) e.preventDefault();
+    else if (e.key === 'Enter') {
+      e.preventDefault();
+      // Ouvrir un recueil ou un livre garde la main dans le champ, pour choisir
+      // la suite ; charger un contenu la rend aux flèches de projection.
+      const opens = searchItems()[state.searchCursor]?.matches('.browse-row[data-action]');
+      activateSearchCursor();
+      if (!opens) input.blur();
+    }
   });
 });
 
@@ -1236,6 +1498,25 @@ function navMove(step, fromStart) {
   }
   const target = (fromStart && t.current === -1) ? 0 : t.current + step;
   if (target >= 0 && target < t.count) t.project(target);
+}
+
+// Boutons « Précédent » et « Suivant » : actifs seulement s'il y a où aller.
+function updateNavButtons() {
+  const t = navTarget();
+  document.getElementById('btnPrev').disabled = !t || t.current <= 0;
+  document.getElementById('btnNext').disabled = !t || t.current + 1 >= t.count;
+}
+
+// Le focus quitte le champ de recherche ou le bouton : les flèches rappelées sur
+// les boutons prennent ensuite le relais, même si le bouton vient de se griser.
+function projectPrevious() {
+  document.activeElement?.blur();
+  navMove(-1, false);
+}
+
+function projectNext() {
+  document.activeElement?.blur();
+  navMove(1, false);
 }
 
 function activateTab(tab) {
@@ -1306,7 +1587,18 @@ document.addEventListener('keydown', e => {
 }, true);
 
 document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && e.target.tagName !== 'TEXTAREA' && !e.isComposing) {
+    if (browseBack()) e.preventDefault();
+    return;
+  }
+
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+
+  // Rien de chargé : les flèches parcourent la liste, donc aussi la grille.
+  if (e.key.startsWith('Arrow') && !navTarget() && moveChapterCursor(e.key)) {
+    e.preventDefault();
+    return;
+  }
 
   if (e.key === '/') {
     const input = tabSearchInput(state.activeTab);
@@ -1619,6 +1911,17 @@ async function openProjection() {
   }
 }
 
+// Bouton de fermeture sur l'aperçu, proposé tant que la fenêtre est ouverte.
+function setProjectionOpen(open) {
+  document.getElementById('btnCloseProjection').hidden = !open;
+}
+tauriEvent.listen('projection-window', e => setProjectionOpen(e.payload));
+apiIsProjectionOpen().then(setProjectionOpen).catch(() => {});
+
+function closeProjection() {
+  apiCloseProjection().catch(err => console.warn('Failed to close projection:', err));
+}
+
 async function restoreAndOpenProjection() {
   if (state.projection?.type === 'blank' && lastActiveProjection) {
     await project(lastActiveProjection);
@@ -1743,6 +2046,7 @@ function _reloadMainAfterContent(kind) {
 // projection en cours n'est pas touchée.
 function _applyRenamedCode(kind, { from, to }) {
   if (kind === 'songbooks') {
+    if (state.openSongbook === from) state.openSongbook = to;
     if (state.song && (state.song.songbook_code || '') === from) state.song.songbook_code = to;
     // Publiée comme une modification de chant (sans effet sur un poste non
     // synchronisé) : sinon la récupération suivante l'annulerait.
@@ -1837,10 +2141,7 @@ async function _reloadSongs() {
   await loadSongCache();
   _reresolveLoadedSongId();
   renderSongHeader();
-  const input = document.getElementById('songSearchInput');
-  const q = input?.value.trim() || '';
-  if (q) searchSongs(q);
-  else document.getElementById('songList').innerHTML = searchPrompt('search.songsEmpty');
+  refreshSongList();
 }
 
 // Récupération au lancement : le distant gagne toujours. En arrière-plan, sans
