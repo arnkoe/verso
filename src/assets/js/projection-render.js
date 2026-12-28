@@ -77,6 +77,9 @@ function renderProjectionContent(state, container) {
   }
 }
 
+// Ajustement du texte affiché, à rejouer quand la police change.
+let _currentFit = null;
+
 /**
  * Ajuste la taille de police du corps pour qu'il tienne dans le slide. Réduit la
  * police par dichotomie tant que le contenu déborde de la zone disponible.
@@ -91,8 +94,22 @@ function renderProjectionContent(state, container) {
  * fois la mise en page établie, le second passage corrige la taille.
  */
 function scheduleFit(box, inner, varName) {
-  fitBodyText(box, inner, varName);
-  requestAnimationFrame(() => fitBodyText(box, inner, varName));
+  _currentFit = () => { if (box.isConnected) fitBodyText(box, inner, varName); };
+  _currentFit();
+  requestAnimationFrame(_currentFit);
+}
+
+/**
+ * Charge la police choisie, puis réajuste le texte affiché : mesuré avant la fin
+ * du chargement, il l'aurait été avec la police de repli. Charger la police sans
+ * attendre qu'un texte l'utilise la rend prête dès la première diapositive.
+ */
+async function refitSlideFont() {
+  const family = getComputedStyle(document.documentElement).getPropertyValue('--slide-font');
+  try {
+    await Promise.all([400, 700].map(weight => document.fonts.load(`${weight} 1em ${family}`)));
+  } catch (e) { console.error('Projection font:', e); }
+  _currentFit?.();
 }
 
 /** Hauteur du conteneur de requête (élément avec container-type) le plus proche. */

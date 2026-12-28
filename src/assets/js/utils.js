@@ -12,12 +12,13 @@ function esc(str) {
     .replace(/'/g, '&#39;');
 }
 
-// Disposition du texte projeté, commune à la fenêtre de projection et à l'aperçu.
+// Disposition et police du texte projeté, communes à la fenêtre de projection et à l'aperçu.
 // Chaque réglage pose un attribut sur <html>, lu par projection-content.css. La
 // première valeur est celle par défaut.
 const PROJECTION_LAYOUT = {
   projection_align:  { key: 'verso.projectionAlign',  attr: 'data-slide-align',  values: ['left', 'center'] },
   projection_valign: { key: 'verso.projectionValign', attr: 'data-slide-valign', values: ['top', 'center'] },
+  projection_font:   { key: 'verso.projectionFont',   attr: 'data-slide-font',   values: ['sans', 'serif'] },
 };
 
 /** Valeur enregistrée dans la copie locale, ou celle par défaut. */
@@ -28,11 +29,13 @@ function savedProjectionLayout(name) {
   return values.includes(value) ? value : values[0];
 }
 
-/** Applique à cette fenêtre la disposition enregistrée dans la copie locale. */
+/** Applique à cette fenêtre la disposition et la police enregistrées dans la
+ *  copie locale, puis réajuste le texte affiché (projection-render.js). */
 function applyProjectionLayout() {
   for (const [name, { attr }] of Object.entries(PROJECTION_LAYOUT)) {
     document.documentElement.setAttribute(attr, savedProjectionLayout(name));
   }
+  refitSlideFont();
 }
 
 // Ancien nom brut de tao, enregistré par les premières versions de Verso.
