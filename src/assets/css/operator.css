@@ -78,6 +78,11 @@
   --shadow-raised: 0 8px 28px rgba(0, 0, 0, 0.14);
   --shadow-overlay: 0 10px 40px rgba(0, 0, 0, 0.2);
   --overlay: rgba(0, 0, 0, 0.35); /* voile derrière les modales */
+  --raised: var(--panel);         /* fond des surfaces flottantes : menus, choix d'écran */
+  /* Pictos des listes déroulantes, tracés en --ink-2 (une image ne lit pas les
+     variables CSS : chaque thème a les siens). */
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2353585f' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2353585f' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 5 5 9-10'/%3E%3C/svg%3E");
   /* Hauteur d'une boîte de bouton : .hdr-btn, pastille d'un contrôle segmenté. */
   --control-h: 32px;
   /* Hauteur des fonds qui encadrent une boîte de bouton : piste d'un contrôle
@@ -144,6 +149,50 @@
   --fs-lg: 16px;    /* contenu lu : strophes, versets, pages d'information */
   --fs-xl: 20px;    /* titres de modales */
   --fs-2xl: 24px;   /* titre de la zone principale */
+}
+
+/* Thème sombre de l'opérateur (réglage operator_theme, posé par theme.js). Seuls
+   les tokens de couleur changent, avec les mêmes rôles et la même teinte froide
+   qu'en clair. La profondeur suit la même logique : la zone de contenu et les
+   champs sont au fond, la sidebar juste au-dessus, puis les fonds interactifs et
+   les boutons, de plus en plus clairs. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #14171b;
+  --panel: #14171b;
+  --sidebar: #1b1f24;
+  --raised: #20252b;
+  --ink: #f0f2f5;
+  --ink-2: #b4bac3;
+  --mute: #98a0ab;
+  --mute-2: #858d98;
+  --surface-1: #2b323a;
+  --content-row-hover: #1e2329;
+  --line-2: #23282f;
+  --line: #2e343c;
+  --line-strong: #454d58;
+  --scroll: #3a424c;
+  --accent: #6ea0ff;
+  --danger: #ff7b72;
+  /* En sombre, un creux est plus foncé que ce qui l'entoure : la piste ne peut
+     pas reprendre --surface-1, plus clair que la sidebar. */
+  --segmented-track: #0f1215;
+  --segmented-track-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+  --btn-bg: linear-gradient(#363d47, #2b313a);
+  --btn-bg-hover: linear-gradient(#3f4752, #323943);
+  --btn-bg-active: linear-gradient(#22272e, #2b313a);
+  --btn-line: #4a525e #434b56 #3a414b;
+  --btn-line-hover: #5a6370 #525b67 #48505b;
+  --btn-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.35);
+  --btn-shadow-active: inset 0 1px 3px rgba(0, 0, 0, 0.5);
+  --field-line: #3a414b #434b56 #4a525e;
+  --field-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-panel: -2px 0 10px rgba(0, 0, 0, 0.2);
+  --shadow-raised: 0 8px 28px rgba(0, 0, 0, 0.5);
+  --shadow-overlay: 0 10px 40px rgba(0, 0, 0, 0.6);
+  --overlay: rgba(0, 0, 0, 0.6);
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b4bac3' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b4bac3' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 5 5 9-10'/%3E%3C/svg%3E");
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -654,9 +703,9 @@ html[data-window-mode="about"] .main.card {
   position: relative;
   width: 100%;
   aspect-ratio: 16 / 9;
-  background: var(--panel);
+  background: var(--slide-bg);
   /* Boîte en creux des champs de saisie (--field-*) : l'aperçu est une surface
-     blanche qui reçoit un contenu, au-dessus des boutons satinés. */
+     qui reçoit un contenu, au-dessus des boutons satinés. */
   border: 1px solid;
   border-color: var(--field-line);
   border-radius: var(--radius-sm);
@@ -727,7 +776,7 @@ html[data-window-mode="about"] .main.card {
   top: 0; left: 0;
   /* width/height fixés dynamiquement par scalePreview() aux dimensions logiques
      réelles du slide sur l'écran cible (pour un word-wrap identique). */
-  background: var(--panel);
+  background: var(--slide-bg);
   transform-origin: top left;
   border: 0;
 }
@@ -736,7 +785,7 @@ html[data-window-mode="about"] .main.card {
    des mêmes tailles cqh/cqw. L'aperçu est donc fidèle par construction. */
 .preview-content {
   width: 100%; height: 100%;
-  color: #000;
+  color: var(--slide-ink);
   font-family: var(--font);
   display: flex;
   flex-direction: column;
@@ -744,7 +793,7 @@ html[data-window-mode="about"] .main.card {
   box-sizing: border-box;
   container-type: size;
 }
-.preview-content.preview-fullbleed { padding: 0; align-items: center; justify-content: center; background: var(--panel); }
+.preview-content.preview-fullbleed { padding: 0; align-items: center; justify-content: center; background: var(--slide-bg); }
 
 .monitor-foot { display: none; }
 
@@ -1156,7 +1205,7 @@ html[data-window-mode="about"] .main.card {
   background: var(--overlay);
 }
 .screen-modal {
-  background: var(--panel);
+  background: var(--raised);
   border-radius: var(--radius);
   padding: var(--sp-5);
   max-width: 420px;
@@ -1596,9 +1645,7 @@ html[data-window-mode="shortcuts"] .utility-section + .utility-section {
   font-family: inherit;
   font-size: var(--fs-md);
   color: var(--ink);
-  /* Chevron tracé en --ink-2 (une image ne lit pas les variables CSS). */
-  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2353585f' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center / 14px 14px;
-  background: var(--chevron), var(--btn-bg);
+  background: var(--chevron) no-repeat right 10px center / 14px 14px, var(--btn-bg);
   border: 1px solid;
   border-color: var(--btn-line);
   border-radius: var(--radius-sm);
@@ -1606,7 +1653,7 @@ html[data-window-mode="shortcuts"] .utility-section + .utility-section {
   cursor: pointer;
 }
 .settings-select:hover {
-  background: var(--chevron), var(--btn-bg-hover);
+  background: var(--chevron) no-repeat right 10px center / 14px 14px, var(--btn-bg-hover);
   border-color: var(--btn-line-hover);
 }
 
@@ -1840,7 +1887,7 @@ html[data-window-mode="settings"] :is(.settings-row, .content-modal) .hdr-btn sv
   z-index: 1001;
   min-width: 200px;
   padding: var(--sp-1);
-  background: var(--panel);
+  background: var(--raised);
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   box-shadow: var(--shadow-raised);
@@ -1860,9 +1907,8 @@ html[data-window-mode="settings"] :is(.settings-row, .content-modal) .hdr-btn sv
 .pop-menu-item:hover,
 .pop-menu-item:focus { background-color: var(--hover); outline: none; }
 .pop-menu-item[aria-checked] { padding-right: var(--sp-6); }
-/* Coche tracée en --ink-2, comme le chevron de .settings-select. */
 .pop-menu-item[aria-checked="true"] {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2353585f' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 5 5 9-10'/%3E%3C/svg%3E");
+  background-image: var(--check);
   background-repeat: no-repeat;
   background-position: right 10px center;
   background-size: 14px 14px;

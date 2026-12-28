@@ -13,6 +13,7 @@ use tauri::menu::{
     Menu, MenuItem, MenuItemKind, PredefinedMenuItem, Submenu, HELP_SUBMENU_ID,
     WINDOW_SUBMENU_ID,
 };
+use tauri::window::Color;
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 
 use bible_search::BibleSearchResult;
@@ -390,6 +391,13 @@ async fn sync_push(app: AppHandle) -> Result<sync::SyncOutcome, String> {
 
 // ─── PROJECTION ─────────────────────────────────────────────────────────────
 
+/// Fonds natifs de la fenêtre principale : `backgroundColor` de `tauri.conf.json`
+/// en clair, `--bg` de `operator.css` en sombre.
+const OPERATOR_LIGHT_BG: Color = Color(0xf8, 0xf9, 0xfb, 0xff);
+const OPERATOR_DARK_BG: Color = Color(0x14, 0x17, 0x1b, 0xff);
+/// Fond des fenêtres utilitaires en sombre (`--sidebar`).
+const UTILITY_DARK_BG: Color = Color(0x1b, 0x1f, 0x24, 0xff);
+
 /// Réglages choisis par l'utilisateur (`settings.json`).
 #[tauri::command]
 fn get_settings(
@@ -406,7 +414,31 @@ fn save_settings(
     state: tauri::State<AppState>,
     changes: serde_json::Map<String, serde_json::Value>,
 ) -> Result<(), String> {
-    storage::save_settings(&app, &state, changes)
+    let operator_theme_changed = changes.contains_key("operator_theme");
+    storage::save_settings(&app, &state, changes)?;
+    if operator_theme_changed {
+        apply_operator_theme(&app);
+    }
+    Ok(())
+}
+
+/// Thème sombre choisi pour `key` (`operator_theme` ou `projection_theme`).
+/// Réglage absent ou illisible : thème clair.
+fn is_dark(app: &AppHandle, key: &str) -> bool {
+    storage::read_settings(app, &app.state::<AppState>())
+        .is_ok_and(|settings| settings.get(key).is_some_and(|theme| theme == "dark"))
+}
+
+/// Accorde les éléments natifs (barres de titre, fond de la fenêtre avant le
+/// premier rendu) au thème de l'opérateur ; les pages gèrent leurs propres
+/// couleurs (`theme.js`). En clair, les éléments natifs suivent le système.
+fn apply_operator_theme(app: &AppHandle) {
+    let dark = is_dark(app, "operator_theme");
+    app.set_theme(dark.then_some(tauri::Theme::Dark));
+    if let Some(window) = app.get_webview_window("operator") {
+        let color = if dark { OPERATOR_DARK_BG } else { OPERATOR_LIGHT_BG };
+        let _ = window.set_background_color(Some(color));
+    }
 }
 
 /// État de projection : lu par la fenêtre projection à son ouverture (reprise).
@@ -692,7 +724,7 @@ async fn open_projection(
         }
     }
 
-    let win = WebviewWindowBuilder::new(
+    let mut builder = WebviewWindowBuilder::new(
         &app,
         "projection",
         WebviewUrl::App("projection.html".into()),
@@ -705,9 +737,14 @@ async fn open_projection(
     // bordure. Ses marges invisibles décalent alors la surface de projection
     // de quelques pixels par rapport au coin de l'écran cible.
     .shadow(false)
-    .resizable(false)
-    .build()
-    .map_err(|e| format!("Création fenêtre projection : {e}"))?;
+    .resizable(false);
+    // Pas d'éclair blanc à l'écran avant le premier rendu du slide sombre.
+    if is_dark(&app, "projection_theme") {
+        builder = builder.background_color(Color(0, 0, 0, 0xff));
+    }
+    let win = builder
+        .build()
+        .map_err(|e| format!("Création fenêtre projection : {e}"))?;
 
     // Plein écran « sans bordure » : on couvre exactement l'écran cible (position et
     // taille en pixels PHYSIQUES) au lieu du plein écran natif macOS. Le plein écran
@@ -1054,6 +1091,11 @@ fn ensure_auxiliary_window(
     } else {
         builder
     };
+    let builder = if is_dark(app, "operator_theme") {
+        builder.background_color(UTILITY_DARK_BG)
+    } else {
+        builder
+    };
     builder.build()
 }
 
@@ -1358,6 +1400,7 @@ pub fn run() {
             // Contenus fournis avec Verso installés ou mis à jour depuis le build, avant
             // que l'interface ne lise les contenus.
             storage::seed_defaults(app.handle());
+            apply_operator_theme(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
