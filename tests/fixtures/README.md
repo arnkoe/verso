@@ -50,8 +50,11 @@ Les champs Nom et Code n'apparaissent qu'après le choix de fichiers OpenLyrics 
 lecture d'un fichier Zefania.
 Le code d'un fichier Verso simulé est son nom : `mr.vsongs` et `mar.vbible`
 existent déjà et ouvrent la confirmation « Remplacer ».
+« Modifier », sur la ligne de « Mon recueil » (MR) ou de Martin (MAR), ouvre la
+boîte du nom et du code ; saisir `HEC` ou `LSG` montre le message de code déjà
+pris.
 `window.__fixtureCalls` liste les appels simulés ; `window.__fixtureFail`
-(`import`, `export`, `visible`, `zefania`) force les messages d'échec ;
+(`import`, `export`, `rename`, `visible`, `zefania`) force les messages d'échec ;
 `__fixtureFail.import = 'nom'` ne refuse que les fichiers dont le chemin contient
 `nom` (bilan partiel de plusieurs PDF ou images, choisis avec `__fixturePick`).
 
@@ -67,4 +70,5 @@ API simulée (`operator-song-stub.js`) :
 
 Chercher `chant` : un chant de HEC affiche « Signaler une erreur », un chant de
 « Mon recueil » affiche « Modifier ». `window.__fixtureHide(fichier, visible)`
-simule la case « Afficher » des Réglages.
+simule la case « Afficher » des Réglages, et
+`window.__fixtureRename('songbooks', 'MR', 'Nos chants', 'NC')` leur bouton « Modifier ».

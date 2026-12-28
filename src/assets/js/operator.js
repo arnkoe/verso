@@ -129,7 +129,9 @@ tauriEvent.listen('language-changed', e => {
   if (e.payload !== currentLang()) setLang(e.payload, _retranslateDynamic);
 });
 tauriEvent.listen('content-changed', e => {
-  _reloadMainAfterContent(e.payload);
+  const { kind, renamed } = e.payload;
+  if (renamed) _applyRenamedCode(kind, renamed);
+  _reloadMainAfterContent(kind);
 });
 tauriEvent.listen('projection-screen-changed', e => {
   try { localStorage.setItem(PROJ_SCREEN_KEY, JSON.stringify(e.payload)); } catch (_) {}
@@ -339,14 +341,18 @@ async function loadSong(id) {
 
   document.getElementById('songHeader').style.display = '';
   updateEmptyState();
-  // Kicker = nom lisible du recueil (résolu via songbookNames).
-  const kicker = songbookName(song.songbook_code);
-  document.getElementById('songSubtitle').textContent = kicker;
-  document.getElementById('songTitle').textContent = songReference(song);
+  renderSongHeader();
 
   showPanel('panelCantique');
   renderVerseList();
   exitEditMode();
+}
+
+function renderSongHeader() {
+  if (!state.song) return;
+  // Kicker = nom lisible du recueil (résolu via songbookNames).
+  document.getElementById('songSubtitle').textContent = songbookName(state.song.songbook_code);
+  document.getElementById('songTitle').textContent = songReference(state.song);
 }
 
 function renderVerseList() {
@@ -455,7 +461,7 @@ async function initBibleTranslations() {
   if (state.bible.bibleCode !== state.bibleCode) {
     reprojectBibleVerse = null;
     fetchBibleChapter({ book: cur.book, chapter: cur.chapter }, false);
-  }
+  } else renderBibleSubtitle();
 }
 
 // Rend les boutons de traduction dans l'en-tête du chapitre affiché, à côté du
@@ -689,16 +695,10 @@ async function fetchBibleChapter(ref, show = true) {
   const title = first.verse === last.verse
     ? `${first.book} ${first.chapter}:${first.verse}`
     : `${first.book} ${first.chapter}:${first.verse}–${last.verse}`;
-  // Sous-titre = nom lisible de la traduction (résolu via bibleNames), sinon le code.
-  const translationLabel = bibleName(data.bible_code);
   document.getElementById('bibleHeader').style.display = '';
   updateEmptyState();
   document.getElementById('bibleTitle').textContent = title;
-  // Crédit/licence de la traduction (champ bible_copyright du JSON, ex. CC
-  // BY-NC-ND) accolé au libellé, dans le même style que le reste du kicker.
-  let subtitle = 'Traduction ' + translationLabel;
-  if (data.bible_copyright) subtitle += ' - ' + data.bible_copyright;
-  document.getElementById('bibleSubtitle').textContent = subtitle;
+  renderBibleSubtitle();
   renderBibleTranslations();
   if (show) showPanel('panelBible');
   renderBibleVerses(data.verses);
@@ -722,6 +722,15 @@ async function fetchBibleChapter(ref, show = true) {
     }
     if (idx >= 0) projectBibleVerse(idx);
   }
+}
+
+// Sous-titre = nom lisible de la traduction (résolu via bibleNames), sinon le
+// code, suivi de son crédit ou de sa licence (champ bible_copyright du JSON, ex.
+// CC BY-NC-ND), dans le même style que le reste du kicker.
+function renderBibleSubtitle() {
+  const { bibleCode, copyright } = state.bible;
+  document.getElementById('bibleSubtitle').textContent =
+    'Traduction ' + bibleName(bibleCode) + (copyright ? ' - ' + copyright : '');
 }
 
 function renderBibleVerses(verses) {
@@ -1729,6 +1738,21 @@ function _reloadMainAfterContent(kind) {
   }
 }
 
+// Un recueil ou une Bible a changé de code dans les Réglages : ce qui est ouvert
+// ou mémorisé sous l'ancien code le suit, avant la relecture des contenus. La
+// projection en cours n'est pas touchée.
+function _applyRenamedCode(kind, { from, to }) {
+  if (kind === 'songbooks') {
+    if (state.song && (state.song.songbook_code || '') === from) state.song.songbook_code = to;
+    // Publiée comme une modification de chant (sans effet sur un poste non
+    // synchronisé) : sinon la récupération suivante l'annulerait.
+    _scheduleSyncPush();
+  } else if (kind === 'bibles') {
+    if (state.bible?.bibleCode === from) state.bible.bibleCode = to;
+    if (from !== to && _savedDefaultBible() === from) _saveDefaultBible(to);
+  }
+}
+
 function _retranslateDynamic() {
   if (state.song) renderVerseList();
   if (state.bible?.verses?.length) renderBibleTranslations();
@@ -1812,6 +1836,7 @@ async function _reloadSongs() {
   songCachePromise = null;
   await loadSongCache();
   _reresolveLoadedSongId();
+  renderSongHeader();
   const input = document.getElementById('songSearchInput');
   const q = input?.value.trim() || '';
   if (q) searchSongs(q);

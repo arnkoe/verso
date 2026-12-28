@@ -12,6 +12,10 @@
     { id: 0, title: 'Chant officiel', songbook_code: 'HEC', source_number: 1, file: 'songbook-hec.json', read_only: true, verses },
     { id: 1, title: 'Chant personnel', songbook_code: 'MR', source_number: 1, file: 'songbook-mr.json', read_only: false, verses },
   ];
+  const songbooks = [
+    { code: 'HEC', name: 'Hymnes et Cantiques (révisés)' },
+    { code: 'MR', name: 'Mon recueil' },
+  ];
   const bibles = [
     { file: 'bible-drb.json', code: 'DRB', name: 'Darby' },
     { file: 'bible-lsg.json', code: 'LSG', name: 'Louis Segond 1910' },
@@ -23,7 +27,16 @@
   window.__fixtureCalls = calls;
   window.__fixtureHide = (file, visible) => {
     if (visible) hidden.delete(file); else hidden.add(file);
-    return emit('content-changed', file.startsWith('bible-') ? 'bibles' : 'songbooks');
+    return emit('content-changed', { kind: file.startsWith('bible-') ? 'bibles' : 'songbooks', renamed: null });
+  };
+  // Simule « Modifier » des Réglages. Les identifiants de session des chants
+  // changent aussi, comme après une relecture des recueils.
+  window.__fixtureRename = (kind, from, name, to) => {
+    Object.assign((kind === 'bibles' ? bibles : songbooks).find(c => c.code === from), { code: to, name });
+    if (kind === 'songbooks') {
+      for (const s of songs) { s.id += 1000; if (s.songbook_code === from) s.songbook_code = to; }
+    }
+    return emit('content-changed', { kind, renamed: { from, to } });
   };
 
   const handlers = {
@@ -36,7 +49,7 @@
       return structuredClone(song);
     },
     update_song: ({ id, verses: v }) => { songs.find(s => s.id === id).verses = v; return null; },
-    list_songbooks: () => [{ code: 'HEC', name: 'Hymnes et Cantiques (révisés)' }, { code: 'MR', name: 'Mon recueil' }],
+    list_songbooks: () => structuredClone(songbooks),
     list_bibles: () => bibles.filter(b => !hidden.has(b.file)).map(({ code, name }) => ({ code, name })),
     bible_books: ({ bibleCode }) => ({ bible_code: bibleCode, books: ['Genèse'] }),
     bible_search: ({ bibleCode }) => ({

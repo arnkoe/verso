@@ -698,7 +698,8 @@ pub struct ContentEntry {
     pub filename: String,
     /// Libellé affiché (recueil : nom lisible ; bible : traduction ; sinon le nom).
     pub label: String,
-    /// Recueil : code (préfixe du nom de fichier proposé à l'export).
+    /// Recueil ou Bible : code, prérempli dans la boîte « Modifier » (et, pour un
+    /// recueil, préfixe du nom de fichier proposé à l'export).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub code: Option<String>,
     /// Recueil : date d'ajout (RFC 3339), affichée sous le nom.
@@ -754,13 +755,14 @@ pub fn list_content(app: &AppHandle, kind: &str) -> Result<Vec<ContentEntry>, St
                 out.push(ContentEntry { filename: name, label, code, added_at, official, installed_at, visible });
                 continue;
             }
-            let label = match kind {
-                "bibles" => bible_label(&entry.path())
-                    .or_else(|| bible_code(&entry.path()))
-                    .unwrap_or_else(|| name.strip_suffix(".json").unwrap_or(&name).to_string()),
-                _ => name.clone(),
+            let (label, code) = match kind {
+                "bibles" => match bible_content_name(&entry.path()) {
+                    Some(bible) => (bible.name, Some(bible.code)),
+                    None => (name.strip_suffix(".json").unwrap_or(&name).to_string(), None),
+                },
+                _ => (name.clone(), None),
             };
-            out.push(ContentEntry { filename: name, label, code: None, added_at: None, official, installed_at, visible });
+            out.push(ContentEntry { filename: name, label, code, added_at: None, official, installed_at, visible });
         }
     }
     out.sort_by(|a, b| a.label.to_lowercase().cmp(&b.label.to_lowercase()));
@@ -810,13 +812,6 @@ fn songbook_label(path: &Path) -> Option<String> {
         .or_else(|| book.songbook_code.clone())
         .or_else(|| book.songs.first().and_then(|s| s.songbook_code.clone()))
         .filter(|s| !s.is_empty())
-}
-
-/// Nom lisible d'une bible : champ `bible_name` du fichier si présent.
-fn bible_label(path: &Path) -> Option<String> {
-    let bytes = fs::read(path).ok()?;
-    let bible: Bible = serde_json::from_slice(&bytes).ok()?;
-    bible.bible_name.filter(|s| !s.is_empty())
 }
 
 /// Code interne d'une bible (`bible_code` du fichier).
@@ -1248,6 +1243,113 @@ pub fn export_zefania(app: &AppHandle, filename: &str, dest: &str) -> Result<(),
     fs::write(dest, crate::zefania::to_xml(&bible)).map_err(|e| msg!("Écriture : {e}", "Write error: {e}"))
 }
 
+/// Change le nom et le code d'un recueil ou d'une Bible de l'utilisateur. Le
+/// fichier suit le code (`<type>-<slug>.json`). Refusé pour un contenu officiel,
+/// y compris sur un poste synchronisé : son code identifie son fichier. Renvoie
+/// le nom du fichier après modification.
+pub fn rename_content(
+    app: &AppHandle,
+    state: &AppState,
+    kind: &str,
+    filename: &str,
+    name: &str,
+    code: &str,
+) -> Result<String, String> {
+    if !matches!(kind, "songbooks" | "bibles") {
+        return Err(msg!("Type de contenu invalide", "Invalid content type"));
+    }
+    let file = sanitize_filename(filename).ok_or_else(|| msg!("Nom de fichier invalide", "Invalid file name"))?;
+    crate::library::check_deletable(&file)?;
+    let renamed = rename_content_in(&content_dir(app, kind), kind, &file, name, code)?;
+    invalidate_caches(state, kind);
+    Ok(renamed)
+}
+
+fn rename_content_in(dir: &Path, kind: &str, file: &str, name: &str, code: &str) -> Result<String, String> {
+    let songbooks = kind == "songbooks";
+    let name = name.trim();
+    let code = code.trim();
+    if name.is_empty() || code.is_empty() {
+        return Err(if songbooks {
+            msg!("Nom et code du recueil requis.", "The songbook needs a name and a code.")
+        } else {
+            msg!("Nom et code de la Bible requis.", "The Bible needs a name and a code.")
+        });
+    }
+    if !is_valid_code(code) {
+        return Err(msg!("Le code doit contenir au moins une lettre ou un chiffre sans accent.", "The code must contain at least one unaccented letter or digit."));
+    }
+
+    let path = dir.join(file);
+    let bytes = fs::read(&path).map_err(|e| msg!("Lecture : {e}", "Read error: {e}"))?;
+    let serialize_error = |e| msg!("Sérialisation : {e}", "Serialization error: {e}");
+    let (old_name, old_code, json) = if songbooks {
+        let mut book = parse_songbook(&bytes).map_err(|e| msg!("Recueil invalide : {e}", "Invalid songbook: {e}"))?;
+        let old_code = book_code(&book).unwrap_or_default();
+        let old_name = book.songbook_name.replace(name.to_string()).unwrap_or_default();
+        book.songbook_code = Some(code.to_string());
+        // Les chants qui répètent le code du recueil le suivent.
+        for song in &mut book.songs {
+            if song.songbook_code.as_deref() == Some(old_code.as_str()) {
+                song.songbook_code = Some(code.to_string());
+            }
+        }
+        (old_name, old_code, serde_json::to_vec(&book).map_err(serialize_error)?)
+    } else {
+        let mut bible: Bible =
+            serde_json::from_slice(&bytes).map_err(|e| msg!("Bible invalide : {e}", "Invalid Bible: {e}"))?;
+        let old_name = bible.bible_name.replace(name.to_string()).unwrap_or_default();
+        let old_code = std::mem::replace(&mut bible.bible_code, code.to_string());
+        (old_name, old_code, serde_json::to_vec(&bible).map_err(serialize_error)?)
+    };
+
+    // Seul ce qui change est comparé aux autres contenus : deux recueils de même
+    // nom, ajoutés depuis des fichiers Verso, restent modifiables.
+    let others: Vec<ContentName> = if songbooks {
+        songbook_files(dir).iter().filter(|p| **p != path).filter_map(|p| songbook_content_name(p)).collect()
+    } else {
+        bible_files(dir).iter().filter(|p| **p != path).filter_map(|p| bible_content_name(p)).collect()
+    };
+    if code != old_code && others.iter().any(|c| c.code.eq_ignore_ascii_case(code)) {
+        return Err(if songbooks {
+            msg!("Un recueil porte déjà le code {code}.", "A songbook already uses the code {code}.")
+        } else {
+            msg!("Une Bible porte déjà le code {code}.", "A Bible already uses the code {code}.")
+        });
+    }
+    if name != old_name && others.iter().any(|c| c.name.to_lowercase() == name.to_lowercase()) {
+        return Err(if songbooks {
+            msg!("Un recueil porte déjà le nom « {name} ».", "A songbook is already named “{name}”.")
+        } else {
+            msg!("Une Bible porte déjà le nom « {name} ».", "A Bible is already named “{name}”.")
+        });
+    }
+
+    let target = if songbooks {
+        format!("songbook-{}.json", book_slug(code))
+    } else {
+        format!("bible-{}.json", bible_slug(code))
+    };
+    // Casse ignorée, comme sur les systèmes de fichiers de macOS et de Windows.
+    if code == old_code || target.eq_ignore_ascii_case(file) {
+        write_atomic(&path, &json)?;
+        return Ok(file.to_string());
+    }
+    crate::library::check_deletable(&target)?;
+    let dest = dir.join(&target);
+    if dest.exists() {
+        return Err(msg!("Le fichier {} existe déjà.", "The file {} already exists.", dest.display()));
+    }
+    write_atomic(&dest, &json)?;
+    if let Err(e) = fs::remove_file(&path) {
+        // L'ancien fichier reste en place : on retire le nouveau, pour ne pas
+        // laisser le contenu en double.
+        let _ = fs::remove_file(&dest);
+        return Err(msg!("Renommage : {e}", "Rename error: {e}"));
+    }
+    Ok(target)
+}
+
 /// Supprime un contenu de son sous-dossier (nom de fichier assaini).
 pub fn delete_content(
     app: &AppHandle,
@@ -1363,8 +1465,8 @@ mod tests {
 
     use super::{
         bible_content_name, bible_export_bytes, bible_files_named, check_format, find_bible_path,
-        import_zefania_into, merge_settings_file, parse_songbook, read_settings_file, read_songbook_files, songbook_content_name,
-        songbook_export_bytes, write_songbook, write_unless_taken, zefania_candidate, Bible,
+        import_zefania_into, merge_settings_file, parse_songbook, read_settings_file, read_songbook_files, rename_content_in,
+        songbook_code, songbook_content_name, songbook_export_bytes, write_songbook, write_unless_taken, zefania_candidate, Bible,
         BIBLE_FORMAT, SONGBOOK_FORMAT,
     };
 
@@ -1524,6 +1626,71 @@ mod tests {
         fs::write(&bible, "cassé").unwrap();
         let found = write_unless_taken(&bible, b"{}", false, "MAR", bible_content_name).unwrap().unwrap();
         assert_eq!(found.name, "MAR");
+
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// Le nouveau code gagne le fichier et les chants ; rien d'autre ne change.
+    #[test]
+    fn renaming_a_songbook_moves_its_file_and_its_songs() {
+        let dir = test_dir("rename-songbook");
+        let old = dir.join("songbook-abc.json");
+        fs::write(
+            &old,
+            br#"{"songbook_code":"ABC","songbook_name":"Mon recueil","songbook_added_at":"2026-03-03T17:47:00Z",
+                "songs":[{"title":"Un","songbook_code":"ABC","source_number":1,"verses":[{"type":"verse","text":"x"}]},
+                         {"title":"Deux","verses":[{"type":"verse","text":"y"}]}]}"#,
+        )
+        .unwrap();
+        let other = br#"{"songbook_code":"XYZ","songbook_name":"Autre","songs":[]}"#;
+        fs::write(dir.join("songbook-xyz.json"), other).unwrap();
+        let rename = |file: &str, name: &str, code: &str| rename_content_in(&dir, "songbooks", file, name, code);
+
+        // Refus : rien n'est écrit.
+        let before = fs::read(&old).unwrap();
+        for (name, code) in [("", "ABC"), ("Mon recueil", " "), ("Mon recueil", "é"), ("Mon recueil", "xyz"), ("autre", "ABC"), ("Mon recueil", "HEC")] {
+            assert!(rename("songbook-abc.json", name, code).is_err(), "{name} / {code}");
+        }
+        assert_eq!(fs::read(&old).unwrap(), before);
+
+        assert_eq!(rename("songbook-abc.json", " Nos chants ", " NC 2 ").unwrap(), "songbook-nc-2.json");
+        assert!(!old.exists());
+        let path = dir.join("songbook-nc-2.json");
+        let book = parse_songbook(&fs::read(&path).unwrap()).unwrap();
+        assert_eq!(book.songbook_name.as_deref(), Some("Nos chants"));
+        assert_eq!(book.songbook_added_at.as_deref(), Some("2026-03-03T17:47:00Z"));
+        let songs = read_songbook_files(&[path.clone()]).unwrap();
+        assert_eq!(songs.len(), 2);
+        assert!(songs.iter().all(|s| s.songbook_code.as_deref() == Some("NC 2")));
+
+        // Seule la casse change : même fichier. Autre code, même nom de fichier : refus.
+        assert_eq!(rename("songbook-nc-2.json", "Nos chants", "nc 2").unwrap(), "songbook-nc-2.json");
+        assert_eq!(songbook_code(&path).as_deref(), Some("nc 2"));
+        assert_eq!(fs::read(dir.join("songbook-xyz.json")).unwrap(), other);
+        fs::write(dir.join("songbook-a-b.json"), "cassé").unwrap();
+        assert!(rename("songbook-nc-2.json", "Nos chants", "A B").is_err());
+        assert!(path.exists());
+
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn renaming_a_bible_keeps_its_text() {
+        let dir = test_dir("rename-bible");
+        // Ancien nom de fichier : gardé tant que le code ne change pas.
+        fs::write(
+            dir.join("Martin.json"),
+            r#"{"bible_code":"MAR","bible_copyright":"Domaine public","books":[{"name":"Jean","chapters":[["Au commencement"]]}]}"#,
+        )
+        .unwrap();
+        assert_eq!(rename_content_in(&dir, "bibles", "Martin.json", "Martin", "MAR").unwrap(), "Martin.json");
+        assert_eq!(rename_content_in(&dir, "bibles", "Martin.json", "Martin 1744", "M44").unwrap(), "bible-m44.json");
+        assert!(!dir.join("Martin.json").exists());
+
+        let bible: Bible = serde_json::from_slice(&fs::read(dir.join("bible-m44.json")).unwrap()).unwrap();
+        assert_eq!((bible.bible_code.as_str(), bible.bible_name.as_deref()), ("M44", Some("Martin 1744")));
+        assert_eq!(bible.bible_copyright.as_deref(), Some("Domaine public"));
+        assert_eq!(bible.books[0].chapters[0][0], "Au commencement");
 
         fs::remove_dir_all(dir).unwrap();
     }

@@ -137,7 +137,7 @@ Keyboard shortcuts let you switch tabs, search and project without the mouse. Th
 Open Settings from **Verso → Settings…** (`⌘,`) on macOS, **File → Settings…** (`Ctrl+,`) on Windows, or the **Help** menu on Linux. They open in a separate window with four sections:
 
 - **Projection**: the screen used for projection, chosen from the drop-down menu. The choice is remembered, even while the screen is unplugged: Verso uses another screen in the meantime, then returns to the chosen one once it is plugged back in and you click **Project**.
-- **Content**: for each category (collections, Bibles, PDFs, images), **Manage** opens the list of items: you can **Delete** them, and add more with the button below the list (**Add a songbook…**, **Add a Bible…**, **Add PDFs…** or **Add images…**). Each of your collections shows the date it was added. The collections and Bibles [included with Verso](#content-included-with-verso) have their own section, with the date they were last updated on your computer; you can only choose whether to **Show** them. Collections and Bibles are added and exported in Verso format (`.vsongs` and `.vbible` files), collections can also be imported and exported in OpenLyrics format, and Bibles in Zefania XML format (see below). You can also open the Verso folder.
+- **Content**: for each category (collections, Bibles, PDFs, images), **Manage** opens the list of items: you can **Delete** them, and add more with the button below the list (**Add a songbook…**, **Add a Bible…**, **Add PDFs…** or **Add images…**). You can also **Edit** the name and code of your own collections and Bibles. Each of your collections shows the date it was added. The collections and Bibles [included with Verso](#content-included-with-verso) have their own section, with the date they were last updated on your computer; you can only choose whether to **Show** them. Collections and Bibles are added and exported in Verso format (`.vsongs` and `.vbible` files), collections can also be imported and exported in OpenLyrics format, and Bibles in Zefania XML format (see below). You can also open the Verso folder.
 - **Language**: the interface language.
 - **Updates**: the update status, the manual check and the installation of a new version.
 
@@ -149,9 +149,9 @@ To report a bug or suggest an improvement, use the **Report a problem** and **Su
 
 Menus follow the language chosen in Settings.
 
-### Adding and exporting songbooks and Bibles
+### Adding, editing and exporting songbooks and Bibles
 
-Both are done in **Settings → Content → Songbooks → Manage** (or **Bibles → Manage**).
+Everything is done in **Settings → Content → Songbooks → Manage** (or **Bibles → Manage**).
 
 **Adding**: below the list of your collections or your Bibles, **Add a songbook…** or **Add a Bible…** opens the **Add a songbook** or **Add a Bible** window, which adds one songbook or one Bible at a time. Click **Choose files…** (**Choose a file…** for a Bible); the accepted formats are listed just below.
 
@@ -164,6 +164,8 @@ The code is shown before the song number (`ALF 12`), or is used to pick the tran
 With OpenLyrics or Zefania, **Add** stays disabled until both fields are filled, and while a songbook or Bible already uses this name or this code: these imports never replace existing content. The result is shown at the bottom of the window ("128 songs added.", "1 Bible added.").
 
 Only import Bibles that are in the public domain or whose license allows projection in church: many Zefania files circulate without permission to distribute them.
+
+**Editing**: **Edit**, on the row of one of your own songbooks or Bibles, opens a window with its **Name** and **Code**. Change either or both, then click **Save**. A name or code already used by another songbook or Bible is refused. The songs and verses do not change, and the current projection is not interrupted. Content included with Verso cannot be edited.
 
 **Exporting**: **Export**, on the row of one of your own songbooks or Bibles, opens a menu of two formats. **Verso** (`.vsongs` or `.vbible`) passes the songbook or Bible on to another Verso user. **OpenLyrics (.zip)** for a songbook, or **Zefania XML (.xml)** for a Bible, is for opening it in other presentation software. Escape or a click elsewhere closes the menu without exporting.
 
@@ -207,7 +209,7 @@ Both fields are optional: older `.json` files without them are accepted too. The
 
 ### Adding a song collection
 
-A collection is a `songbook-<code>.json` file kept in `songbooks`. `<code>` is the collection code (`songbook_code`) in lowercase, without accents or punctuation, with spaces replaced by hyphens: for the code `ABC`, the file is `songbook-abc.json`. Verso gives the file this name by itself when it is added.
+A collection is a `songbook-<code>.json` file kept in `songbooks`. `<code>` is the collection code (`songbook_code`) in lowercase, without accents or punctuation, with spaces replaced by hyphens: for the code `ABC`, the file is `songbook-abc.json`. Verso gives the file this name by itself when it is added, and when you change the code in Settings.
 
 The file holds the collection's code and name, then the list of songs:
 
@@ -251,7 +253,7 @@ The file holds the collection's code and name, then the list of songs:
 
 ### Adding a Bible
 
-A translation is a `bible-<code>.json` file kept in `bibles`. `<code>` is the translation code (`bible_code`) in lowercase, without accents or punctuation, with spaces replaced by hyphens: for the code `S21`, the file is `bible-s21.json`. Verso gives the file this name by itself when it is added. The **Add a Bible…** button in Settings accepts a `.vbible` file (see [Verso format](#verso-format)) or Zefania XML (see below).
+A translation is a `bible-<code>.json` file kept in `bibles`. `<code>` is the translation code (`bible_code`) in lowercase, without accents or punctuation, with spaces replaced by hyphens: for the code `S21`, the file is `bible-s21.json`. Verso gives the file this name by itself when it is added, and when you change the code in Settings. The **Add a Bible…** button in Settings accepts a `.vbible` file (see [Verso format](#verso-format)) or Zefania XML (see below).
 
 ```json
 {

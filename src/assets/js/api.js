@@ -88,6 +88,12 @@ async function apiDeleteContent(kind, filename) {
   return await invoke('delete_content', { kind, filename });
 }
 
+/** Change le nom et le code d'un recueil ou d'une Bible de l'utilisateur.
+ *  Renvoie le nom du fichier, qui suit le code. */
+async function apiRenameContent(kind, filename, name, code) {
+  return await invoke('rename_content', { kind, filename, name, code });
+}
+
 /**
  * Importe des fichiers OpenLyrics (.xml, ou .zip qui les réunit) dans un
  * nouveau recueil : { imported, ignored }. Rien n'est écrit si imported = 0.

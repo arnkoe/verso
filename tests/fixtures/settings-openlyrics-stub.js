@@ -27,7 +27,7 @@
   ];
   const calls = [];
   window.__fixtureCalls = calls;
-  window.__fixtureFail = { import: false, export: false, zefania: false, visible: false };
+  window.__fixtureFail = { rename: false, import: false, export: false, zefania: false, visible: false };
   // « Signaler une erreur » : référence en attente, lue au retour du focus.
   window.__fixtureSongFeedback = null;
   // Chemins rendus par la boîte de choix des recueils (null : archive OpenLyrics).
@@ -37,7 +37,7 @@
   const wait = ms => new Promise(r => setTimeout(r, ms));
 
   const handlers = {
-    list_content: ({ kind }) => (kind === 'songbooks' ? books.slice() : kind === 'bibles' ? bibles.slice() : []),
+    list_content: ({ kind }) => structuredClone(kind === 'songbooks' ? books : kind === 'bibles' ? bibles : []),
     set_content_visible({ filename, visible }) {
       if (window.__fixtureFail.visible) throw 'Écriture : permission refusée';
       [...books, ...bibles].find(c => c.filename === filename).visible = visible;
@@ -84,6 +84,14 @@
       if (window.__fixtureFail.import) throw 'Écriture : permission refusée';
       books.push({ filename: `songbook-${code.toLowerCase()}.json`, label: name, code, added_at: '2026-11-26T14:20:00Z' });
       return { imported: 128, ignored: 3 };
+    },
+    async rename_content({ kind, filename, name, code }) {
+      await wait(200);
+      if (window.__fixtureFail.rename) throw 'Écriture : permission refusée';
+      const item = (kind === 'bibles' ? bibles : books).find(c => c.filename === filename);
+      const type = kind === 'bibles' ? 'bible' : 'songbook';
+      Object.assign(item, { label: name, code, filename: `${type}-${code.toLowerCase()}.json` });
+      return item.filename;
     },
     async export_openlyrics() {
       await wait(300);
