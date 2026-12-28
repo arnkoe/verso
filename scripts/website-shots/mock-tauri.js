@@ -139,7 +139,7 @@
     },
     async list_pdfs() { return (cfg.pdfs || []).map(p => ({ filename: p.filename })); },
     async list_images() { return []; },
-    // Settings → Content: the songbooks and Bibles included with Verso and the user's songbook, as the manager lists them.
+    // Settings: the songbooks and Bibles included with Verso and the user's songbook, as the manager lists them.
     async list_content({ kind }) {
       const byLabel = (a, b) => a.label.localeCompare(b.label);
       if (kind === 'songbooks') {

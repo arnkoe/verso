@@ -273,38 +273,13 @@ for (const lang of ['fr', 'en']) {
   await page.close();
   }
 
-  // Content: the Settings window, Songbooks manager open, Export menu unfolded.
-  // The window has a native title bar, drawn here like macOS draws it.
+  // Content: Settings open on the songbooks, Export menu unfolded.
   if (want('content')) {
-  page = await openPage({
-    url: ORIGIN + '/src/utility.html?window=settings', width: 680, height: 748, setup: opSetup(lang),
-  });
+  page = await opPage(lang, { pdfs });
   await page.eval(HELPERS + `
-    const bar = document.createElement('div');
-    bar.textContent = ${JSON.stringify(lang === 'fr' ? 'Réglages' : 'Settings')};
-    bar.style.cssText = 'position:fixed;top:0;left:0;right:0;height:28px;display:flex;align-items:center;justify-content:center;'
-      + 'font:600 13px -apple-system,BlinkMacSystemFont,sans-serif;color:rgba(0,0,0,.85);z-index:99998;'
-      + 'background:' + getComputedStyle(document.body).backgroundColor + ';border-bottom:1px solid rgba(0,0,0,.1)';
-    document.body.appendChild(bar);
-    lights.style.top = '8px';
-    // Verso leaves these controls to the system: WebKit draws macOS push and
-    // pop-up buttons, headless Chrome draws grey boxes. Imitate macOS.
-    const native = document.createElement('style');
-    native.textContent = \`
-      html[data-window-mode="settings"] :is(.settings-row > .hdr-btn, .settings-update-control > .hdr-btn, .content-modal .hdr-btn, .native-select) {
-        appearance: none; border: 0; border-radius: 6px; background-color: #fff; color: rgba(0,0,0,.85);
-        box-shadow: 0 0 0 .5px rgba(0,0,0,.18), 0 .5px 1.5px rgba(0,0,0,.18);
-        padding: 3px 11px; line-height: 1.35; }
-      html[data-window-mode="settings"] .native-select {
-        padding-right: 26px; background-repeat: no-repeat; background-position: right 8px center; background-size: 9px 13px;
-        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 13' fill='none' stroke='%23444' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 4.5 4.5 1.5 7.5 4.5M1.5 8.5 4.5 11.5 7.5 8.5'/%3E%3C/svg%3E"); }\`;
-    document.head.appendChild(native);
-    const app = $('.app');
-    app.style.marginTop = '28px';
-    app.style.height = 'calc(100vh - 28px)';
-    $('#contentModal').style.top = '28px';
-    $('[data-action="manageContent"][data-arg="songbooks"]').click();
-    const exp = await until(() => $('#contentModalList .content-mgr-export'));
+    await until(() => $('#songList .content-item'));
+    openSettings('songbooks');
+    const exp = await until(() => $('#settingsContentList .content-mgr-export'));
     await document.fonts.ready;
     exp.click();
     await until(() => $('.pop-menu'));`);

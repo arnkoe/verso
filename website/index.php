@@ -126,11 +126,11 @@
     <section class="feature feature-flip" aria-labelledby="f-content">
       <div class="feature-text">
         <h2 id="f-content">Add your own content</h2>
-        <p>Verso comes with two songbooks, three Bible translations and a few images. You can add your own songbooks, Bibles, PDFs and images, and hide the songbooks and Bibles included with Verso that you don't use: it is all managed from Settings, under Content.</p>
+        <p>Verso comes with two songbooks, three Bible translations and a few images. You can add your own songbooks, Bibles, PDFs and images, and hide the songbooks and Bibles included with Verso that you don't use: it is all managed from Settings.</p>
         <p>Songbooks are imported and exported in <a href="https://docs.openlyrics.org">OpenLyrics</a> format and Bibles in Zefania XML, two open formats widely used by presentation software. To pass a songbook or a Bible on to another church that uses Verso, just export it in Verso format (a <code>.vsongs</code> or <code>.vbible</code> file).</p>
       </div>
       <div class="feature-visual">
-        <img class="shot" src="img/content-en.webp" width="1360" height="1496" loading="lazy" alt="Verso's Settings window with the songbook list open: the two songbooks included with Verso, each with its update date and a Show checkbox, then “Sunday school songs” under “Your songbooks”, with Export and Delete buttons and the export menu offering the Verso and OpenLyrics formats.">
+        <img class="shot" src="img/content-en.webp" width="2560" height="1640" loading="lazy" alt="Verso's Settings, open on top of the main window, showing the list of songbooks: the two songbooks included with Verso, each with its update date and a Show checkbox, then “Sunday school songs” under “Your songbooks”, with Export and Delete buttons and the export menu offering the Verso and OpenLyrics formats.">
       </div>
     </section>
 
