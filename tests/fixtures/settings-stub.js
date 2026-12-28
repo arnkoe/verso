@@ -1,10 +1,7 @@
-// API Tauri simulée pour la fixture settings-openlyrics.html : données
-// déterministes, aucun accès fichier. Chaque appel est noté dans
-// window.__fixtureCalls pour les vérifications.
+// Complète operator-song-stub.js pour la fixture operator-settings.html : contenus
+// des Réglages, boîtes de fichiers et second écran. Données déterministes, aucun
+// accès fichier.
 (() => {
-  const lang = new URLSearchParams(location.search).get('lang');
-  if (lang) try { localStorage.setItem('verso.lang', lang); } catch (_) {}
-
   const books = [
     { filename: 'songbook-hec.json', label: 'Hymnes et Cantiques (révisés)', code: 'HEC', official: true, visible: true, installed_at: '2026-12-14T08:12:00Z' },
     { filename: 'songbook-ref.json', label: 'Reflets 4', code: 'REF', official: true, visible: false, installed_at: '2026-07-02T18:31:00Z' },
@@ -14,6 +11,12 @@
     { filename: 'bible-lsg.json', label: 'Louis Segond 1910', code: 'LSG', official: true, visible: true, installed_at: '2026-12-14T08:12:00Z' },
     { filename: 'bible-mar.json', label: 'Martin', code: 'MAR' },
   ];
+  // PDF et images de l'utilisateur, assez nombreux pour défiler avec `?many`.
+  const many = new URLSearchParams(location.search).has('many');
+  const media = {
+    pdf: many ? Array.from({ length: 30 }, (_, i) => `Annonces ${i + 1}.pdf`) : ['Annonces.pdf'],
+    images: [],
+  };
   // `&empty` : poste sans recueil ni Bible ajoutés par l'utilisateur.
   if (new URLSearchParams(location.search).has('empty')) {
     for (const list of [books, bibles]) list.splice(0, list.length, ...list.filter(c => c.official));
@@ -25,28 +28,28 @@
     { label: 'segond.xml', name: 'Louis Segond 1910', code: 'LSG' },
     { label: 'martin.xml', name: 'Martin 1744', code: '' },
   ];
-  const calls = [];
-  window.__fixtureCalls = calls;
+  const calls = window.__fixtureCalls;
   window.__fixtureFail = { rename: false, import: false, export: false, zefania: false, visible: false };
-  // « Signaler une erreur » : référence en attente, lue au retour du focus.
-  window.__fixtureSongFeedback = null;
   // Chemins rendus par la boîte de choix des recueils (null : archive OpenLyrics).
   window.__fixturePick = null;
   // Idem pour la boîte des Bibles (null : ostervald.xml, Zefania).
   window.__fixtureBiblePick = null;
   const wait = ms => new Promise(r => setTimeout(r, ms));
 
-  const handlers = {
-    list_content: ({ kind }) => structuredClone(kind === 'songbooks' ? books : kind === 'bibles' ? bibles : []),
+  Object.assign(window.__fixtureHandlers, {
+    list_content: ({ kind }) => structuredClone(kind === 'songbooks' ? books : kind === 'bibles' ? bibles
+      : media[kind].map(filename => ({ filename, label: filename }))),
+    list_pdfs: () => media.pdf.map(filename => ({ filename })),
+    list_images: () => media.images.map(filename => ({ filename })),
+    async delete_content({ kind, filename }) {
+      const list = kind === 'bibles' ? bibles : kind === 'songbooks' ? books : media[kind];
+      list.splice(list.findIndex(c => (c.filename || c) === filename), 1);
+      return null;
+    },
     set_content_visible({ filename, visible }) {
       if (window.__fixtureFail.visible) throw 'Écriture : permission refusée';
       [...books, ...bibles].find(c => c.filename === filename).visible = visible;
       return null;
-    },
-    take_song_feedback() {
-      const reference = window.__fixtureSongFeedback;
-      window.__fixtureSongFeedback = null;
-      return reference;
     },
     list_bibles: () => bibles.map(b => ({ code: b.code, name: b.label })),
     async zefania_candidate({ source }) {
@@ -68,8 +71,9 @@
       // Une chaîne ne refuse que les chemins qui la contiennent.
       const fail = window.__fixtureFail.import;
       if (typeof fail === 'string' ? source.includes(fail) : fail) throw 'Écriture : permission refusée';
+      if (media[kind]) { media[kind].push(source.split(/[\\/]/).pop()); return null; }
       const code = source.split(/[\\/]/).pop().replace(/\.[^.]+$/, '').toUpperCase();
-      const list = kind === 'bibles' ? bibles : kind === 'songbooks' ? books : [];
+      const list = kind === 'bibles' ? bibles : books;
       const existing = list.find(c => c.code === code);
       if (existing?.official) throw 'Ce contenu est fourni avec Verso.';
       if (existing && !replace) return { code, name: existing.label };
@@ -90,6 +94,7 @@
       if (window.__fixtureFail.rename) throw 'Écriture : permission refusée';
       const item = (kind === 'bibles' ? bibles : books).find(c => c.filename === filename);
       const type = kind === 'bibles' ? 'bible' : 'songbook';
+      if (kind === 'songbooks') window.__fixtureRenameCode(kind, item.code, name, code);
       Object.assign(item, { label: name, code, filename: `${type}-${code.toLowerCase()}.json` });
       return item.filename;
     },
@@ -108,33 +113,25 @@
       if (window.__fixtureFail.export) throw 'Écriture : impossible d\'écrire dans ce dossier';
       return null;
     },
-    list_monitors: () => [],
-    app_version: () => '0.7.0',
-    sync_status: () => false,
+    list_monitors: () => [
+      { name: 'Écran', x: 0, y: 0, width: 1920, height: 1080, is_primary: true },
+      { name: 'Projecteur', x: 1920, y: 0, width: 1280, height: 720 },
+    ],
+  });
+
+  window.__TAURI__.dialog = {
+    async open(opts) {
+      calls.push({ cmd: 'dialog.open', args: opts });
+      const zef = !!opts?.filters?.[0]?.extensions?.includes('vbible');
+      if (zef) return window.__fixtureBiblePick || '/Users/demo/ostervald.xml';
+      if (!zef && window.__fixturePick) return window.__fixturePick.slice();
+      return [zef ? '/Users/demo/Bibles-FR.zip' : '/Users/demo/Cantiques-ALF.zip'];
+    },
+    async save(opts) { calls.push({ cmd: 'dialog.save', args: opts }); return '/Users/demo/export.zip'; },
   };
 
-  window.__TAURI__ = {
-    core: {
-      async invoke(cmd, args) {
-        calls.push({ cmd, args });
-        const h = handlers[cmd];
-        return h ? h(args || {}) : null;
-      },
-      convertFileSrc: p => p,
-    },
-    event: { listen: async () => () => {}, emit: async () => {} },
-    dialog: {
-      async open(opts) {
-        calls.push({ cmd: 'dialog.open', args: opts });
-        const zef = !!opts?.filters?.[0]?.extensions?.includes('vbible');
-        if (zef) return window.__fixtureBiblePick || '/Users/demo/ostervald.xml';
-        if (!zef && window.__fixturePick) return window.__fixturePick.slice();
-        return [zef ? '/Users/demo/Bibles-FR.zip' : '/Users/demo/Cantiques-ALF.zip'];
-      },
-      async save(opts) { calls.push({ cmd: 'dialog.save', args: opts }); return '/Users/demo/export.zip'; },
-    },
-    window: { getCurrentWindow: () => ({ isVisible: async () => false }) },
-    updater: { check: async () => null },
-    process: { relaunch: async () => {} },
-  };
+  // Comme le menu « Réglages… », une fois la page prête.
+  if (!new URLSearchParams(location.search).has('closed')) {
+    window.addEventListener('load', () => window.__TAURI__.event.emit('open-settings'));
+  }
 })();

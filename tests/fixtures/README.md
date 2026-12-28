@@ -26,21 +26,27 @@ La fixture PDF montre l’onglet PDF avec le bouton d’ajout (`data-testid="add
 (`--segmented-track-h`), et aligné sur lui. Le sélecteur de fichiers et le
 glisser-déposer ne sont pas testables ici (API Tauri absentes).
 
-La fixture Réglages OpenLyrics charge la vraie fenêtre Réglages
-(`src/utility.html`) avec une API Tauri simulée
-(`settings-openlyrics-stub.js`, données fixes, aucun accès fichier) :
+La fixture Réglages charge la vraie fenêtre opérateur (`src/operator.html`) avec
+une API Tauri simulée (`operator-song-stub.js`, complétée par `settings-stub.js` :
+données fixes, aucun accès fichier) et y ouvre la modale des Réglages :
 
-- `http://127.0.0.1:4173/tests/fixtures/settings-openlyrics.html?window=settings`
-  (ajouter `&lang=en` pour l'anglais, `&empty` pour un poste sans recueil ni
-  Bible personnels)
+- `http://127.0.0.1:4173/tests/fixtures/operator-settings.html`
+  (ajouter `?lang=en` pour l'anglais, `&empty` pour un poste sans recueil ni
+  Bible personnels, `&many` pour trente PDF, `&closed` pour ne pas ouvrir la modale,
+  `&update=1.2.3` pour une mise à jour disponible et `&update=fail` pour une
+  vérification impossible)
 
-Ouvrir Contenus > Recueils (ou Bibles) > Gérer : la section
-« Fournis avec Verso » montre la date de mise à jour et la case « Afficher »,
-sans Exporter ni Supprimer ; sous un filet qui traverse la modale, « Vos
-recueils » garde la date d'ajout et les boutons, ou « Aucun recueil ajouté. ».
-« Ajouter un recueil… », sous la liste (centré sous le message quand elle est
-vide), ouvre la boîte « Ajouter un recueil ». Le pied de la modale n'apparaît
-qu'avec un message d'état.
+Dans une fenêtre de 1280 × 820, la modale mesure 840 × 560 ; elle doit aussi être
+vérifiée de part et d'autre de 900 px, et à 500 × 600, taille minimale de la
+fenêtre. `__TAURI__.event.emit('open-settings')` simule le menu « Réglages… », et
+`openSettings('songbooks')` ouvre une rubrique précise.
+
+Rubriques Recueils et Bibles : la section « Fournis avec Verso » montre la date de
+mise à jour et la case « Afficher », sans Exporter ni Supprimer ; sous un filet qui
+traverse le volet, « Vos recueils » garde la date d'ajout et les boutons, ou
+« Aucun recueil ajouté. ». « Ajouter un recueil… », sous la liste (centré sous le
+message quand elle est vide), ouvre la boîte « Ajouter un recueil ». Le pied du
+volet n'apparaît qu'avec un message d'état.
 Par défaut, « Choisir les fichiers… » rend une archive OpenLyrics ;
 `window.__fixturePick` (tableau de chemins, par exemple
 `['/Users/demo/abc.vsongs']`) simule des fichiers Verso, ou un mélange ;
@@ -57,6 +63,12 @@ pris.
 (`import`, `export`, `rename`, `visible`, `zefania`) force les messages d'échec ;
 `__fixtureFail.import = 'nom'` ne refuse que les fichiers dont le chemin contient
 `nom` (bilan partiel de plusieurs PDF ou images, choisis avec `__fixturePick`).
+
+La fixture Utilitaire charge la page des fenêtres Raccourcis et À propos
+(`src/utility.html`) :
+
+- `http://127.0.0.1:4173/tests/fixtures/utility.html?window=about`
+- `http://127.0.0.1:4173/tests/fixtures/utility.html?window=shortcuts`
 
 Avec `?window=about`, `window.__fixtureSongFeedback = 'HEC 1 - Titre'` puis
 `window.dispatchEvent(new Event('focus'))` simule « Signaler une erreur » depuis

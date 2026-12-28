@@ -53,7 +53,7 @@ Verso est signé et vérifié par Apple. Les mises à jour s'installent ensuite 
 
 ## Mettre à jour Verso
 
-Au démarrage, Verso vérifie discrètement s'il existe une version plus récente. Si c'est le cas, un lien **Mise à jour disponible** apparaît dans la fenêtre principale, sous le message de la page vide. Il ouvre les **Réglages**, où le bouton de la rubrique **Mises à jour** installe la nouvelle version et redémarre Verso ; l'état de la mise à jour s'affiche sous ce bouton.
+Au démarrage, Verso vérifie discrètement s'il existe une version plus récente. Si c'est le cas, un lien **Mise à jour disponible** apparaît dans la fenêtre principale, sous le message de la page vide. Il ouvre les **Réglages**, où le bouton **Installer et redémarrer** de la ligne **Mises à jour** installe la nouvelle version et redémarre Verso ; l'état de la mise à jour s'affiche sur cette ligne, à côté du numéro de version.
 
 Vous pouvez aussi lancer la vérification vous-même depuis cette rubrique.
 
@@ -61,7 +61,7 @@ Vous pouvez aussi lancer la vérification vous-même depuis cette rubrique.
 
 ## Vos chants, vos Bibles, vos documents
 
-Verso range tout dans un dossier nommé **`Verso`**, parmi les données d'application de votre compte. Inutile d'en connaître l'emplacement : dans les **Réglages** (`⌘,` sur macOS, `Ctrl+,` ailleurs), rubrique **Contenus**, cliquez sur **Ouvrir** à côté de « Dossier Verso ».
+Verso range tout dans un dossier nommé **`Verso`**, parmi les données d'application de votre compte. Inutile d'en connaître l'emplacement : dans les **Réglages** (`⌘,` sur macOS, `Ctrl+,` ailleurs), rubrique **Général**, cliquez sur **Ouvrir dans le Finder** (ou **Ouvrir dans l'explorateur** sous Windows) à côté de « Dossier Verso ».
 
 Il contient quatre dossiers :
 
@@ -84,7 +84,7 @@ Verso est livré avec des contenus gratuits, prêts à l'emploi :
 Ces recueils et ces Bibles sont les mêmes pour tous et ne peuvent être ni modifiés ni supprimés. Verso les tient à jour lui-même : au lancement, il télécharge depuis GitHub les corrections publiées, sans rien vous demander et sans envoyer d'information sur vous ou vos contenus. Sans connexion Internet, il garde la version déjà installée. Si vous aviez modifié l'un de ces recueils avec une version précédente de Verso, la version fournie avec Verso remplace la vôtre.
 
 - **Une faute dans un chant ?** Ouvrez-le et cliquez sur **Signaler une erreur** : la correction profitera à tout le monde.
-- **Un contenu ne vous sert pas ?** Décochez **Afficher** dans **Réglages → Contenus → Recueils** (ou **Bibles**) **→ Gérer** : il disparaît de la recherche et du choix des traductions. Recochez la case pour le retrouver.
+- **Un contenu ne vous sert pas ?** Décochez **Afficher** dans **Réglages → Recueils** (ou **Bibles**) : il disparaît de la recherche et du choix des traductions. Recochez la case pour le retrouver.
 
 Vos propres recueils et Bibles ne sont jamais modifiés par ces mises à jour. À la première installation, Verso ajoute aussi deux images de projection, s'il n'y a encore aucune image compatible ; vous pouvez les supprimer. Les Bibles déjà présentes sont reconnues à leur code interne, même si le fichier ne s'appelle pas `bible-<code>.json`.
 
@@ -138,15 +138,15 @@ Des raccourcis clavier permettent de changer d'onglet, de chercher et de projete
 
 ### Réglages
 
-Ouvrez les Réglages par **Verso → Réglages…** (`⌘,`) sur macOS, **Fichier → Réglages…** (`Ctrl+,`) sous Windows, ou le menu **Aide** sous Linux. Ils s'ouvrent dans une fenêtre séparée, avec cinq rubriques :
+Ouvrez les Réglages par **Verso → Réglages…** (`⌘,`) sur macOS, **Fichier → Réglages…** (`Ctrl+,`) sous Windows, ou le menu **Aide** sous Linux. Ils s'ouvrent par-dessus la fenêtre principale, avec leurs rubriques à gauche :
 
-- **Projection** : l'écran utilisé pour la projection, à choisir dans la liste déroulante. Ce choix est mémorisé, même quand l'écran est débranché : Verso utilise alors un autre écran en attendant, puis revient à l'écran choisi dès qu'il est rebranché et que vous cliquez sur **Projeter**. Vous pouvez aussi choisir la disposition des chants et des versets : **Alignement du texte** (à gauche ou centré) s'applique à la référence, au texte et au crédit ; **Position verticale du texte** (en haut ou au centre) place le texte dans l'espace sous la référence. Le changement est visible aussitôt sur le vidéoprojecteur et dans l'aperçu.
-- **Apparence** : un thème clair ou sombre, à choisir séparément pour l'opérateur (fenêtre principale, Réglages, Raccourcis et À propos) et pour la projection. Le thème sombre de la projection affiche les chants et les versets en blanc sur fond noir, dans la fenêtre de projection comme dans son aperçu ; les PDF et les images gardent leurs couleurs, sur fond noir. Le changement est immédiat, même pendant une projection.
-- **Contenus** : pour chaque catégorie (recueils, Bibles, PDF, images), **Gérer** ouvre la liste des éléments : vous pouvez les **Supprimer**, et en ajouter avec le bouton placé sous la liste (**Ajouter un recueil…**, **Ajouter une Bible…**, **Ajouter des PDF…** ou **Ajouter des images…**). Vous pouvez aussi **Modifier** le nom et le code de vos recueils et de vos Bibles. Chacun de vos recueils indique sa date d'ajout. Les recueils et les Bibles [fournis avec Verso](#les-contenus-fournis-avec-verso) ont leur propre section, avec la date de leur dernière mise à jour sur votre ordinateur ; vous pouvez seulement choisir de les **Afficher** ou non. Les recueils et les Bibles s'ajoutent et s'exportent au format Verso (fichiers `.vsongs` et `.vbible`), les recueils peuvent aussi être importés et exportés au format OpenLyrics, et les Bibles au format Zefania XML (voir plus bas). Vous pouvez aussi ouvrir le dossier Verso.
-- **Langue** : la langue de l'interface.
-- **Mises à jour** : l'état de la mise à jour, la vérification manuelle et l'installation d'une nouvelle version.
+- **Général** : la langue de l'interface ; le thème, clair ou sombre, de l'opérateur (fenêtre principale, Raccourcis et À propos) ; l'accès au dossier Verso ; et les mises à jour, avec la version installée, la vérification manuelle et l'installation d'une nouvelle version.
+- **Projection** : l'écran utilisé pour la projection, à choisir dans la liste déroulante. Ce choix est mémorisé, même quand l'écran est débranché : Verso utilise alors un autre écran en attendant, puis revient à l'écran choisi dès qu'il est rebranché et que vous cliquez sur **Projeter**. Vous pouvez aussi choisir la disposition des chants et des versets : **Alignement du texte** (à gauche ou centré) s'applique à la référence, au texte et au crédit ; **Position verticale du texte** (en haut ou au centre) place le texte dans l'espace sous la référence. Le **Thème de la projection**, clair ou sombre, se choisit séparément de celui de l'opérateur : le thème sombre affiche les chants et les versets en blanc sur fond noir ; les PDF et les images gardent leurs couleurs, sur fond noir. Ces changements sont visibles aussitôt sur le vidéoprojecteur et dans l'aperçu, même pendant une projection.
+- **Recueils**, **Bibles**, **PDF** et **Images** : chaque rubrique affiche la liste de vos éléments : vous pouvez les **Supprimer**, et en ajouter avec le bouton placé sous la liste (**Ajouter un recueil…**, **Ajouter une Bible…**, **Ajouter des PDF…** ou **Ajouter des images…**). Vous pouvez aussi **Modifier** le nom et le code de vos recueils et de vos Bibles. Chacun de vos recueils indique sa date d'ajout. Les recueils et les Bibles [fournis avec Verso](#les-contenus-fournis-avec-verso) ont leur propre section, avec la date de leur dernière mise à jour sur votre ordinateur ; vous pouvez seulement choisir de les **Afficher** ou non. Les recueils et les Bibles s'ajoutent et s'exportent au format Verso (fichiers `.vsongs` et `.vbible`), les recueils peuvent aussi être importés et exportés au format OpenLyrics, et les Bibles au format Zefania XML (voir plus bas).
 
-Les fenêtres **Réglages**, **Raccourcis clavier** et **À propos de Verso** se ferment avec leur bouton de fermeture ou `Cmd/Ctrl W` ; leurs boîtes de dialogue se ferment avec **Échap**. Elles restent prêtes en arrière-plan et se rouvrent donc instantanément.
+Les Réglages se ferment avec leur croix, avec **Échap** ou d'un clic en dehors. Tant qu'ils sont ouverts, la projection reste affichée telle quelle : les raccourcis de la fenêtre principale, y compris `Cmd/Ctrl P` et `Cmd/Ctrl M`, sont sans effet.
+
+Les fenêtres **Raccourcis clavier** et **À propos de Verso** se ferment avec leur bouton de fermeture ou `Cmd/Ctrl W` ; leurs boîtes de dialogue se ferment avec **Échap**. Elles restent prêtes en arrière-plan et se rouvrent donc instantanément.
 
 La fenêtre **À propos de Verso** (menu **Aide**, et menu **Verso** sur macOS) indique la version, l'auteur et le contact, et permet aussi de vérifier et d'installer les mises à jour.
 
@@ -156,7 +156,7 @@ Les menus suivent la langue choisie dans les Réglages.
 
 ### Ajouter, modifier et exporter des recueils et des Bibles
 
-Tout se fait dans **Réglages → Contenus → Recueils → Gérer** (ou **Bibles → Gérer**).
+Tout se fait dans **Réglages → Recueils** (ou **Bibles**).
 
 **Ajouter** : sous la liste de vos recueils ou de vos Bibles, **Ajouter un recueil…** ou **Ajouter une Bible…** ouvre la fenêtre **Ajouter un recueil** ou **Ajouter une Bible**, qui ajoute un seul recueil ou une seule Bible à la fois. Cliquez sur **Choisir les fichiers…** (**Choisir un fichier…** pour une Bible) ; les formats acceptés sont indiqués juste en dessous.
 
@@ -180,7 +180,7 @@ N'importez que des Bibles du domaine public ou dont la licence permet la project
 
 ### Import et export OpenLyrics
 
-[OpenLyrics](https://docs.openlyrics.org) est un format XML ouvert pour les chants (un fichier `.xml` par chant), utilisé notamment par OpenLP. Verso garde son propre format (voir [Format Verso](#format-verso)) et ne se sert d'OpenLyrics que pour échanger des chants. Les deux actions se trouvent dans **Réglages → Contenus → Recueils → Gérer**.
+[OpenLyrics](https://docs.openlyrics.org) est un format XML ouvert pour les chants (un fichier `.xml` par chant), utilisé notamment par OpenLP. Verso garde son propre format (voir [Format Verso](#format-verso)) et ne se sert d'OpenLyrics que pour échanger des chants. Les deux actions se trouvent dans **Réglages → Recueils**.
 
 - **Import** : **Ajouter un recueil…** ouvre la fenêtre **Ajouter un recueil**. Cliquez sur **Choisir les fichiers…** (les formats acceptés sont rappelés juste en dessous) et sélectionnez les fichiers `.xml` du recueil (plusieurs à la fois) ou une archive `.zip` qui les réunit (sous-dossiers compris), puis renseignez le **Nom** et le **Code** du nouveau recueil, qui apparaissent une fois les fichiers choisis. Avec un seul fichier, son nom sans l'extension est proposé comme **Nom** (« Cantiques-ALF.zip » donne « Cantiques-ALF ») ; un nom que vous avez tapé est gardé si vous choisissez d'autres fichiers. **Ajouter** reste inactif tant que les fichiers ne sont pas choisis et les deux champs remplis, et tant qu'un recueil porte déjà ce nom ou ce code. L'import crée toujours un nouveau recueil ; il n'ajoute jamais de chants à un recueil existant. Le résultat s'affiche au bas de la fenêtre (« 128 chants ajoutés. »), avec le nombre de fichiers ignorés (XML illisible, ou qui n'est pas un chant OpenLyrics).
 - **Export** : **Exporter**, sur la ligne d'un recueil, puis **OpenLyrics (.zip)** ouvre la boîte d'enregistrement. Verso écrit une archive `.zip` contenant un fichier OpenLyrics par chant, quel que soit le nombre de chants.
@@ -205,7 +205,7 @@ Cette section s'adresse aux personnes à l'aise avec les fichiers JSON ou le cod
 
 ### Format Verso
 
-Les recueils et les Bibles s'échangent au format Verso : un fichier `.vsongs` par recueil, un fichier `.vbible` par traduction. **Ajouter un recueil…** et **Ajouter une Bible…**, dans **Réglages → Contenus → Gérer**, acceptent ces fichiers, et **Exporter**, sur la ligne d'un recueil ou d'une Bible, puis **Verso (.vsongs)** ou **Verso (.vbible)**, en écrit un. **Exporter** ouvre un menu des deux formats possibles, chacun avec son usage ; Échap ou un clic ailleurs le referme sans rien exporter. Le fichier contient le JSON décrit dans les deux sections suivantes, précédé de deux champs :
+Les recueils et les Bibles s'échangent au format Verso : un fichier `.vsongs` par recueil, un fichier `.vbible` par traduction. **Ajouter un recueil…** et **Ajouter une Bible…**, dans les rubriques **Recueils** et **Bibles** des Réglages, acceptent ces fichiers, et **Exporter**, sur la ligne d'un recueil ou d'une Bible, puis **Verso (.vsongs)** ou **Verso (.vbible)**, en écrit un. **Exporter** ouvre un menu des deux formats possibles, chacun avec son usage ; Échap ou un clic ailleurs le referme sans rien exporter. Le fichier contient le JSON décrit dans les deux sections suivantes, précédé de deux champs :
 
 - `format` : `verso-songbook` pour un recueil, `verso-bible` pour une Bible. Verso refuse un recueil ajouté comme Bible, et inversement.
 - `format_version` : version du format, `1` pour l'instant. Verso refuse un fichier d'une version plus récente que la sienne.
@@ -242,7 +242,7 @@ Le fichier contient le code et le nom du recueil, puis la liste des chants :
 
 - `songbook_code` : code du recueil ; le nom du fichier en est dérivé.
 - `songbook_name` : nom du recueil.
-- `songbook_added_at` : date et heure d'ajout du recueil à Verso (RFC 3339, UTC), affichées sous son nom dans **Réglages → Contenus → Recueils**. Verso la remplit lui-même quand un recueil est ajouté ou importé, et la première fois qu'un recueil plus ancien qui n'en a pas est listé (il prend alors la date actuelle du fichier).
+- `songbook_added_at` : date et heure d'ajout du recueil à Verso (RFC 3339, UTC), affichées sous son nom dans **Réglages → Recueils**. Verso la remplit lui-même quand un recueil est ajouté ou importé, et la première fois qu'un recueil plus ancien qui n'en a pas est listé (il prend alors la date actuelle du fichier).
 - `songs` : liste des chants. Chaque chant a :
   - `title` : titre, affiché et utilisé pour la recherche.
   - `author` : auteur, ou `null` s'il est inconnu. Affiché au bas de la projection tant qu'une strophe du chant est à l'écran, suivi de `copyright` s'il existe.
@@ -302,7 +302,7 @@ Une traduction est un fichier `bible-<code>.json` rangé dans `bibles`. `<code>`
 
 #### Importer une Bible au format Zefania XML
 
-Zefania XML est le format d'échange de Bibles le plus courant dans les logiciels de projection libres (OpenLP, FreeShow, Quelea). Verso l'accepte à l'ajout et le convertit en `bible-<code>.json` : dans **Réglages → Contenus → Bibles → Gérer**, le bouton **Ajouter une Bible…**, sous la liste, ouvre la fenêtre **Ajouter une Bible**. Cliquez sur **Choisir un fichier…** (les formats acceptés sont rappelés juste en dessous) et choisissez un fichier `.xml` Zefania : une Bible par import. Les archives `.zip` ne sont pas acceptées. Le format est reconnu au contenu du fichier et non à son nom : certains fichiers présentés comme « OpenSong » sont en fait du Zefania.
+Zefania XML est le format d'échange de Bibles le plus courant dans les logiciels de projection libres (OpenLP, FreeShow, Quelea). Verso l'accepte à l'ajout et le convertit en `bible-<code>.json` : dans **Réglages → Bibles**, le bouton **Ajouter une Bible…**, sous la liste, ouvre la fenêtre **Ajouter une Bible**. Cliquez sur **Choisir un fichier…** (les formats acceptés sont rappelés juste en dessous) et choisissez un fichier `.xml` Zefania : une Bible par import. Les archives `.zip` ne sont pas acceptées. Le format est reconnu au contenu du fichier et non à son nom : certains fichiers présentés comme « OpenSong » sont en fait du Zefania.
 
 Une fois le fichier lu, les champs **Nom** et **Code** apparaissent. Saisissez le **Nom** de la traduction et son **Code** (par exemple un trigramme comme `OST`), avec les mêmes règles que pour l'import OpenLyrics : le nom est prérempli avec `<title>` (sinon l'attribut `biblename`) et le code avec `<identifier>` s'il contient au moins une lettre ou un chiffre sans accent, sinon le champ reste vide. **Ajouter** reste inactif tant qu'un champ est vide, que le code n'a ni lettre ni chiffre sans accent, ou qu'une Bible porte déjà ce nom ou ce code : l'import ne remplace jamais une traduction existante. Une fois la Bible ajoutée, la fenêtre se ferme et « 1 Bible ajoutée. » s'affiche au bas de la fenêtre « Bibles ».
 
@@ -323,7 +323,7 @@ Une fois le fichier lu, les champs **Nom** et **Code** apparaissent. Saisissez l
 
 #### Exporter une Bible au format Zefania XML
 
-Dans **Réglages → Contenus → Bibles → Gérer**, **Exporter**, sur la ligne d'une Bible, puis **Zefania XML (.xml)** ouvre la boîte d'enregistrement. Verso écrit un seul fichier `.xml` (zef2005) pour toute la Bible, lisible par les autres logiciels de projection : `<title>` reprend le nom, `<identifier>` le code et `<rights>` la mention `bible_copyright` si elle existe. Chaque livre reçoit le `bnumber` de son nom dans la liste française ou anglaise des 66 livres, à défaut sa position dans la Bible. `<language>` (`FRE` ou `ENG`) n'est écrit que si tous les livres portent les noms de l'une de ces deux listes. Les versets vides sont omis. Une Bible dont les livres portent ces noms se réimporte dans Verso à l'identique.
+Dans **Réglages → Bibles**, **Exporter**, sur la ligne d'une Bible, puis **Zefania XML (.xml)** ouvre la boîte d'enregistrement. Verso écrit un seul fichier `.xml` (zef2005) pour toute la Bible, lisible par les autres logiciels de projection : `<title>` reprend le nom, `<identifier>` le code et `<rights>` la mention `bible_copyright` si elle existe. Chaque livre reçoit le `bnumber` de son nom dans la liste française ou anglaise des 66 livres, à défaut sa position dans la Bible. `<language>` (`FRE` ou `ENG`) n'est écrit que si tous les livres portent les noms de l'une de ces deux listes. Les versets vides sont omis. Une Bible dont les livres portent ces noms se réimporte dans Verso à l'identique.
 
 **Droits** : de nombreuses Bibles circulent en Zefania sans que leur diffusion soit autorisée. N'importez que des traductions du domaine public ou dont la licence vous permet l'usage (projection en assemblée comprise), et vérifiez la mention reprise dans `bible_copyright`.
 
@@ -373,9 +373,12 @@ Le mode d'emploi du site (https://verso.akurba.com/fr/guide.html) reprend le tex
 src/                       frontend (HTML/JS, pas d'étape de build)
   operator.html            fenêtre opérateur
   projection.html          fenêtre de projection
-  utility.html             fenêtres Réglages, Raccourcis et À propos
+  utility.html             fenêtres Raccourcis et À propos
   assets/js/               logique opérateur, rendu, accès aux données
   assets/js/theme.js       thèmes clair et sombre (opérateur, projection)
+  assets/js/settings.js    Réglages (modale de la fenêtre opérateur)
+  assets/js/modals.js      pile des modales : focus, Échap, clic en dehors
+  assets/js/updates.js     recherche et installation des mises à jour
   assets/js/utility.js     logique légère des fenêtres utilitaires
   assets/js/i18n.js        traductions de l'interface (anglais/français)
   vendor/pdfjs/            pdf.js embarqué localement

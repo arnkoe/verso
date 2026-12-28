@@ -113,7 +113,7 @@
   --sp-6: 32px;
   --sp-7: 48px;
   /* Hauteur des rangées aérées : contenu lu (versets, strophes), lignes de
-     Réglages et d'Aide, lignes de la modale de gestion. Une boîte de bouton
+     Réglages et d'Aide, listes de contenus. Une boîte de bouton
      plus --sp-2 de part et d'autre, ces rangées portant presque toutes un
      .hdr-btn ou une touche.
      C'est l'une des DEUX densités de rangée de l'app, et il n'en existe pas de
@@ -228,32 +228,26 @@ body {
 /* La page utilitaire partage les styles visuels de l'opérateur, sans charger
    sa navigation ni ses contenus. Son mode est posé dans le <head> par
    platform.js avant le premier rendu. */
-html[data-window-mode="settings"] .body,
 html[data-window-mode="shortcuts"] .body,
 html[data-window-mode="about"] .body {
   grid-template-columns: minmax(0, 1fr);
 }
-html[data-window-mode="settings"] .sidebar-left,
 html[data-window-mode="shortcuts"] .sidebar-left,
 html[data-window-mode="about"] .sidebar-left {
   display: none;
 }
-html[data-window-mode="settings"] .main.card,
 html[data-window-mode="shortcuts"] .main.card,
 html[data-window-mode="about"] .main.card {
   height: 100vh;
 }
-html[data-window-mode="settings"] .body::before,
 html[data-window-mode="shortcuts"] .body::before,
 html[data-window-mode="about"] .body::before {
   display: none;
 }
-html[data-window-mode="settings"] .main > :not(#panelSettings),
 html[data-window-mode="shortcuts"] .main > :not(#panelHelp),
 html[data-window-mode="about"] .main > :not(#panelAbout) {
   display: none !important;
 }
-html[data-window-mode="settings"] #panelSettings,
 html[data-window-mode="shortcuts"] #panelHelp,
 html[data-window-mode="about"] #panelAbout {
   display: flex;
@@ -261,15 +255,12 @@ html[data-window-mode="about"] #panelAbout {
 /* Les fenêtres utilitaires gardent un seul rendu multiplateforme. Leur fond
    reprend exactement celui de la sidebar ; seules les cases à cocher
    sont dessinées par le moteur du système. */
-html[data-window-mode="settings"],
 html[data-window-mode="shortcuts"],
 html[data-window-mode="about"] {
   color-scheme: light;
 }
-html[data-window-mode="settings"] body,
 html[data-window-mode="shortcuts"] body,
 html[data-window-mode="about"] body,
-html[data-window-mode="settings"] .main.card,
 html[data-window-mode="shortcuts"] .main.card,
 html[data-window-mode="about"] .main.card {
   background: var(--sidebar);
@@ -1318,15 +1309,15 @@ html[data-window-mode="about"] .main.card {
 
 }
 
-/* ─── Panneaux des fenêtres Aide, Réglages et À propos ──────────────────────── */
+/* ─── Panneaux des fenêtres Aide et À propos ────────────────────────────────── */
 /* Contenu centré horizontalement et déroulant dans sa fenêtre dédiée. */
-#panelHelp, #panelSettings {
+#panelHelp {
   grid-row: 1 / -1;
   justify-content: flex-start;
   align-items: center;
   overflow-y: auto;
 }
-#panelHelp .info-pane, #panelSettings .info-pane {
+#panelHelp .info-pane {
   padding-top: var(--sp-5);
 }
 .info-pane {
@@ -1454,13 +1445,12 @@ html[data-window-mode="about"] .main.card {
 }
 .about-update-link.about-feedback-link { font-size: var(--fs-md); }
 
-/* En-tête de section des pages Aide et Paramètres, et de la modale des contenus.
+/* En-tête de section de la page Aide et des listes de contenus des Réglages.
    Toutes sont bâties pareil - des sections de rangées séparées par des filets -
    et partagent donc une seule règle : deux règles jumelles avaient fini par
    diverger. */
 .info-pane-help .info-h,
-.info-pane-settings .info-h,
-#contentModalList .info-h {
+#settingsContentList .info-h {
   margin: 0 0 var(--sp-2);
   padding: 0 var(--sp-3);
   border: 0;
@@ -1468,11 +1458,9 @@ html[data-window-mode="about"] .main.card {
   font-weight: 600;
   color: var(--ink);
 }
-.info-pane-help .info-h:first-of-type,
-.info-pane-settings .info-h:first-of-type { margin-top: 0; }
+.info-pane-help .info-h:first-of-type { margin-top: 0; }
 
 /* Le titre de la page ferait doublon avec celui de la barre de fenêtre. */
-html[data-window-mode="settings"] .info-pane > .info-title,
 html[data-window-mode="shortcuts"] .info-pane > .info-title { display: none; }
 
 .info-pane-help .info-keys {
@@ -1524,14 +1512,9 @@ html[data-window-mode="shortcuts"] .utility-section + .utility-section {
   background: var(--surface-1);
 }
 
-/* ─── PANNEAU PARAMÈTRES ─────────────────────────────────────────────────────
-   Page déroulante dans la zone principale (comme Aide). Ses en-têtes
-   de section sont mutualisés avec ceux de l'Aide, plus haut. */
-
-/* Le statut reste une indication secondaire sous le bouton ; la même classe
-   dans la modale de gestion des contenus garde sa propre taille. */
-.info-pane-settings .settings-update-status { font-size: var(--fs-sm); }
-
+/* ─── MODALES ────────────────────────────────────────────────────────────────
+   Superposition centrée : Réglages, boîtes d'ajout et de confirmation,
+   formulaire de « À propos ». */
 .settings-close {
   flex: none;
   width: var(--control-h);
@@ -1552,8 +1535,6 @@ html[data-window-mode="shortcuts"] .utility-section + .utility-section {
 .settings-close:disabled { opacity: 0.5; cursor: default; background: transparent; }
 .settings-close svg { width: 18px; height: 18px; }
 
-/* ─── MODALE DE GESTION D'UN CONTENU ─────────────────────────────────────────
-   Superposition centrée, réutilisée pour chaque type (recueils, bibles, …). */
 .content-modal[hidden] { display: none; }
 .content-modal {
   position: fixed;
@@ -1610,9 +1591,76 @@ html[data-window-mode="shortcuts"] .utility-section + .utility-section {
   flex: 1;
   font-size: var(--fs-sm);
 }
-/* Le pied de la modale des contenus ne porte que le message d'état : sans
-   message, il disparaît. */
-#contentModal .content-modal-foot:has(#contentStatus:empty) { display: none; }
+
+/* ─── RÉGLAGES ───────────────────────────────────────────────────────────────
+   Deux colonnes : les rubriques sur le fond de la sidebar, puis le volet de la
+   rubrique active. */
+.settings-modal .content-modal-dialog {
+  flex-direction: row;
+  width: min(840px, 92vw);
+  height: min(560px, 86vh);
+  overflow: hidden;
+  outline: none; /* reçoit le focus à l'ouverture, sans être un contrôle */
+}
+.settings-nav {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  width: 200px;
+  padding: 0 var(--sp-2) var(--sp-2);
+  background: var(--sidebar);
+  border-right: 1px solid var(--line);
+}
+/* Même hauteur que l'en-tête du volet : les deux titres sont alignés. */
+.settings-nav-title {
+  display: flex;
+  align-items: center;
+  min-height: calc(var(--control-h) + 2 * var(--sp-3));
+  padding: 0 var(--row-inset);
+}
+/* La rangée de .content-item. L'active porte le fond de survol et une graisse
+   plus forte, sans vert : il dit ce qui est projeté. */
+.settings-nav-item {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  min-height: var(--segmented-track-h);
+  padding: 0 var(--row-inset);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font-family: inherit;
+  font-size: var(--fs-md);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s;
+}
+.settings-nav-item:hover,
+.settings-nav-item.active { background: var(--row-hover); }
+.settings-nav-item.active { font-weight: 600; }
+.settings-nav-sep {
+  flex: none;
+  height: 1px;
+  margin: var(--sp-2) var(--row-inset);
+  background: var(--line);
+}
+.settings-pane {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+}
+/* Le pied ne porte que le message d'état des contenus : sans message, il
+   disparaît. */
+.settings-pane .content-modal-foot:has(#contentStatus:empty) { display: none; }
+/* Fenêtre proche de sa largeur minimale (500px) : les contrôles passent sous
+   leur libellé au lieu de déborder du volet. */
+@media (max-width: 640px) {
+  .settings-nav { width: 140px; }
+  .settings-pane :is(.settings-row, .content-mgr-item) { flex-wrap: wrap; }
+}
 
 .settings-row {
   display: flex;
@@ -1624,9 +1672,6 @@ html[data-window-mode="shortcuts"] .utility-section + .utility-section {
   border-top: 1px solid var(--line);
 }
 .settings-row:first-of-type { border-top: none; }
-/* La row qui suit un en-tête de section : pas de border-top, sinon il double
-   le border-bottom de l'en-tête. */
-.info-h + .settings-row { border-top: none; }
 
 .settings-row-label { font-size: var(--fs-md); color: var(--ink); }
 .settings-row-desc { font-size: var(--fs-sm); color: var(--mute-2); margin-top: var(--sp-1); }
@@ -1658,19 +1703,7 @@ html[data-window-mode="shortcuts"] .utility-section + .utility-section {
 }
 
 /* Les actions des Réglages se passent de picto : leur libellé suffit. */
-html[data-window-mode="settings"] :is(.settings-row, .content-modal) .hdr-btn svg { display: none; }
-
-.settings-update-control {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: var(--sp-2);
-}
-.settings-update-control .settings-update-status {
-  margin-top: 0;
-  max-width: none;
-  text-align: right;
-}
+.settings-modal .hdr-btn svg { display: none; }
 
 .settings-update-status {
   font-size: var(--fs-md);
@@ -1681,6 +1714,14 @@ html[data-window-mode="settings"] :is(.settings-row, .content-modal) .hdr-btn sv
 .settings-update-status.ok { color: var(--live-text); }
 .settings-update-status.error { color: var(--danger); }
 .settings-update-status.available { color: var(--accent); font-weight: 600; }
+/* Ligne « Mises à jour » : l'état suit la version dans la description, et le
+   bouton reste seul à droite, centré comme les autres contrôles. */
+.settings-row-desc .settings-update-status {
+  margin: 0;
+  min-height: 0;
+  font-size: inherit;
+}
+.settings-version:has(+ .settings-update-status:not(:empty))::after { content: " - "; }
 
 /* Indicateur textuel de synchronisation des recueils. Le texte secondaire et
    la gouttière basse reprennent les standards de la sidebar ; la liste fournit
@@ -1717,7 +1758,7 @@ html[data-window-mode="settings"] :is(.settings-row, .content-modal) .hdr-btn sv
   padding-bottom: var(--sync-status-h);
 }
 
-/* Gestion des contenus (liste dans la modale dédiée). */
+/* Gestion des contenus (volet des Réglages). */
 .content-mgr-list { list-style: none; margin: 0; padding: 0; }
 .content-mgr-item {
   display: flex;
@@ -1740,10 +1781,10 @@ html[data-window-mode="settings"] :is(.settings-row, .content-modal) .hdr-btn sv
 .content-mgr-book { display: grid; gap: var(--sp-1); min-width: 0; }
 .content-mgr-date { font-size: var(--fs-sm); color: var(--mute-2); }
 /* Deux sections : contenus fournis avec Verso, puis ceux de l'utilisateur. Le
-   filet qui les sépare sort de la gouttière du corps pour traverser la modale,
+   filet qui les sépare sort de la gouttière du corps pour traverser le volet,
    comme sous l'en-tête et au-dessus du pied. */
-#contentModalList .info-h { margin-top: var(--sp-2); }
-#contentModalList .content-mgr-yours {
+#settingsContentList .info-h { margin-top: var(--sp-2); }
+#settingsContentList .content-mgr-yours {
   margin: var(--sp-3) calc(-1 * var(--sp-3)) var(--sp-2);
   padding: var(--sp-4) calc(2 * var(--sp-3)) 0;
   border-top: 1px solid var(--line);
@@ -1761,8 +1802,8 @@ html[data-window-mode="settings"] :is(.settings-row, .content-modal) .hdr-btn sv
   padding: var(--sp-2) var(--sp-3);
   border-top: 1px solid var(--line);
 }
-#contentModalList[data-empty] .content-mgr-list:last-child .content-mgr-empty { padding-bottom: var(--sp-3); }
-#contentModalList[data-empty] + .content-mgr-add {
+#settingsContentList[data-empty] .content-mgr-list:last-child .content-mgr-empty { padding-bottom: var(--sp-3); }
+#settingsContentList[data-empty] + .content-mgr-add {
   justify-content: center;
   min-height: 0;
   padding-top: 0;
@@ -1772,8 +1813,8 @@ html[data-window-mode="settings"] :is(.settings-row, .content-modal) .hdr-btn sv
 /* Le display de .hdr-btn l'emporte sur l'attribut [hidden] : on le rétablit. */
 .content-modal .hdr-btn[hidden] { display: none; }
 
-/* Import OpenLyrics : petite boîte à hauteur de contenu, superposée à la
-   modale « Recueils ». */
+/* Import OpenLyrics : petite boîte à hauteur de contenu, superposée aux
+   Réglages. */
 .content-modal-dialog.content-modal-dialog-fit { height: auto; }
 .ol-body { padding: var(--sp-4) var(--sp-5); }
 .ol-pick { display: flex; align-items: center; gap: var(--sp-3); margin-bottom: var(--sp-4); min-width: 0; }
@@ -1970,7 +2011,7 @@ html[data-window-mode="settings"] :is(.settings-row, .content-modal) .hdr-btn sv
 }
 
 /* Focus clavier commun à tous les contrôles interactifs. */
-:where(.tab, .hdr-btn, .settings-select, .filter-btn, .settings-close,
+:where(.tab, .hdr-btn, .settings-select, .filter-btn, .settings-close, .settings-nav-item,
   .screen-modal__item, .about-update-link, .empty-state-update,
   .fb-tile-add, .fb-tile-remove):focus-visible {
   outline: 2px solid var(--accent);

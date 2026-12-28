@@ -53,7 +53,7 @@ Verso is signed and checked by Apple. Later updates are installed from within Ve
 
 ## Updating Verso
 
-At startup, Verso quietly checks for a newer version. When one is available, an **Update available** link appears in the main window, below the empty-state message. It opens **Settings**, where the button in the **Updates** section installs the new version and restarts Verso; the update status is shown below that button.
+At startup, Verso quietly checks for a newer version. When one is available, an **Update available** link appears in the main window, below the empty-state message. It opens **Settings**, where the **Install and restart** button on the **Updates** row installs the new version and restarts Verso; the update status is shown on that row, next to the version number.
 
 You can also run the check yourself from that section.
 
@@ -61,7 +61,7 @@ You can also run the check yourself from that section.
 
 ## Your songs, Bibles and documents
 
-Verso keeps everything in a folder named **`Verso`**, inside your account's application data. You don't need to know where it is: in **Settings** (`⌘,` on macOS, `Ctrl+,` elsewhere), under **Content**, click **Open** next to "Verso folder".
+Verso keeps everything in a folder named **`Verso`**, inside your account's application data. You don't need to know where it is: in **Settings** (`⌘,` on macOS, `Ctrl+,` elsewhere), under **General**, click **Open in Finder** (or **Open in Explorer** on Windows) next to "Verso folder".
 
 It contains four folders:
 
@@ -84,7 +84,7 @@ Verso comes with free content, ready to use:
 These collections and Bibles are the same for everyone and cannot be edited or deleted. Verso keeps them up to date by itself: when it starts, it downloads the published corrections from GitHub, without asking you anything and without sending any information about you or your content. Without an Internet connection, it keeps the version already installed. If you had edited one of these collections with an earlier version of Verso, the version included with Verso replaces yours.
 
 - **A mistake in a song?** Open it and click **Report an error**: the correction will benefit everyone.
-- **Not using some of it?** Untick **Show** in **Settings → Content → Songbooks** (or **Bibles**) **→ Manage**: it disappears from the search and from the choice of translations. Tick the box again to bring it back.
+- **Not using some of it?** Untick **Show** in **Settings → Songbooks** (or **Bibles**): it disappears from the search and from the choice of translations. Tick the box again to bring it back.
 
 Your own collections and Bibles are never changed by these updates. On the first installation, Verso also adds two projection images if no compatible image is present yet; you can delete them. Bibles already present are recognized by their internal code, even if the file is not named `bible-<code>.json`.
 
@@ -138,15 +138,15 @@ Keyboard shortcuts let you switch tabs, search and project without the mouse. Th
 
 ### Settings
 
-Open Settings from **Verso → Settings…** (`⌘,`) on macOS, **File → Settings…** (`Ctrl+,`) on Windows, or the **Help** menu on Linux. They open in a separate window with five sections:
+Open Settings from **Verso → Settings…** (`⌘,`) on macOS, **File → Settings…** (`Ctrl+,`) on Windows, or the **Help** menu on Linux. They open on top of the main window, with their sections on the left:
 
-- **Projection**: the screen used for projection, chosen from the drop-down menu. The choice is remembered, even while the screen is unplugged: Verso uses another screen in the meantime, then returns to the chosen one once it is plugged back in and you click **Project**. You can also choose the layout of songs and verses: **Text alignment** (left or centered) applies to the reference, the text and the credit; **Vertical text position** (top or middle) places the text in the space below the reference. The change shows immediately on the projector and in the preview.
-- **Appearance**: a light or dark theme, chosen separately for the operator (main window, Settings, Shortcuts and About) and for the projection. The dark projection theme shows songs and verses in white on black, in the projection window as well as in its preview; PDFs and images keep their own colors, on a black background. A change applies immediately, even while projecting.
-- **Content**: for each category (collections, Bibles, PDFs, images), **Manage** opens the list of items: you can **Delete** them, and add more with the button below the list (**Add a songbook…**, **Add a Bible…**, **Add PDFs…** or **Add images…**). You can also **Edit** the name and code of your own collections and Bibles. Each of your collections shows the date it was added. The collections and Bibles [included with Verso](#content-included-with-verso) have their own section, with the date they were last updated on your computer; you can only choose whether to **Show** them. Collections and Bibles are added and exported in Verso format (`.vsongs` and `.vbible` files), collections can also be imported and exported in OpenLyrics format, and Bibles in Zefania XML format (see below). You can also open the Verso folder.
-- **Language**: the interface language.
-- **Updates**: the update status, the manual check and the installation of a new version.
+- **General**: the interface language; the light or dark theme of the operator (main window, Shortcuts and About); access to the Verso folder; and updates, with the installed version, the manual check and the installation of a new version.
+- **Projection**: the screen used for projection, chosen from the drop-down menu. The choice is remembered, even while the screen is unplugged: Verso uses another screen in the meantime, then returns to the chosen one once it is plugged back in and you click **Project**. You can also choose the layout of songs and verses: **Text alignment** (left or centered) applies to the reference, the text and the credit; **Vertical text position** (top or middle) places the text in the space below the reference. The light or dark **Projection theme** is chosen separately from the operator's: the dark theme shows songs and verses in white on black; PDFs and images keep their own colors, on a black background. These changes show immediately on the projector and in the preview, even while projecting.
+- **Songbooks**, **Bibles**, **PDF** and **Images**: each section shows the list of your items: you can **Delete** them, and add more with the button below the list (**Add a songbook…**, **Add a Bible…**, **Add PDFs…** or **Add images…**). You can also **Edit** the name and code of your own collections and Bibles. Each of your collections shows the date it was added. The collections and Bibles [included with Verso](#content-included-with-verso) have their own section, with the date they were last updated on your computer; you can only choose whether to **Show** them. Collections and Bibles are added and exported in Verso format (`.vsongs` and `.vbible` files), collections can also be imported and exported in OpenLyrics format, and Bibles in Zefania XML format (see below).
 
-The **Settings**, **Keyboard Shortcuts** and **About Verso** windows close with their close button or `Cmd/Ctrl W`; their dialogs close with **Esc**. They stay ready in the background, so they reopen instantly.
+Settings close with their close button, with **Esc** or with a click outside. While they are open, the projection stays as it is: the main window's shortcuts, including `Cmd/Ctrl P` and `Cmd/Ctrl M`, have no effect.
+
+The **Keyboard Shortcuts** and **About Verso** windows close with their close button or `Cmd/Ctrl W`; their dialogs close with **Esc**. They stay ready in the background, so they reopen instantly.
 
 The **About Verso** window (**Help** menu, and **Verso** menu on macOS) shows the version, author and contact details, and also lets you check for and install updates.
 
@@ -156,7 +156,7 @@ Menus follow the language chosen in Settings.
 
 ### Adding, editing and exporting songbooks and Bibles
 
-Everything is done in **Settings → Content → Songbooks → Manage** (or **Bibles → Manage**).
+Everything is done in **Settings → Songbooks** (or **Bibles**).
 
 **Adding**: below the list of your collections or your Bibles, **Add a songbook…** or **Add a Bible…** opens the **Add a songbook** or **Add a Bible** window, which adds one songbook or one Bible at a time. Click **Choose files…** (**Choose a file…** for a Bible); the accepted formats are listed just below.
 
@@ -180,7 +180,7 @@ Only import Bibles that are in the public domain or whose license allows project
 
 ### OpenLyrics import and export
 
-[OpenLyrics](https://docs.openlyrics.org) is an open XML format for songs (one `.xml` file per song), used by OpenLP among others. Verso keeps its own format (see [Verso format](#verso-format)) and uses OpenLyrics only to exchange songs. Both actions are in **Settings → Content → Songbooks → Manage**.
+[OpenLyrics](https://docs.openlyrics.org) is an open XML format for songs (one `.xml` file per song), used by OpenLP among others. Verso keeps its own format (see [Verso format](#verso-format)) and uses OpenLyrics only to exchange songs. Both actions are in **Settings → Songbooks**.
 
 - **Import**: **Add a songbook…** opens the **Add a songbook** window. Click **Choose files…** (the accepted formats are listed just below it) and select the collection's `.xml` files (several at once) or a `.zip` archive containing them (subfolders included), then fill in the **Name** and **Code** of the new collection, which appear once the files are chosen. With a single file, its name without the extension is suggested as the **Name** (`Songs-ALF.zip` gives `Songs-ALF`); a name you typed yourself is kept if you choose other files. **Add** stays disabled until files are chosen and both fields are filled, and while a collection already uses this name or this code. Import always creates a new collection; it never adds songs to an existing one. The result is shown at the bottom of the window ("128 songs added."), with the number of ignored files (unreadable XML, or not an OpenLyrics song).
 - **Export**: **Export**, on a collection's row, then **OpenLyrics (.zip)** opens the save dialog. Verso writes a `.zip` archive with one OpenLyrics file per song, whatever the number of songs.
@@ -205,7 +205,7 @@ This section is for people comfortable with JSON files or code. You do **not** n
 
 ### Verso format
 
-Collections and Bibles are exchanged in Verso format: one `.vsongs` file per collection, one `.vbible` file per translation. **Add a songbook…** and **Add a Bible…**, in **Settings → Content → Manage**, accept these files, and **Export**, on a collection's or a Bible's row, then **Verso (.vsongs)** or **Verso (.vbible)**, writes one. **Export** opens a menu of the two available formats, each with its use; Escape or a click elsewhere closes it without exporting. The file holds the JSON described in the next two sections, preceded by two fields:
+Collections and Bibles are exchanged in Verso format: one `.vsongs` file per collection, one `.vbible` file per translation. **Add a songbook…** and **Add a Bible…**, in the **Songbooks** and **Bibles** sections of Settings, accept these files, and **Export**, on a collection's or a Bible's row, then **Verso (.vsongs)** or **Verso (.vbible)**, writes one. **Export** opens a menu of the two available formats, each with its use; Escape or a click elsewhere closes it without exporting. The file holds the JSON described in the next two sections, preceded by two fields:
 
 - `format`: `verso-songbook` for a collection, `verso-bible` for a Bible. Verso refuses a collection added as a Bible, and the other way around.
 - `format_version`: the format version, `1` for now. Verso refuses a file from a newer version than its own.
@@ -242,7 +242,7 @@ The file holds the collection's code and name, then the list of songs:
 
 - `songbook_code`: the collection code; the file name is derived from it.
 - `songbook_name`: the collection name.
-- `songbook_added_at`: the date and time the collection was added to Verso (RFC 3339, UTC), shown under its name in **Settings → Content → Songbooks**. Verso fills it in by itself when a collection is added or imported, and the first time an older collection without it is listed (it then takes the file's current date).
+- `songbook_added_at`: the date and time the collection was added to Verso (RFC 3339, UTC), shown under its name in **Settings → Songbooks**. Verso fills it in by itself when a collection is added or imported, and the first time an older collection without it is listed (it then takes the file's current date).
 - `songs`: the list of songs. Each song has:
   - `title`: the title, shown and used for search.
   - `author`: the author, or `null` if unknown. Shown at the bottom of the projection while a verse of the song is on screen, followed by `copyright` when present.
@@ -302,7 +302,7 @@ A translation is a `bible-<code>.json` file kept in `bibles`. `<code>` is the tr
 
 #### Importing a Zefania XML Bible
 
-Zefania XML is the most common Bible exchange format among free presentation programs (OpenLP, FreeShow, Quelea). Verso accepts it when adding a Bible and converts it to `bible-<code>.json`: in **Settings → Content → Bibles → Manage**, the **Add a Bible…** button, below the list, opens the **Add a Bible** window. Click **Choose a file…** (the accepted formats are listed just below it) and pick one Zefania `.xml` file: one Bible per import. `.zip` archives are not accepted. The format is recognised from the file content, not its name: some files sold as "OpenSong" are actually Zefania.
+Zefania XML is the most common Bible exchange format among free presentation programs (OpenLP, FreeShow, Quelea). Verso accepts it when adding a Bible and converts it to `bible-<code>.json`: in **Settings → Bibles**, the **Add a Bible…** button, below the list, opens the **Add a Bible** window. Click **Choose a file…** (the accepted formats are listed just below it) and pick one Zefania `.xml` file: one Bible per import. `.zip` archives are not accepted. The format is recognised from the file content, not its name: some files sold as "OpenSong" are actually Zefania.
 
 Once the file is read, the **Name** and **Code** fields appear. Enter the translation's **Name** and its **Code** (for example a three-letter code such as `OST`), with the same rules as the OpenLyrics import: the name is prefilled from `<title>` (else the `biblename` attribute) and the code from `<identifier>` when it contains at least one unaccented letter or digit, otherwise the field stays empty. **Add** stays disabled while a field is empty, while the code has no unaccented letter or digit, or while a Bible already uses this name or this code: the import never replaces an existing translation. Once the Bible is added, the window closes and "1 Bible added." is shown at the bottom of the "Bibles" window.
 
@@ -323,7 +323,7 @@ Once the file is read, the **Name** and **Code** fields appear. Enter the transl
 
 #### Exporting a Bible in Zefania XML format
 
-In **Settings → Content → Bibles → Manage**, **Export**, on a Bible's row, then **Zefania XML (.xml)** opens the save dialog. Verso writes a single `.xml` file (zef2005) for the whole Bible, readable by other presentation programs: `<title>` holds the name, `<identifier>` the code and `<rights>` the `bible_copyright` notice when there is one. Each book gets the `bnumber` of its name in the French or English list of the 66 books, otherwise its position in the Bible. `<language>` (`FRE` or `ENG`) is only written when every book uses the names of one of these two lists. Empty verses are left out. A Bible whose books use these names is imported back into Verso unchanged.
+In **Settings → Bibles**, **Export**, on a Bible's row, then **Zefania XML (.xml)** opens the save dialog. Verso writes a single `.xml` file (zef2005) for the whole Bible, readable by other presentation programs: `<title>` holds the name, `<identifier>` the code and `<rights>` the `bible_copyright` notice when there is one. Each book gets the `bnumber` of its name in the French or English list of the 66 books, otherwise its position in the Bible. `<language>` (`FRE` or `ENG`) is only written when every book uses the names of one of these two lists. Empty verses are left out. A Bible whose books use these names is imported back into Verso unchanged.
 
 **Rights**: many Bibles circulate as Zefania files without permission to distribute them. Only import translations that are in the public domain or whose license allows your use (including projection in church), and check the notice carried into `bible_copyright`.
 
@@ -373,9 +373,12 @@ The website user guide (https://verso.akurba.com/guide.html) is the part of this
 src/                       frontend (HTML/JS, no build step)
   operator.html            operator window
   projection.html          projection window
-  utility.html             Settings, Shortcuts and About windows
+  utility.html             Shortcuts and About windows
   assets/js/               operator logic, rendering, data access
   assets/js/theme.js       light and dark themes (operator, projection)
+  assets/js/settings.js    Settings (modal of the operator window)
+  assets/js/modals.js      modal stack: focus, Esc, click outside
+  assets/js/updates.js     update check and installation
   assets/js/utility.js     lightweight utility-window logic
   assets/js/i18n.js        interface translations (English/French)
   vendor/pdfjs/            pdf.js bundled locally

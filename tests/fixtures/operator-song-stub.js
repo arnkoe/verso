@@ -1,6 +1,8 @@
-// API Tauri simulée pour operator-song.html et operator-browse.html (cette
-// dernière pose window.__fixtureBrowse) : données déterministes,
-// aucun accès fichier. Appels notés dans window.__fixtureCalls.
+// API Tauri simulée pour operator-song.html, operator-browse.html (qui pose
+// window.__fixtureBrowse), operator-settings.html (complétée par
+// settings-stub.js) et utility.html : données déterministes, aucun accès fichier.
+// Appels notés dans window.__fixtureCalls. `?update=1.2.3` simule une mise à jour
+// disponible, `?update=fail` une vérification impossible.
 (() => {
   const lang = new URLSearchParams(location.search).get('lang');
   if (lang) try { localStorage.setItem('verso.lang', lang); } catch (_) {}
@@ -40,17 +42,23 @@
   window.__fixtureCalls = calls;
   window.__fixtureHide = (file, visible) => {
     if (visible) hidden.delete(file); else hidden.add(file);
-    return emit('content-changed', { kind: file.startsWith('bible-') ? 'bibles' : 'songbooks', renamed: null });
+    applyContentChange(file.startsWith('bible-') ? 'bibles' : 'songbooks');
   };
-  // Simule « Modifier » des Réglages. Les identifiants de session des chants
+  // Simule « Modifier » des Réglages (sans prévenir la page : __fixtureRenameCode). Les identifiants de session des chants
   // changent aussi, comme après une relecture des recueils.
-  window.__fixtureRename = (kind, from, name, to) => {
-    Object.assign((kind === 'bibles' ? bibles : songbooks).find(c => c.code === from), { code: to, name });
+  window.__fixtureRenameCode = (kind, from, name, to) => {
+    const item = (kind === 'bibles' ? bibles : songbooks).find(c => c.code === from);
+    if (item) Object.assign(item, { code: to, name });
     if (kind === 'songbooks') {
       for (const s of songs) { s.id += 1000; if (s.songbook_code === from) s.songbook_code = to; }
     }
-    return emit('content-changed', { kind, renamed: { from, to } });
   };
+  window.__fixtureRename = (kind, from, name, to) => {
+    window.__fixtureRenameCode(kind, from, name, to);
+    applyContentChange(kind, { from, to });
+  };
+  // « Signaler une erreur » : référence en attente, lue par « À propos ».
+  window.__fixtureSongFeedback = null;
 
   const handlers = {
     list_songs: () => songs.filter(s => !hidden.has(s.file)).map(s => ({
@@ -86,7 +94,15 @@
     is_projection_open: () => projectionOpen,
     sync_status: () => false,
     update_library: () => [],
+    app_version: () => '0.7.0',
+    take_song_feedback() {
+      const reference = window.__fixtureSongFeedback;
+      window.__fixtureSongFeedback = null;
+      return reference;
+    },
   };
+  window.__fixtureHandlers = handlers;
+  window.__fixtureUpdate = new URLSearchParams(location.search).get('update');
 
   window.__TAURI__ = {
     core: {
@@ -103,7 +119,13 @@
     dialog: { open: async () => null },
     window: { getCurrentWindow: () => ({ isVisible: async () => true, onDragDropEvent: async () => () => {} }) },
     webview: { getCurrentWebview: () => ({ onDragDropEvent: async () => () => {} }) },
-    updater: { check: async () => null },
+    updater: {
+      async check() {
+        const version = window.__fixtureUpdate;
+        if (version === 'fail') throw 'Hors ligne';
+        return version ? { available: true, version, downloadAndInstall: async () => { throw 'Simulée'; } } : null;
+      },
+    },
     process: { relaunch: async () => {} },
   };
 })();

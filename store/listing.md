@@ -94,7 +94,7 @@ PENDANT LE CULTE
 Projeter (Ctrl+P) ouvre la fenêtre de projection sur l'écran choisi dans les Réglages. Masquer (Ctrl+M) remplace aussitôt la projection par un écran blanc ; Ctrl+P réaffiche le dernier contenu. Au prochain lancement, Verso reprend ce qui était projeté.
 
 VOS CONTENUS
-Verso est fourni avec deux recueils de chants (Reflets 4 et Hymnes et Cantiques (révisés)), trois traductions de la Bible (Darby, Darby révisée et Louis Segond 1910) et deux images de projection. Ajoutez vos propres recueils, Bibles, PDF et images, et masquez les recueils et Bibles fournis avec Verso dont vous ne vous servez pas : tout se gère depuis les Réglages, rubrique Contenus.
+Verso est fourni avec deux recueils de chants (Reflets 4 et Hymnes et Cantiques (révisés)), trois traductions de la Bible (Darby, Darby révisée et Louis Segond 1910) et deux images de projection. Ajoutez vos propres recueils, Bibles, PDF et images, et masquez les recueils et Bibles fournis avec Verso dont vous ne vous servez pas : tout se gère depuis les Réglages.
 
 Les recueils s'importent et s'exportent au format OpenLyrics, et les Bibles au format Zefania XML : deux formats ouverts répandus parmi les logiciels de projection. Pour transmettre un recueil ou une Bible à une autre église qui utilise Verso, exportez-le au format Verso (fichier .vsongs ou .vbible).
 
@@ -199,7 +199,7 @@ DURING THE SERVICE
 Project (Ctrl+P) opens the projection window on the screen chosen in Settings. Hide (Ctrl+M) instantly replaces the projection with a white screen; Ctrl+P brings back the last content. Next time you open Verso, it brings back what was being projected.
 
 YOUR CONTENT
-Verso comes with two French songbooks (Reflets 4 and Hymnes et Cantiques (révisés)), three French Bible translations (Darby, Darby révisée and Louis Segond 1910) and two projection images. Add your own songbooks, Bibles, PDFs and images, in any language, and hide the songbooks and Bibles included with Verso that you don't use: it is all managed from Settings, under Content.
+Verso comes with two French songbooks (Reflets 4 and Hymnes et Cantiques (révisés)), three French Bible translations (Darby, Darby révisée and Louis Segond 1910) and two projection images. Add your own songbooks, Bibles, PDFs and images, in any language, and hide the songbooks and Bibles included with Verso that you don't use: it is all managed from Settings.
 
 Songbooks are imported and exported in OpenLyrics format and Bibles in Zefania XML, two open formats widely used by presentation software. To pass a songbook or a Bible on to another church that uses Verso, export it as a Verso file (.vsongs or .vbible).
 

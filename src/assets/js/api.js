@@ -59,9 +59,9 @@ async function apiListImages() {
   return await invoke('list_images');
 }
 
-// ─── GESTION DES CONTENUS (modale Paramètres) ─────────────────────────────────
+// ─── GESTION DES CONTENUS (Réglages) ─────────────────────────────────────────
 
-/** Liste les contenus d'un type pour la modale : [{filename, label}]. */
+/** Liste les contenus d'un type : [{filename, label}]. */
 async function apiListContent(kind) {
   return await invoke('list_content', { kind });
 }
@@ -231,11 +231,6 @@ async function apiSetMenuLanguage(lang) {
 /** Prépare une fenêtre utilitaire masquée sans charger l'interface opérateur. */
 async function apiWarmAuxiliaryWindow(mode) {
   return await invoke('warm_auxiliary_window', { mode });
-}
-
-/** Affiche une fenêtre utilitaire depuis une action de l'interface. */
-async function apiShowAuxiliaryWindow(mode) {
-  return await invoke('show_auxiliary_window', { mode });
 }
 
 /** Ouvre le formulaire de signalement de « À propos », prérempli avec `reference`. */
