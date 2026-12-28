@@ -140,17 +140,17 @@ Keyboard shortcuts let you switch tabs, search and project without the mouse. Th
 
 Open Settings from **Verso → Settings…** (`⌘,`) on macOS, **File → Settings…** (`Ctrl+,`) on Windows, or the **Help** menu on Linux. They open on top of the main window, with their sections on the left:
 
-- **General**: the interface language; the light or dark theme of the operator (main window, Shortcuts and About); access to the Verso folder; and updates, with the installed version, the manual check and the installation of a new version.
+- **General**: the interface language; the light or dark theme of the operator (main window and Shortcuts); access to the Verso folder; and updates, with the installed version, the manual check and the installation of a new version.
 - **Projection**: the screen used for projection, chosen from the drop-down menu. The choice is remembered, even while the screen is unplugged: Verso uses another screen in the meantime, then returns to the chosen one once it is plugged back in and you click **Project**. You can also choose the layout of songs and verses: **Text alignment** (left or centered) applies to the reference, the text and the credit; **Vertical text position** (top or middle) places the text in the space below the reference. The light or dark **Projection theme** is chosen separately from the operator's: the dark theme shows songs and verses in white on black; PDFs and images keep their own colors, on a black background. These changes show immediately on the projector and in the preview, even while projecting.
 - **Songbooks**, **Bibles**, **PDF** and **Images**: each section shows the list of your items: you can **Delete** them, and add more with the button below the list (**Add a songbook…**, **Add a Bible…**, **Add PDFs…** or **Add images…**). You can also **Edit** the name and code of your own collections and Bibles. Each of your collections shows the date it was added. The collections and Bibles [included with Verso](#content-included-with-verso) have their own section, with the date they were last updated on your computer; you can only choose whether to **Show** them. Collections and Bibles are added and exported in Verso format (`.vsongs` and `.vbible` files), collections can also be imported and exported in OpenLyrics format, and Bibles in Zefania XML format (see below).
 
 Settings close with their close button, with **Esc** or with a click outside. While they are open, the projection stays as it is: the main window's shortcuts, including `Cmd/Ctrl P` and `Cmd/Ctrl M`, have no effect.
 
-The **Keyboard Shortcuts** and **About Verso** windows close with their close button or `Cmd/Ctrl W`; their dialogs close with **Esc**. They stay ready in the background, so they reopen instantly.
+The **Keyboard Shortcuts** window closes with its close button or `Cmd/Ctrl W`. It stays ready in the background, so it reopens instantly.
 
-The **About Verso** window (**Help** menu, and **Verso** menu on macOS) shows the version, author and contact details, and also lets you check for and install updates.
+**About Verso** (**Help** menu, and **Verso** menu on macOS) opens on top of the main window, like Settings, and closes the same way. It shows the version, author and contact details, and also lets you check for and install updates.
 
-To report a bug or suggest an improvement, use the **Report a problem** and **Suggest an idea** links in the **About Verso** window. They open a short form: describe the problem or the idea, optionally add your e-mail address (to get a reply) and up to 5 files, then click **Send** (or press `Cmd/Ctrl Enter`). Files are added with **Attach files…**, by dropping them on the form, or by pasting a screenshot you copied (`Cmd Ctrl Shift 4` on Mac, `Win Shift S` on Windows); click a file's cross to remove it. Accepted: screenshots (PNG, JPEG, WebP), PDF, text, XML, JSON, Verso files (`.vsongs`, `.vbible`) and ZIP, 10 MB per file and 20 MB in all; large screenshots are reduced before sending. The message reaches the author by e-mail with the attached files, the Verso version and the system name; nothing else is sent. An Internet connection is required.
+To report a bug or suggest an improvement, use the **Report a problem** and **Suggest an idea** links in **About Verso**. They open a short form: describe the problem or the idea, optionally add your e-mail address (to get a reply) and up to 5 files, then click **Send** (or press `Cmd/Ctrl Enter`). Files are added with **Attach files…**, by dropping them on the form, or by pasting a screenshot you copied (`Cmd Ctrl Shift 4` on Mac, `Win Shift S` on Windows); click a file's cross to remove it. Once you have started a message, a click outside no longer closes the form: use its close button, **Cancel** or **Esc**. Accepted: screenshots (PNG, JPEG, WebP), PDF, text, XML, JSON, Verso files (`.vsongs`, `.vbible`) and ZIP, 10 MB per file and 20 MB in all; large screenshots are reduced before sending. The message reaches the author by e-mail with the attached files, the Verso version and the system name; nothing else is sent. An Internet connection is required.
 
 Menus follow the language chosen in Settings.
 
@@ -373,10 +373,11 @@ The website user guide (https://verso.akurba.com/guide.html) is the part of this
 src/                       frontend (HTML/JS, no build step)
   operator.html            operator window
   projection.html          projection window
-  utility.html             Shortcuts and About windows
+  utility.html             Shortcuts window
   assets/js/               operator logic, rendering, data access
   assets/js/theme.js       light and dark themes (operator, projection)
   assets/js/settings.js    Settings (modal of the operator window)
+  assets/js/about.js       About Verso and the report form (modals)
   assets/js/modals.js      modal stack: focus, Esc, click outside
   assets/js/updates.js     update check and installation
   assets/js/utility.js     lightweight utility-window logic

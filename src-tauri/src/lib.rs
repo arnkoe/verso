@@ -20,13 +20,6 @@ use bible_search::BibleSearchResult;
 use lang::msg;
 use storage::{AppState, Song, SongSummary, Verse};
 
-#[derive(Default)]
-struct UiState {
-    /// Référence du chant à signaler, en attente de lecture par la fenêtre
-    /// « À propos » (voir `open_song_feedback`).
-    song_feedback: std::sync::Mutex<Option<String>>,
-}
-
 // ─── CHANTS ─────────────────────────────────────────────────────────────────
 
 #[tauri::command]
@@ -395,7 +388,7 @@ async fn sync_push(app: AppHandle) -> Result<sync::SyncOutcome, String> {
 /// en clair, `--bg` de `operator.css` en sombre.
 const OPERATOR_LIGHT_BG: Color = Color(0xf8, 0xf9, 0xfb, 0xff);
 const OPERATOR_DARK_BG: Color = Color(0x14, 0x17, 0x1b, 0xff);
-/// Fond des fenêtres utilitaires en sombre (`--sidebar`).
+/// Fond de la fenêtre Raccourcis en sombre (`--sidebar`).
 const UTILITY_DARK_BG: Color = Color(0x1b, 0x1f, 0x24, 0xff);
 
 /// Réglages choisis par l'utilisateur (`settings.json`).
@@ -986,100 +979,32 @@ fn build_app_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     )
 }
 
-#[derive(Clone, Copy)]
-enum AuxiliaryKind {
-    Shortcuts,
-    About,
-}
-
-impl AuxiliaryKind {
-    fn from_mode(mode: &str) -> Option<Self> {
-        match mode {
-            "shortcuts" => Some(Self::Shortcuts),
-            "about" => Some(Self::About),
-            _ => None,
-        }
-    }
-
-    fn mode(self) -> &'static str {
-        match self {
-            Self::Shortcuts => "shortcuts",
-            Self::About => "about",
-        }
-    }
-}
-
-struct AuxiliarySpec {
-    title: &'static str,
-    width: f64,
-    height: f64,
-    min_width: f64,
-    min_height: f64,
-    resizable: bool,
-}
-
-fn auxiliary_spec(kind: AuxiliaryKind, french: bool) -> AuxiliarySpec {
-    match kind {
-        AuxiliaryKind::Shortcuts => AuxiliarySpec {
-            title: if french {
-                "Raccourcis clavier"
-            } else {
-                "Keyboard Shortcuts"
-            },
-            width: 620.0,
-            height: 720.0,
-            min_width: 540.0,
-            min_height: 480.0,
-            resizable: true,
-        },
-        AuxiliaryKind::About => AuxiliarySpec {
-            title: if french {
-                "À propos de Verso"
-            } else {
-                "About Verso"
-            },
-            width: 440.0,
-            height: 420.0,
-            min_width: 440.0,
-            min_height: 420.0,
-            resizable: false,
-        },
-    }
-}
-
-/// Construit au plus une fois chaque fenêtre utilitaire. La page dédiée ne
-/// charge aucun des contenus lourds de l'opérateur.
-fn ensure_auxiliary_window(
+/// Construit au plus une fois la fenêtre Raccourcis. La page dédiée ne charge
+/// aucun des contenus lourds de l'opérateur.
+fn ensure_shortcuts_window(
     app: &AppHandle,
-    kind: AuxiliaryKind,
     visible: bool,
 ) -> tauri::Result<tauri::WebviewWindow> {
-    let label = kind.mode();
-    if let Some(window) = app.get_webview_window(label) {
+    if let Some(window) = app.get_webview_window("shortcuts") {
         return Ok(window);
     }
 
-    let french = lang::french();
-    let spec = auxiliary_spec(kind, french);
+    let title = if lang::french() {
+        "Raccourcis clavier"
+    } else {
+        "Keyboard Shortcuts"
+    };
     let builder = WebviewWindowBuilder::new(
         app,
-        label,
-        WebviewUrl::App(format!("utility.html?window={label}").into()),
+        "shortcuts",
+        WebviewUrl::App("utility.html".into()),
     )
-    .title(spec.title)
-    .inner_size(spec.width, spec.height)
-    .min_inner_size(spec.min_width, spec.min_height)
-    .resizable(spec.resizable)
+    .title(title)
+    .inner_size(620.0, 720.0)
+    .min_inner_size(540.0, 480.0)
     .visible(visible)
     .focused(visible)
     .center();
-    // « À propos » : le formulaire de signalement reçoit les fichiers déposés
-    // comme une page web (événements HTML drop), pas via l'événement Tauri.
-    let builder = if matches!(kind, AuxiliaryKind::About) {
-        builder.disable_drag_drop_handler()
-    } else {
-        builder
-    };
     let builder = if is_dark(app, "operator_theme") {
         builder.background_color(UTILITY_DARK_BG)
     } else {
@@ -1088,63 +1013,76 @@ fn ensure_auxiliary_window(
     builder.build()
 }
 
-/// Préchauffe une fenêtre en arrière-plan après le chargement de l'opérateur.
+/// Préchauffe la fenêtre Raccourcis en arrière-plan après le chargement de
+/// l'opérateur.
 #[tauri::command]
-fn warm_auxiliary_window(app: AppHandle, mode: String) -> Result<(), String> {
-    let kind = AuxiliaryKind::from_mode(&mode)
-        .ok_or_else(|| format!("Fenêtre utilitaire inconnue : {mode}"))?;
-
+fn warm_shortcuts_window(app: AppHandle) -> Result<(), String> {
     // Sous Windows, une WebView2 construite invisible puis réaffichée peut
     // rester blanche. On la crée donc seulement au moment où l'utilisateur
     // l'ouvre. Les autres plateformes conservent le préchauffage.
     #[cfg(target_os = "windows")]
     {
-        let _ = (app, kind);
+        let _ = app;
         Ok(())
     }
     #[cfg(not(target_os = "windows"))]
     {
-        ensure_auxiliary_window(&app, kind, false)
+        ensure_shortcuts_window(&app, false)
             .map(|_| ())
             .map_err(|e| e.to_string())
     }
 }
 
-/// Ouvre le formulaire de signalement (fenêtre « À propos ») pour un chant. La
-/// référence attend ici que la fenêtre la demande : créée à l'instant (toujours
-/// le cas sous Windows), elle manquerait un événement émis tout de suite.
-#[tauri::command]
-async fn open_song_feedback(app: AppHandle, reference: String) -> Result<(), String> {
-    *app.state::<UiState>().song_feedback.lock().unwrap() = Some(reference);
-    open_auxiliary_window(&app, AuxiliaryKind::About).map_err(|e| e.to_string())
-}
-
-/// Référence du chant à signaler, rendue une seule fois.
-#[tauri::command]
-fn take_song_feedback(app: AppHandle) -> Option<String> {
-    app.state::<UiState>().song_feedback.lock().unwrap().take()
-}
-
-/// Affiche une instance déjà préchauffée, ou la construit au premier usage si
-/// l'utilisateur ouvre le menu avant la fin du préchauffage.
-fn open_auxiliary_window(app: &AppHandle, kind: AuxiliaryKind) -> tauri::Result<()> {
-    let window = ensure_auxiliary_window(app, kind, true)?;
-    window.emit("utility-opened", kind.mode())?;
+/// Affiche la fenêtre Raccourcis déjà préchauffée, ou la construit au premier
+/// usage si l'utilisateur ouvre le menu avant la fin du préchauffage.
+fn open_shortcuts_window(app: &AppHandle) -> tauri::Result<()> {
+    let window = ensure_shortcuts_window(app, true)?;
+    window.emit("utility-opened", ())?;
     window.show()?;
     window.unminimize()?;
     window.set_focus()?;
     Ok(())
 }
 
-/// Ouvre les Réglages, une modale de la fenêtre opérateur : celle-ci passe au
-/// premier plan et sa page fait le reste (voir settings.js).
-fn open_settings(app: &AppHandle) -> tauri::Result<()> {
+/// Ouvre les Réglages ou À propos, des modales de la fenêtre opérateur : celle-ci
+/// passe au premier plan et sa page, prévenue par `event`, fait le reste (voir
+/// settings.js et about.js).
+fn open_operator_modal(app: &AppHandle, event: &str) -> tauri::Result<()> {
     if let Some(window) = app.get_webview_window("operator") {
-        window.emit("open-settings", ())?;
+        window.emit(event, ())?;
         window.unminimize()?;
         window.set_focus()?;
     }
     Ok(())
+}
+
+/// Extensions acceptées en pièce jointe : celles de `_FEEDBACK_EXTS` (about.js).
+const ATTACHMENT_EXTS: &[&str] = &[
+    "png", "jpg", "jpeg", "webp", "pdf", "txt", "log", "xml", "json", "vsongs", "vbible", "zip",
+];
+/// Au-dessus de la limite d'envoi (10 Mo) : la page réduit les grandes images
+/// après lecture.
+const ATTACHMENT_READ_MAX: u64 = 50 * 1024 * 1024;
+
+/// Contenu d'un fichier déposé sur le formulaire de signalement : la fenêtre
+/// opérateur ne reçoit que le chemin des fichiers déposés. Les erreurs sont des
+/// codes, traduits par la page.
+#[tauri::command]
+async fn read_dropped_file(path: String) -> Result<tauri::ipc::Response, String> {
+    let path = std::path::Path::new(&path);
+    let allowed = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| ATTACHMENT_EXTS.contains(&e.to_lowercase().as_str()));
+    let meta = std::fs::metadata(path).map_err(|_| "unreadable")?;
+    if !allowed || !meta.is_file() {
+        return Err("unreadable".into());
+    }
+    if meta.len() > ATTACHMENT_READ_MAX {
+        return Err("too_large".into());
+    }
+    let bytes = std::fs::read(path).map_err(|_| "unreadable")?;
+    Ok(tauri::ipc::Response::new(bytes))
 }
 
 fn set_predefined_text(
@@ -1354,9 +1292,6 @@ fn set_menu_language(
             .set_title(shortcuts_text)
             .map_err(|e| e.to_string())?;
     }
-    if let Some(window) = app.get_webview_window("about") {
-        window.set_title(about_text).map_err(|e| e.to_string())?;
-    }
 
     app.emit("language-changed", &lang)
         .map_err(|e| e.to_string())?;
@@ -1373,15 +1308,14 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
         .manage(AppState::default())
-        .manage(UiState::default())
         .menu(build_app_menu)
         .on_menu_event(|app, event| {
             if event.id() == MENU_SETTINGS {
-                let _ = open_settings(app);
+                let _ = open_operator_modal(app, "open-settings");
             } else if event.id() == MENU_SHORTCUTS {
-                let _ = open_auxiliary_window(app, AuxiliaryKind::Shortcuts);
+                let _ = open_shortcuts_window(app);
             } else if event.id() == MENU_ABOUT || event.id() == MENU_ABOUT_HELP {
-                let _ = open_auxiliary_window(app, AuxiliaryKind::About);
+                let _ = open_operator_modal(app, "open-about");
             }
         })
         .setup(|app| {
@@ -1409,8 +1343,7 @@ pub fn run() {
             rename_content,
             set_content_visible,
             update_library,
-            open_song_feedback,
-            take_song_feedback,
+            read_dropped_file,
             import_openlyrics,
             export_content,
             export_openlyrics,
@@ -1432,11 +1365,11 @@ pub fn run() {
             simulated_update_version,
             store_managed_updates,
             set_menu_language,
-            warm_auxiliary_window,
+            warm_shortcuts_window,
         ])
-        // Hors Windows, les fenêtres utilitaires restent chargées quand
-        // l'utilisateur les ferme : une réouverture n'est alors qu'un show().
-        // Sous Windows elles sont détruites normalement. La fermeture de
+        // Hors Windows, la fenêtre Raccourcis reste chargée quand l'utilisateur
+        // la ferme : une réouverture n'est alors qu'un show().
+        // Sous Windows elle est détruite normalement. La fermeture de
         // l'opérateur détruit dans tous les cas les fenêtres encore présentes.
         .on_window_event(|window, event| {
             if matches!(event, tauri::WindowEvent::Destroyed) && window.label() == "projection" {
@@ -1444,12 +1377,12 @@ pub fn run() {
             }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 if window.label() == "operator" {
-                    for label in ["projection", "shortcuts", "about"] {
+                    for label in ["projection", "shortcuts"] {
                         if let Some(other) = window.app_handle().get_webview_window(label) {
                             let _ = other.destroy();
                         }
                     }
-                } else if matches!(window.label(), "shortcuts" | "about") {
+                } else if window.label() == "shortcuts" {
                     // WebView2 supporte mal le couple prevent_close + hide
                     // depuis le callback de fermeture : la fenêtre peut rester
                     // blanche puis faire tomber l'application. Sous Windows on
@@ -1458,7 +1391,6 @@ pub fn run() {
                     #[cfg(not(target_os = "windows"))]
                     {
                         api.prevent_close();
-                        let _ = window.emit("utility-closing", window.label());
                         let _ = window.hide();
                     }
                     #[cfg(target_os = "windows")]

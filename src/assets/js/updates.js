@@ -5,7 +5,6 @@
  */
 
 let _pendingUpdate = null;
-let _updateChecked = false; // fenêtre « À propos » : une seule vérification silencieuse
 
 // La clé reste sur l'élément : applyI18n retraduit le statut quand la langue change.
 function _setSettingsUpdateStatus(key, kind) {
@@ -64,7 +63,6 @@ function _renderAvailableUpdate() {
 }
 
 async function checkUpdate(silent = false) {
-  _updateChecked = true;
   if (!silent) {
     _setUpdateControlsDisabled(true);
     _setSettingsUpdateStatus('update.checking');

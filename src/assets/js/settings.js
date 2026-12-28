@@ -25,8 +25,7 @@ function openSettings(section) {
     if (section && _topModal().modal === modal) showSettingsSection(section);
     return;
   }
-  // Le choix de l'écran, au lancement d'une projection, attend sa réponse.
-  if (document.querySelector('.screen-modal-overlay')) return;
+  if (!_makeRoomForModal()) return;
   _syncLanguageSelect();
   _syncThemeSelects();
   _syncLayoutSelects();
