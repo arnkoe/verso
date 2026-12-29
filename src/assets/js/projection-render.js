@@ -7,7 +7,11 @@
  * Dépendances globales : esc (utils.js), mediaUrl (api.js), pdfjsLib (vendor).
  */
 
+// Numéro du dernier contenu demandé : un média prêt trop tard est abandonné.
+let _contentSeq = 0;
+
 function renderProjectionContent(state, container) {
+  const seq = ++_contentSeq;
   const isActive = state && state.type && state.type !== 'blank';
 
   if (!isActive) {
@@ -16,8 +20,17 @@ function renderProjectionContent(state, container) {
     return;
   }
 
+  if (state.type === 'pdf') {
+    showMedia(container, seq, isCurrent => renderPdfPage(state.filename, state.page, isCurrent));
+    return;
+  }
+  if (state.type === 'image') {
+    showMedia(container, seq, () => loadImage(state.filename));
+    return;
+  }
+
   container.classList.add('active');
-  container.classList.toggle('media-mode', state.type === 'pdf' || state.type === 'image');
+  container.classList.remove('media-mode');
   container.innerHTML = '';
 
   // Pied de page de crédit : auteur pour les chants, mention bible_copyright
@@ -60,22 +73,32 @@ function renderProjectionContent(state, container) {
     scheduleFit(div.querySelector('.bible-text'), div.querySelector('.bible-inner'), '--bible-font-size');
     return;
   }
+}
 
-  if (state.type === 'pdf') {
-    const canvas = document.createElement('canvas');
-    canvas.className = 'proj-pdf';
-    container.appendChild(canvas);
-    renderPdfPage(canvas, state.filename, state.page);
-    return;
+/**
+ * Affiche un média une fois prêt : le contenu précédent reste à l'écran pendant
+ * le chargement, pour ne pas projeter d'écran vide entre deux pages ou images.
+ * Un média illisible vide l'écran : l'ancien contenu passerait pour le nouveau.
+ */
+async function showMedia(container, seq, load) {
+  const isCurrent = () => seq === _contentSeq;
+  let media = null;
+  try {
+    media = await load(isCurrent);
+  } catch (e) {
+    console.error('Media render failed', e);
   }
+  if (!isCurrent()) return;
+  container.classList.add('active', 'media-mode');
+  container.replaceChildren(...(media ? [media] : []));
+}
 
-  if (state.type === 'image') {
-    const img = document.createElement('img');
-    img.className = 'proj-image';
-    mediaUrl('images', state.filename).then(url => { img.src = url; });
-    container.appendChild(img);
-    return;
-  }
+async function loadImage(filename) {
+  const img = document.createElement('img');
+  img.className = 'proj-image';
+  img.src = await mediaUrl('images', filename);
+  await img.decode();
+  return img;
 }
 
 // Ajustement du texte affiché, à rejouer quand la police change.
@@ -206,28 +229,23 @@ async function _renderPdfPageToCanvas(page, canvas, targetWidth) {
   return viewport;
 }
 
-let _pdfRenderSeq = 0;
-
-async function renderPdfPage(canvas, filename, pageNum) {
-  const seq = ++_pdfRenderSeq;
+/** Rend une page PDF dans un nouveau canvas, ou null si `isCurrent` devient faux. */
+async function renderPdfPage(filename, pageNum, isCurrent) {
   let waited = 0;
   while (!window.pdfjsLib && waited < 5000) {
     await new Promise(r => setTimeout(r, 50));
     waited += 50;
-    if (seq !== _pdfRenderSeq) return;
+    if (!isCurrent()) return null;
   }
-  if (!window.pdfjsLib) return;
-  try {
-    const doc = await _loadPdfDoc(filename, _pdfDocCache);
-    if (seq !== _pdfRenderSeq) return;
-    const page = await doc.getPage(pageNum);
-    if (seq !== _pdfRenderSeq) return;
+  if (!window.pdfjsLib) throw new Error('pdf.js unavailable');
+  const doc = await _loadPdfDoc(filename, _pdfDocCache);
+  if (!isCurrent()) return null;
+  const page = await doc.getPage(pageNum);
+  if (!isCurrent()) return null;
 
-    const targetWidth = Math.max(window.screen.width, 1920) * (window.devicePixelRatio || 1);
-    await _renderPdfPageToCanvas(page, canvas, targetWidth);
-    canvas.style.width = '';
-    canvas.style.height = '';
-  } catch (e) {
-    console.error('PDF render failed', e);
-  }
+  const canvas = document.createElement('canvas');
+  canvas.className = 'proj-pdf';
+  const targetWidth = Math.max(window.screen.width, 1920) * (window.devicePixelRatio || 1);
+  await _renderPdfPageToCanvas(page, canvas, targetWidth);
+  return canvas;
 }
