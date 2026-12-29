@@ -383,6 +383,7 @@ async function sendFeedback() {
     if (error === 'email') email.classList.add('error');
     _setFeedbackStatus(t(key), 'error');
     _renderFeedback();
+    _restoreModalFocus(document.getElementById('feedbackModal'), error === 'email' ? email : document.getElementById('fbSendBtn'));
     return;
   }
   _feedback.sent = true;
