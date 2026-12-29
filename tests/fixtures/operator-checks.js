@@ -275,6 +275,14 @@ check('chants : recueil renommé, masqué, supprimé pendant la projection', asy
   same(o.get('state.songId'), null, 'supprimé');
 });
 
+check('chants : deux chants de même numéro après une relecture', async o => {
+  await o.addSongs({ title: 'Premier', source_number: 7 }, { title: 'Second', source_number: 7 });
+  await o.openSong(501);
+  o.w.__fixtureRename('songbooks', 'HEC', 'Hymnes', 'HEC');
+  await o.settle();
+  same(o.get('state.songId'), 1501);
+});
+
 // ─── ÉDITEUR ─────────────────────────────────────────────────────────────────
 
 const EDITOR = '#songEditTextarea';

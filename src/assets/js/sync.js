@@ -62,10 +62,10 @@ function _reresolveLoadedSongId() {
   if (!state.song || !songCache) return;
   const code = state.song.songbook_code || '';
   const num = state.song.source_number;
-  const match = songCache.find(s =>
-    (s.songbook_code || '') === code &&
-    (num != null ? s.source_number === num : s.title === state.song.title)
-  );
+  const sameBook = songCache.filter(s => (s.songbook_code || '') === code);
+  // Le titre départage deux chants de même numéro ; il a aussi pu être corrigé.
+  const match = sameBook.find(s => (s.source_number ?? null) === (num ?? null) && s.title === state.song.title)
+    || (num != null && sameBook.find(s => s.source_number === num));
   state.songId = match ? match.id : null;
 }
 
