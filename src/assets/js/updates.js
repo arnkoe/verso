@@ -5,6 +5,8 @@
  */
 
 let _pendingUpdate = null;
+let _updateCheck = null;  // vérification en cours, partagée par ceux qui l'attendent
+let _installing = false;  // l'état affiché est alors celui de l'installation
 
 // La clé reste sur l'élément : applyI18n retraduit le statut quand la langue change.
 function _setSettingsUpdateStatus(key, kind) {
@@ -59,13 +61,15 @@ function _renderAvailableUpdate() {
 }
 
 async function checkUpdate(silent = false) {
+  if (_installing) return;
   if (!silent) {
     _setUpdateControlsDisabled(true);
     _setSettingsUpdateStatus('update.checking');
   }
   let update;
   try {
-    update = await apiCheckUpdate();
+    _updateCheck ||= apiCheckUpdate().finally(() => { _updateCheck = null; });
+    update = await _updateCheck;
   } catch (err) {
     console.warn('Update check failed:', err);
     if (!silent) {
@@ -74,6 +78,7 @@ async function checkUpdate(silent = false) {
     }
     return;
   }
+  if (_installing) return;
   if (!update) {
     _pendingUpdate = null;
     _renderAvailableUpdate();
@@ -85,7 +90,8 @@ async function checkUpdate(silent = false) {
 }
 
 async function installUpdate() {
-  if (!_pendingUpdate) return;
+  if (!_pendingUpdate || _installing) return;
+  _installing = true;
   const btn = document.getElementById('btnCheckUpdate');
   const aboutBtn = document.getElementById('aboutUpdateBtn');
   _setUpdateControlsDisabled(true);
@@ -94,6 +100,7 @@ async function installUpdate() {
   try {
     await apiInstallUpdate(_pendingUpdate);
   } catch (_) {
+    _installing = false;
     if (btn) btn.disabled = false;
     if (aboutBtn) {
       aboutBtn.textContent = t('update.installRetry');
