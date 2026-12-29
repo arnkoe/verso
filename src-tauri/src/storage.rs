@@ -226,13 +226,23 @@ fn path_name(path: &Path) -> &str {
 /// Cause d'une erreur de fichier, dans la langue de l'interface pour les plus
 /// courantes : celles du système sont en anglais sur macOS.
 pub(crate) fn io_text(e: std::io::Error) -> String {
-    use std::io::ErrorKind::*;
+    use std::io::ErrorKind;
+    // Codes du système : `ErrorKind` ne les nomme pas tous dans la version de Rust
+    // déclarée par `Cargo.toml`.
+    let is = |unix: &[i32], windows: &[i32]| {
+        e.raw_os_error().is_some_and(|code| if cfg!(windows) { windows } else { unix }.contains(&code))
+    };
     match e.kind() {
-        NotFound => msg!("fichier ou dossier introuvable", "file or folder not found"),
-        PermissionDenied | ReadOnlyFilesystem => msg!("accès refusé", "access denied"),
-        StorageFull | QuotaExceeded => msg!("disque plein", "disk full"),
-        InvalidFilename => msg!("nom de fichier trop long ou interdit", "file name too long or not allowed"),
-        IsADirectory => msg!("c'est un dossier", "it is a folder"),
+        ErrorKind::NotFound => msg!("fichier ou dossier introuvable", "file or folder not found"),
+        ErrorKind::PermissionDenied => msg!("accès refusé", "access denied"),
+        // EROFS ; ERROR_WRITE_PROTECT.
+        _ if is(&[30], &[19]) => msg!("accès refusé", "access denied"),
+        // ENOSPC ; ERROR_HANDLE_DISK_FULL, ERROR_DISK_FULL.
+        _ if is(&[28], &[39, 112]) => msg!("disque plein", "disk full"),
+        // ENAMETOOLONG (Linux, macOS) ; ERROR_INVALID_NAME, ERROR_FILENAME_EXCED_RANGE.
+        _ if is(&[36, 63], &[123, 206]) => msg!("nom de fichier trop long ou interdit", "file name too long or not allowed"),
+        // EISDIR.
+        _ if is(&[21], &[]) => msg!("c'est un dossier", "it is a folder"),
         _ => e.to_string(),
     }
 }

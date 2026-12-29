@@ -365,8 +365,11 @@ pub(super) fn songbook_with_code(dir: &Path, code: &str, current: Option<&Path>)
 
 /// Recueils présents : `{ code, nom lisible }`, triés par nom.
 pub fn list_songbooks(app: &AppHandle) -> Vec<ContentName> {
-    let dir = songbooks_dir(app);
-    let mut out: Vec<ContentName> = songbook_files(&dir)
+    list_songbooks_in(&songbooks_dir(app))
+}
+
+pub(super) fn list_songbooks_in(dir: &Path) -> Vec<ContentName> {
+    let mut out: Vec<ContentName> = songbook_files(dir)
         .into_iter()
         .filter_map(|p| songbook_content_name(&p))
         .collect();

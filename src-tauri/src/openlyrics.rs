@@ -799,6 +799,37 @@ mod tests {
         assert_eq!(texts, vec!["Un", "Deux"]);
     }
 
+    /// `verseOrder` vide ou sans section connue : ordre du fichier. Sections
+    /// répétées, sans nom ou en double : toutes gardées.
+    #[test]
+    fn odd_orders_and_names() {
+        let texts = |order: &str, verses: &[(&str, &str)]| -> Vec<String> {
+            let verses: String = verses.iter().map(|(attrs, text)| format!("<verse {attrs}><lines>{text}</lines></verse>")).collect();
+            let xml = format!(
+                "<song><properties><titles><title/><title>T</title></titles>{order}</properties><lyrics><instrument name=\"i\"/>{verses}</lyrics></song>"
+            );
+            parse_song(&xml).unwrap().verses.into_iter().map(|v| v.text).collect()
+        };
+        let two = [("name='v1'", "A"), ("name='c'", "R")];
+        for order in ["", "<verseOrder/>", "<verseOrder> \n </verseOrder>", "<verseOrder>x9 intro</verseOrder>"] {
+            assert_eq!(texts(order, &two), ["A", "R"], "{order}");
+        }
+        assert_eq!(texts("<verseOrder>C V1 c\n c zz</verseOrder>", &two), ["R", "A", "R", "R"]);
+        assert_eq!(texts("", &[("name='v1'", "A"), ("", "B"), ("name='v1'", "C"), ("name='v2'", "<comment>x</comment>")]), ["A", "B", "C"]);
+        assert_eq!(texts("", &[("name='v1' lang='he'", "A"), ("name='v1' lang='he' translit='fr'", "B")]), ["A"]);
+        // Accords 0.8 et 0.9, espaces voulues, entités.
+        assert_eq!(texts("", &[("name='v1'", "<chord name='D'/>Dieu <chord root='G'>est</chord>  &amp; l&#224;<br/>\n   <tag name='b'>fin</tag>")]), ["Dieu est  & là\nfin"]);
+    }
+
+    #[test]
+    fn namespaces() {
+        let ok = r#"<o:song xmlns:o="http://openlyrics.info/namespace/2009/song"><o:properties><o:titles><o:title>T</o:title></o:titles></o:properties>
+            <o:lyrics><o:verse name="v1"><o:lines>a<o:br/>b</o:lines></o:verse></o:lyrics></o:song>"#;
+        assert_eq!(parse_song(ok).unwrap().verses[0].text, "a\nb");
+        let other = ok.replace("openlyrics.info", "exemple.org");
+        assert!(parse_song(&other).unwrap_err().contains("not an OpenLyrics song"));
+    }
+
     #[test]
     fn lines_without_br_keep_raw_line_breaks() {
         let xml = "<song xmlns=\"http://openlyrics.info/namespace/2009/song\" version=\"0.9\">\
@@ -1133,10 +1164,10 @@ mod tests {
             assert_eq!(back.ignored, 0, "{}", file.display());
             assert_eq!(back.songs.len(), songs.len(), "{}", file.display());
             let sig = |s: &Song| {
-                let verses: Vec<(String, String)> = s
+                let verses: Vec<(String, Option<i64>, String)> = s
                     .verses
                     .iter()
-                    .map(|v| (v.vtype.clone(), v.text.lines().map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>().join("\n")))
+                    .map(|v| (v.vtype.clone(), v.number.filter(|_| v.vtype == "verse"), v.text.lines().map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>().join("\n")))
                     .collect();
                 (s.source_number, s.title.trim().to_string(), s.author.clone().filter(|a| !a.trim().is_empty()), verses)
             };

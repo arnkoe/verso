@@ -422,21 +422,21 @@ pub fn delete_content(
         check_personal(&name)?;
     }
     let _guard = lock_content();
-    let path = content_dir(app, kind).join(&name);
+    delete_content_in(&content_dir(app, kind), &name)?;
+    invalidate_caches(state, kind);
+    Ok(())
+}
+
+fn delete_content_in(dir: &Path, name: &str) -> Result<(), String> {
+    let path = dir.join(name);
     if !path.exists() {
         return Err(msg!("Fichier introuvable", "File not found"));
     }
     // Soft delete : on archive le fichier en .bak plutôt que de le supprimer,
     // pour pouvoir le restaurer en cas d'erreur.
-    let mut backup = path.clone();
-    let backup_name = format!(
-        "{}.bak",
-        path.file_name().and_then(|n| n.to_str()).unwrap_or(&name)
-    );
-    backup.set_file_name(&backup_name);
-    fs::rename(&path, &backup).map_err(io_text).map_err(|e| msg!("Suppression : {e}", "Delete error: {e}"))?;
-    invalidate_caches(state, kind);
-    Ok(())
+    fs::rename(&path, dir.join(format!("{name}.bak")))
+        .map_err(io_text)
+        .map_err(|e| msg!("Suppression : {e}", "Delete error: {e}"))
 }
 
 #[cfg(test)]
@@ -589,6 +589,23 @@ mod tests {
         assert!(import_songbook_into(&dir, new, true, check_personal).unwrap().is_none());
         assert_eq!(songbook_content_name(&old).unwrap().name, "Nouveau");
         assert_eq!(songbook_files(&dir).len(), 2);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// Un contenu supprimé sort des listes, sa copie `.bak` reste.
+    #[test]
+    fn deleted_content_is_kept_aside() {
+        let dir = test_dir("delete");
+        fs::write(dir.join("B.JPG"), "1").unwrap();
+        fs::write(dir.join("a.png"), "2").unwrap();
+        let list = || -> Vec<String> {
+            list_content_in(&dir, "images", IMAGE_EXTS, &BTreeSet::new(), |_| None).into_iter().map(|e| e.label).collect()
+        };
+        assert_eq!(list(), ["a.png", "B.JPG"]);
+        delete_content_in(&dir, "B.JPG").unwrap();
+        assert_eq!(list(), ["a.png"]);
+        assert_eq!(fs::read(dir.join("B.JPG.bak")).unwrap(), b"1");
+        assert!(delete_content_in(&dir, "B.JPG").unwrap_err().contains("not found"));
         fs::remove_dir_all(dir).unwrap();
     }
 
