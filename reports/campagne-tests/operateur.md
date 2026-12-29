@@ -1,7 +1,7 @@
 # Fenêtre opérateur : chants, Bible, recherche, clavier
 
-**Résultat.** 55 contrôles automatiques dans le navigateur et 21 tests Node, tous réussis. Sur l'ancien code, avec les mêmes contrôles, 28 et 7 échouent.
-15 commits de correction, dont deux graves : un verset jamais demandé pouvait partir à l'écran, et le mauvais chant pouvait s'ouvrir ou être réécrit.
+**Résultat.** 57 contrôles automatiques dans le navigateur et 21 tests Node, tous réussis. Sur l'ancien code, avec les mêmes contrôles, 30 et 7 échouent.
+17 commits de correction, dont deux graves : un verset jamais demandé pouvait partir à l'écran, et le mauvais chant pouvait s'ouvrir ou être réécrit.
 5 anomalies à transmettre, 6 points à décider. Rien n'a été vérifié dans l'app réelle (WebKit, WebView2).
 
 Contrôles navigateur : `http://127.0.0.1:4173/tests/fixtures/operator-checks.html` (`?only=texte` pour filtrer).
@@ -35,6 +35,8 @@ Contrôles navigateur : `http://127.0.0.1:4173/tests/fixtures/operator-checks.ht
 | Retour de focus de la fenêtre | Navigateur | Conforme |
 | Recueil ou Bible renommé, masqué, supprimé pendant l'ouverture ou la projection ; aucune Bible | Navigateur | Corrigé |
 | Synchro : récupération, échec, publications regroupées (réponses simulées) | Navigateur | Corrigé (identifiants) |
+| Relecture des recueils : identifiants recalculés, ou stables (branche `tests-formats`), chants de même numéro ou identiques | Navigateur | Corrigé |
+| Signalement : serveur muet, réponse jamais terminée, délai selon la taille des fichiers | Navigateur (attente accélérée), ponctuel avec un serveur local muet et l'attente réelle de 60 s | Corrigé |
 | Langue changée pendant la projection ou le masquage | Navigateur | Conforme |
 | 1280 × 820, 901 et 899 × 700, 500 × 600, FR et EN, mots de 300 lettres | Navigateur, une capture | Corrigé |
 | Thèmes clair et sombre : contraste d'au moins 4,5 sur les textes principaux | Navigateur | Conforme, sauf le numéro vert (à décider) |
@@ -54,6 +56,8 @@ Contrôles navigateur : `http://127.0.0.1:4173/tests/fixtures/operator-checks.ht
 | Moyenne | Enregistrement réussi mais relecture en échec : message d'erreur, chant fermé, publication oubliée. Autre chant ouvert pendant l'enregistrement : remplacé | Un seul traitement d'erreur pour deux étapes | `3b6755d` |
 | Moyenne | Renommer la Bible en cours, sans choix enregistré : la traduction changeait | Retour à la première de la liste | `c59b668` |
 | Moyenne | Fenêtre de 500 px : « Sauvegarder » hors de l'écran | Boutons sans retour à la ligne | `98a9d6e` |
+| Moyenne | Signalement envoyé à un serveur qui ne répond pas : « Envoi… » sans fin, formulaire impossible à fermer (trouvé par « réglages ») | `fetch` sans délai maximal. Désormais 60 s, plus 10 s par Mo joint, puis le message « Envoi impossible » ; le texte saisi est gardé | `1b62413` |
+| Basse | Deux chants identiques, même numéro et même titre : après une relecture, l'identifiant encore valable du second était remplacé par celui du premier | Identifiant recherché sans vérifier l'actuel. Les commentaires de `sync.js` décrivent aussi les identifiants de la branche `tests-formats` | `4fa104d` |
 | Basse | Traduction illisible : aucun message. Erreur tardive : elle effaçait les résultats d'une autre saisie | Erreur non traitée | `7c59ff2` |
 | Basse | Chaque projection était rendue deux fois ; deux projections rapprochées ramenaient un instant l'ancienne | `serde_json` trie les clés, la comparaison échouait toujours | `994bba7` |
 | Basse | Deux relectures croisées : la plus ancienne pouvait l'emporter | Cache rempli par une lecture périmée | `4ee5b28` |
@@ -63,7 +67,7 @@ L'API simulée masquait plusieurs de ces défauts. Elle suit maintenant le Rust 
 
 ## À transmettre
 
-Tous reproduits dans la fixture.
+Tous reproduits dans la fixture. Repris par la conversation « projection », partie de cette branche.
 
 1. `media.js`, `selectPdf` : rouvrir le PDF projeté perd le repère, et ↓ repart à la page 1 (page 2 projetée, puis page 1). Reprendre la page de `state.projection`, comme `projectedVerse` dans `state.js`.
 2. `media.js`, `selectImage` : deux clics rapides, réponses inversées : le titre est « b.png », l'aperçu montre « a.png ». Vérifier `state.image?.filename === filename` après `await mediaUrl`.
