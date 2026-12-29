@@ -20,11 +20,11 @@
 //! ce format empêche la copie du fichier et sa lecture par un autre logiciel,
 //! pas l'extraction par une personne qui analyse l'application.
 //!
-//! La clé doit rester la même d'une version de Verso à l'autre : les versions
-//! installées ne lisent un fichier mis à jour que s'il est chiffré avec la leur.
-//! L'identifiant de clé, tiré de son empreinte, permettra à une version future de
-//! choisir entre plusieurs clés. Une version qui ne connaît pas la clé d'un
-//! fichier téléchargé le refuse et garde celui qu'elle a.
+//! Changer de clé reste possible, mais les versions installées ne lisent un fichier
+//! mis à jour que s'il est chiffré avec la leur. L'identifiant de clé, tiré de son
+//! empreinte, permettra à une version future de choisir entre plusieurs clés. Une
+//! version qui ne connaît pas la clé d'un fichier en ligne l'ignore sans erreur et
+//! garde celui qu'elle a (`has_unknown_key`).
 
 use std::fs;
 use std::io::{Read, Write};
@@ -151,6 +151,16 @@ fn check_credit(bible: &Bible) -> Result<(), String> {
         Some(credit) if !credit.trim().is_empty() => Ok(()),
         _ => Err(msg!("Bible sous licence sans mention de copyright (champ « bible_copyright »).", "This licensed Bible has no copyright notice (\"bible_copyright\" field).")),
     }
+}
+
+/// Vrai si ce fichier annonce une autre clé que celle de ce build. Un fichier
+/// tronqué ou d'un autre format n'en annonce aucune : c'est une erreur.
+pub fn has_unknown_key(bytes: &[u8]) -> bool {
+    key().is_some_and(|key| {
+        bytes.len() >= HEADER_LEN
+            && bytes.starts_with(MAGIC)
+            && bytes[MAGIC.len()..][..KEY_ID_LEN] != key_id(&key)
+    })
 }
 
 /// Fichier altéré, tronqué ou d'un autre format.

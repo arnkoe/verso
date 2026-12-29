@@ -376,7 +376,8 @@ async fn update_kind(
             Err(e) => Err(e),
         };
         match result {
-            Ok(()) => {
+            Ok(false) => {}
+            Ok(true) => {
                 updated = true;
                 if let Err(e) = record_install(data_dir, name) {
                     errors.push(format!("{name} : {e}"));
@@ -400,10 +401,17 @@ async fn get(client: &reqwest::Client, url: &str, accept: &str) -> Result<Vec<u8
     Ok(bytes.to_vec())
 }
 
-/// Remplace `dest` par un fichier téléchargé, s'il passe `check_download`.
-fn install_download(dest: &Path, name: &str, sha: &str, bytes: &[u8]) -> Result<(), String> {
+/// Remplace `dest` par un fichier téléchargé, s'il passe `check_download`. Renvoie
+/// faux, sans erreur, pour une Bible sous licence chiffrée avec une clé plus
+/// récente que cette version de Verso : le fichier installé est gardé.
+fn install_download(dest: &Path, name: &str, sha: &str, bytes: &[u8]) -> Result<bool, String> {
+    let intact = blob_sha(bytes) == sha;
+    if intact && licensed::is_licensed_file(name) && licensed::has_unknown_key(bytes) {
+        return Ok(false);
+    }
     check_download(name, sha, bytes)?;
-    storage::write_atomic(dest, bytes)
+    storage::write_atomic(dest, bytes)?;
+    Ok(true)
 }
 
 /// Vérifie un fichier téléchargé : empreinte annoncée, puis contenu lisible par
@@ -643,7 +651,7 @@ mod tests {
         let truncated = &v2[..v2.len() - 1];
         assert!(install_download(&dest, NAME, &blob_sha(truncated), truncated).is_err());
         assert_eq!(installed(), v1);
-        install_download(&dest, NAME, &blob_sha(&v2), &v2).unwrap();
+        assert!(install_download(&dest, NAME, &blob_sha(&v2), &v2).unwrap());
         assert_eq!(installed(), v2);
 
         // La correction en ligne reste tant que l'app ne livre rien de neuf.
@@ -652,6 +660,40 @@ mod tests {
         ship(&res, FAC, &v3);
         install("1.2.0").unwrap();
         assert_eq!(installed(), v3);
+    }
+
+    /// Après un changement de clé, une version installée garde sa Bible, sans
+    /// erreur. Tout autre fichier refusé reste une erreur.
+    #[test]
+    fn download_with_an_unknown_key_is_not_an_update() {
+        use crate::licensed::{self, test_key, tests::{install, seal, FIXTURE, KEY}};
+        const NAME: &str = "bible-fac.vblic";
+        let (_, data) = setup("licensed-new-key");
+        let dest = install(&data, FIXTURE);
+        let current = fs::read(&dest).unwrap();
+        let download = |name: &str, bytes: &[u8]| install_download(&dest, name, &blob_sha(bytes), bytes);
+        let newer = seal(&FIXTURE.replace("Premier verset inventé", "Corrigé"));
+
+        // Cette version a la clé `KEY` ; le fichier en ligne en annonce une autre.
+        test_key::set(Some(KEY));
+        let mut other_key = newer.clone();
+        other_key[6] ^= 1;
+        assert_eq!(download(NAME, &other_key), Ok(false));
+        assert_eq!(fs::read(&dest).unwrap(), current);
+        assert_eq!(licensed::read(&dest).unwrap().bible_code, "FAC");
+
+        // Téléchargement abîmé, même si l'octet touché est dans l'identifiant.
+        assert!(install_download(&dest, NAME, &blob_sha(&newer), &other_key).is_err());
+        // Fichier altéré, tronqué, ou chiffré sous un nom de JSON.
+        let mut altered = newer.clone();
+        *altered.last_mut().unwrap() ^= 1;
+        assert!(download(NAME, &altered).is_err());
+        assert!(download(NAME, &other_key[..12]).is_err());
+        assert!(download("bible-fac.json", &other_key).is_err());
+        assert_eq!(fs::read(&dest).unwrap(), current);
+
+        assert_eq!(download(NAME, &newer), Ok(true));
+        assert_eq!(fs::read(&dest).unwrap(), newer);
     }
 
     /// Build sans clé : la Bible sous licence est ignorée sans erreur, que son
