@@ -45,10 +45,10 @@ function verseShortLabel(type, number) {
   return canon === 'verse' && number != null ? head + number : head;
 }
 
+// Le numéro est écrit pour tous les types, même ceux dont le badge ne le montre
+// pas (« R2 ») : sans lui, enregistrer le chant l'effacerait.
 function versesToText(verses) {
-  return verses.map(v => {
-    return verseShortLabel(v.type, v.number) + '\n' + v.text;
-  }).join('\n\n');
+  return verses.map(v => verseShortLabel(v.type) + (v.number ?? '') + '\n' + v.text).join('\n\n');
 }
 
 function textToVerses(text) {
