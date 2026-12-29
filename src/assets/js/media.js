@@ -58,7 +58,8 @@ function openMedia(kind, content) {
 // Le fichier ouvert n'a rien à montrer : message à la place de son contenu.
 function showMediaError(kind, key = 'media.unreadable') {
   document.getElementById(MEDIA[kind].key + 'Subtitle').textContent = '';
-  document.getElementById(MEDIA[kind].body).innerHTML = searchPrompt(key);
+  document.getElementById(MEDIA[kind].body).innerHTML =
+    `<div class="search-empty" data-i18n="${key}">${esc(t(key))}</div>`;
 }
 
 // Referme le fichier ouvert : l'onglet revient à son état vide.
@@ -151,32 +152,43 @@ function projectPdfPage(page) {
 // ─── IMAGES ──────────────────────────────────────────────────────────────────
 
 async function selectImage(filename) {
-  openMedia('images', { filename });
+  const image = { filename };
+  openMedia('images', image);
+  document.getElementById('imagePreview').innerHTML = '';
+  // Une autre image, ou la même à nouveau, a pu être ouverte entre-temps.
+  const isCurrent = () => state.image === image;
+  const failed = () => {
+    if (!isCurrent()) return;
+    image.unreadable = true;
+    showMediaError('images');
+  };
 
-  const isLive = state.projection && state.projection.type === 'image' && state.projection.filename === filename;
-  const url = await mediaUrl('images', filename);
+  let url;
+  try { url = await mediaUrl('images', filename); }
+  catch (_) { failed(); return; }
+  if (!isCurrent()) return;
+
   const preview = document.getElementById('imagePreview');
   preview.innerHTML = `
-    <div class="list-item strophe-item image-page-item${isLive ? ' active' : ''}" data-image-preview="${esc(filename)}" data-action="projectImage">
+    <div class="list-item strophe-item image-page-item" data-image-preview="${esc(filename)}" data-action="projectImage">
       <div class="strophe-index">
-        <div class="strophe-action">${isLive ? livePill() : ''}</div>
+        <div class="strophe-action"></div>
       </div>
       <img src="${esc(url)}" style="max-width:100%;max-height:400px;object-fit:contain;display:block;">
     </div>
   `;
+  syncLiveList(preview);
+  syncActiveItems(state.projection);
 
   const img = preview.querySelector('img');
-  const showDimensions = () => {
-    if (state.image && state.image.filename === filename && img.naturalWidth) {
-      document.getElementById('imageSubtitle').textContent = `${img.naturalWidth} × ${img.naturalHeight} px`;
-    }
-  };
-  if (img.complete) showDimensions();
-  else img.addEventListener('load', showDimensions, { once: true });
+  img.addEventListener('error', failed, { once: true });
+  img.addEventListener('load', () => {
+    if (isCurrent()) document.getElementById('imageSubtitle').textContent = `${img.naturalWidth} × ${img.naturalHeight} px`;
+  }, { once: true });
 }
 
 function projectImage() {
-  if (!state.image) return;
+  if (!state.image || state.image.unreadable) return;
 
   document.querySelectorAll('#imagePreview .strophe-item').forEach(el => {
     setLive(el, el.dataset.imagePreview === state.image.filename);
