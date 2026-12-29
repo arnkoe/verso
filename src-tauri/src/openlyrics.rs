@@ -498,6 +498,7 @@ pub(crate) fn esc(s: &str) -> String {
             '"' => o.push_str("&quot;"),
             // Caractères de contrôle interdits en XML 1.0 (hors tab/LF/CR).
             c if (c as u32) < 0x20 && !matches!(c, '\t' | '\n' | '\r') => {}
+            '\u{FFFE}' | '\u{FFFF}' => {}
             c => o.push(c),
         }
     }
@@ -521,13 +522,15 @@ fn type_prefix(vtype: &str) -> char {
 
 /// Noms OpenLyrics des sections d'un chant : une section identique (même type,
 /// même numéro de strophe, même texte) réutilise le nom de la première. Les
-/// strophes gardent leur numéro (`v1`, `v2`…) ; pour les autres types, une seule
-/// section distincte s'écrit sans numéro (`c`), plusieurs sont numérotées
-/// (`c1`, `c2`), conformément au motif du schéma 0.9.
+/// strophes gardent leur numéro (`v1`, `v2`…) ; plusieurs textes sous un même
+/// numéro en deviennent les parties (`v1a`, `v1b`), et une strophe sans numéro
+/// prend le premier libre. Pour les autres types, une seule section distincte
+/// s'écrit sans numéro (`c`), plusieurs sont numérotées (`c1`, `c2`),
+/// conformément au motif du schéma 0.9.
 fn section_names(verses: &[Verse]) -> (Vec<String>, Vec<(String, usize)>) {
     let key = |v: &Verse| {
         let p = type_prefix(&v.vtype);
-        let n = if p == 'v' { v.number } else { None };
+        let n = v.number.filter(|n| p == 'v' && *n > 0);
         (p, n, v.text.clone())
     };
     // Sections distinctes par initiale, dans l'ordre d'apparition.
@@ -539,24 +542,34 @@ fn section_names(verses: &[Verse]) -> (Vec<String>, Vec<(String, usize)>) {
         }
     }
     let mut per_prefix: HashMap<char, usize> = HashMap::new();
-    for ((p, _, _), _) in &distinct {
+    let mut per_number: HashMap<i64, usize> = HashMap::new();
+    for ((p, n, _), _) in &distinct {
         *per_prefix.entry(*p).or_default() += 1;
+        if let Some(n) = n {
+            *per_number.entry(*n).or_default() += 1;
+        }
     }
-    let mut taken: HashSet<String> = HashSet::new();
+    let mut next_free = 0;
+    let mut parts: HashMap<i64, u8> = HashMap::new();
     let mut counters: HashMap<char, i64> = HashMap::new();
     let mut names: HashMap<(char, Option<i64>, String), String> = HashMap::new();
     let mut unique: Vec<(String, usize)> = Vec::new();
     for (k, first) in &distinct {
         let (p, n, _) = k;
+        let part = n.map(|n| parts.entry(n).or_default());
         let name = if *p == 'v' {
-            match n.map(|n| format!("v{n}")).filter(|c| !taken.contains(c)) {
-                Some(c) => c,
-                None => {
-                    let mut i = 1;
-                    while taken.contains(&format!("v{i}")) {
-                        i += 1;
+            match (*n, part) {
+                (Some(n), _) if per_number[&n] == 1 => format!("v{n}"),
+                (Some(n), Some(part)) if *part < 26 => {
+                    *part += 1;
+                    format!("v{n}{}", (b'a' + *part - 1) as char)
+                }
+                _ => {
+                    next_free += 1;
+                    while per_number.contains_key(&next_free) {
+                        next_free += 1;
                     }
-                    format!("v{i}")
+                    format!("v{next_free}")
                 }
             }
         } else if per_prefix[p] == 1 {
@@ -566,7 +579,6 @@ fn section_names(verses: &[Verse]) -> (Vec<String>, Vec<(String, usize)>) {
             *c += 1;
             format!("{p}{c}")
         };
-        taken.insert(name.clone());
         names.insert(k.clone(), name.clone());
         unique.push((name, *first));
     }
@@ -623,6 +635,17 @@ pub fn song_to_xml(song: &Song, book_name: &str, generator: &str, modified: &str
     x
 }
 
+/// Vrai pour un nom que Windows réserve à un périphérique.
+fn is_reserved(name: &str) -> bool {
+    let stem = name.split('.').next().unwrap_or_default().trim().to_ascii_uppercase();
+    match stem.as_str() {
+        "CON" | "PRN" | "AUX" | "NUL" => true,
+        s => ["COM", "LPT"].iter().any(|p| {
+            s.strip_prefix(p).is_some_and(|n| matches!(n.as_bytes(), [b'1'..=b'9']))
+        }),
+    }
+}
+
 /// Nom de fichier d'un chant dans l'archive (« 27 - Gloire à ton nom.xml »),
 /// sans caractère interdit sous Windows ou macOS, unique dans l'archive.
 fn entry_filename(song: &Song, used: &mut HashSet<String>) -> String {
@@ -638,6 +661,8 @@ fn entry_filename(song: &Song, used: &mut HashSet<String>) -> String {
     }
     let base = match song.source_number {
         Some(n) => format!("{n} - {title}"),
+        // Windows réserve ces noms, quelle que soit l'extension (« Con.xml »).
+        None if is_reserved(&title) => format!("_{title}"),
         None => title,
     };
     let mut name = format!("{base}.xml");
@@ -892,8 +917,63 @@ mod tests {
             verse("verse", Some(1), "B"),
         ];
         let (order, unique) = section_names(&verses);
-        assert_eq!(order, vec!["c1", "v1", "c2", "v2"]);
+        assert_eq!(order, vec!["c1", "v2", "c2", "v1"]);
         assert_eq!(unique.len(), 4);
+    }
+
+    /// Une strophe garde son numéro, même si un autre texte porte le même.
+    #[test]
+    fn export_keeps_verse_numbers() {
+        let mut song = Song {
+            id: 0,
+            title: "T\u{ffff}".into(),
+            author: None,
+            copyright: None,
+            ccli: None,
+            songbook_code: None,
+            source_number: None,
+            verses: vec![
+                verse("verse", Some(1), "A"),
+                verse("verse", Some(1), "B"),
+                verse("verse", Some(2), "C\u{1}"),
+                verse("verse", Some(0), "D"),
+                verse("verse", Some(1), "A"),
+            ],
+            file: String::new(),
+        };
+        let (order, _) = section_names(&song.verses);
+        assert_eq!(order, ["v1a", "v1b", "v2", "v3", "v1a"]);
+        let back = parse_song(&song_to_xml(&song, "", "Verso", "")).unwrap();
+        assert_eq!(back.title, "T");
+        let got: Vec<_> = back.verses.iter().map(|v| (v.number, v.text.as_str())).collect();
+        assert_eq!(got, [(Some(1), "A"), (Some(1), "B"), (Some(2), "C"), (Some(3), "D"), (Some(1), "A")]);
+
+        // Au-delà de 26 textes sous un même numéro, les noms restent distincts.
+        song.verses = (0..40).map(|i| verse("verse", Some(1), &format!("t{i}"))).collect();
+        let (order, unique) = section_names(&song.verses);
+        assert_eq!((order.iter().collect::<HashSet<_>>().len(), unique.len()), (40, 40));
+    }
+
+    #[test]
+    fn archive_names_are_valid_on_windows() {
+        let mut used = HashSet::new();
+        let mut name = |title: &str, number| {
+            let song = Song { title: title.into(), source_number: number, ..empty_song() };
+            entry_filename(&song, &mut used)
+        };
+        assert_eq!(name("Con", None), "_Con.xml");
+        assert_eq!(name("aux. armes", None), "_aux. armes.xml");
+        assert_eq!(name("LPT1", None), "_LPT1.xml");
+        assert_eq!(name("Con", Some(3)), "3 - Con.xml");
+        assert_eq!(name("Conduis-moi", None), "Conduis-moi.xml");
+        assert_eq!(name("conduis-MOI", None), "conduis-MOI (2).xml");
+        assert_eq!(name("a/b\\c:d*e?\"<>|\u{7}", None), "a b c d e.xml");
+        assert_eq!(name(" ... ", None), "Song.xml");
+        assert_eq!(name(&"é".repeat(300), None).chars().count(), 104);
+    }
+
+    fn empty_song() -> Song {
+        serde_json::from_str(r#"{"title":"","verses":[]}"#).unwrap()
     }
 
     #[test]
