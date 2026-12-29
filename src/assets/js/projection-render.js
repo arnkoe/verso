@@ -190,31 +190,29 @@ function fitBodyText(box, inner, varName) {
   box.style.setProperty(varName, best + 'px');
 }
 
-// Cache borné de documents PDF décodés. Chaque PDFDocumentProxy retient ses
-// buffers en mémoire ; on garde au plus PDF_CACHE_MAX docs (LRU) et on détruit
-// le plus ancien à l'éviction pour éviter une croissance illimitée.
+// Derniers documents PDF ouverts, du moins au plus récemment utilisé. Chacun garde ses
+// données en mémoire : au-delà de PDF_CACHE_MAX, le plus ancien est détruit. Le cache
+// garde la promesse, pour qu'un document demandé deux fois de suite ne soit lu qu'une.
 const PDF_CACHE_MAX = 3;
 const _pdfDocCache = new Map();
 
-function _cachePdfDoc(cache, key, doc) {
-  cache.set(key, doc);
-  while (cache.size > PDF_CACHE_MAX) {
-    const oldestKey = cache.keys().next().value;
-    const old = cache.get(oldestKey);
-    cache.delete(oldestKey);
-    try { old.destroy(); } catch (_) {}
-  }
-}
-
-// Récupère (ou décode puis met en cache) le document PDF d'un fichier.
-async function _loadPdfDoc(filename, cache) {
-  let doc = cache.get(filename);
-  if (!doc) {
-    const url = await mediaUrl('pdf', filename);
-    doc = await pdfjsLib.getDocument({ url }).promise;
-    _cachePdfDoc(cache, filename, doc);
+function _loadPdfDoc(filename) {
+  const doc = _pdfDocCache.get(filename) || _openPdfDoc(filename);
+  _pdfDocCache.delete(filename);
+  _pdfDocCache.set(filename, doc);
+  // Un échec n'est pas gardé : le fichier peut être réparé ou remis en place.
+  doc.catch(() => { if (_pdfDocCache.get(filename) === doc) _pdfDocCache.delete(filename); });
+  if (_pdfDocCache.size > PDF_CACHE_MAX) {
+    const [oldest, old] = _pdfDocCache.entries().next().value;
+    _pdfDocCache.delete(oldest);
+    old.then(d => d.destroy()).catch(() => {});
   }
   return doc;
+}
+
+async function _openPdfDoc(filename) {
+  const url = await mediaUrl('pdf', filename);
+  return pdfjsLib.getDocument({ url }).promise;
 }
 
 // Rend une page PDF dans un canvas, aussi grande que possible dans `width` × `height`
@@ -237,7 +235,7 @@ async function renderPdfPage(filename, pageNum, isCurrent, box = _screenBox()) {
     if (!isCurrent()) return null;
   }
   if (!window.pdfjsLib) throw new Error('pdf.js unavailable');
-  const doc = await _loadPdfDoc(filename, _pdfDocCache);
+  const doc = await _loadPdfDoc(filename);
   if (!isCurrent()) return null;
   const page = await doc.getPage(pageNum);
   if (!isCurrent()) return null;
