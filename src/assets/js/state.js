@@ -71,6 +71,13 @@ function applyProjectionState(payload) {
   updateNavButtons();
 }
 
+// Rang de la strophe ou du verset projeté, ou masqué par l'opérateur, dans le
+// contenu qu'on ouvre : `isSame(projeté)` dit s'il s'agit bien de lui. -1 sinon.
+function projectedVerse(type, isSame) {
+  const shown = state.projection?.type === 'blank' ? state.projection.previous : state.projection;
+  return shown?.type === type && isSame(shown) ? shown.verse : -1;
+}
+
 async function project(payload) {
   applyProjectionState(payload);
   // Enregistre l'état et l'émet vers la fenêtre de projection.

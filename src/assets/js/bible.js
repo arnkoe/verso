@@ -311,7 +311,8 @@ async function fetchBibleChapter({ book, chapter, rank, total }, show = true) {
 
   const verses = data.verses.map((text, i) => ({ verse: i + 1, text }));
   state.bible = { ref, verses, bibleCode: code, copyright: data.copyright || '' };
-  state.bibleVerse = -1;
+  state.bibleVerse = projectedVerse('bible', shown => shown.bibleCode === code
+    && shown.reference === bibleReference(shown.verse));
 
   const title = `${ref.book} ${chapter}:1` + (verses.length > 1 ? `-${verses.length}` : '');
   document.getElementById('bibleHeader').style.display = '';
@@ -353,10 +354,17 @@ function renderBibleSubtitle() {
     t('bible.subtitle', { name: bibleName(bibleCode) }) + (copyright ? ' - ' + copyright : '');
 }
 
+// Référence projetée du verset de rang `i` du chapitre ouvert.
+function bibleReference(i) {
+  const { ref, verses } = state.bible;
+  return `${ref.book} ${ref.chapter}:${verses[i]?.verse}`;
+}
+
 function renderBibleVerses(verses) {
   const list = document.getElementById('bibleVerseList');
+  const bibleOnScreen = state.projection?.type === 'bible';
   list.innerHTML = verses.map((v, i) => {
-    const isLive = i === state.bibleVerse;
+    const isLive = bibleOnScreen && i === state.bibleVerse;
     return `<div class="list-item bible-verse-item${isLive ? ' active' : ''}" data-verse="${i}" data-action="projectBibleVerse">
       <div class="strophe-index">
         <div class="strophe-action">${isLive ? livePill() : ''}</div>
@@ -380,7 +388,7 @@ function projectBibleVerse(i) {
     // de repli si la bible n'expose pas de nom).
     bibleName: bibleName(state.bible.bibleCode),
     translationLabel: t('projection.translation', { name: bibleName(state.bible.bibleCode) }),
-    reference: `${state.bible.ref.book} ${state.bible.ref.chapter}:${v.verse}`,
+    reference: bibleReference(i),
     text: v.text,
     copyright: state.bible?.copyright || '',
   });

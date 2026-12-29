@@ -201,7 +201,12 @@ async function loadSong(id) {
   // on conserve donc l'id de session passé ici pour les opérations ultérieures
   // (sauvegarde). Sans ça, state.song.id serait undefined.
   state.songId    = id;
-  state.songVerse = -1;
+  // Rouvert ou corrigé pendant sa projection : la suite reprend à la strophe projetée.
+  // Comparé par sa référence, l'id de session pouvant changer.
+  state.songVerse = projectedVerse('song', shown => shown.title === song.title
+    && (shown.songbook_code || '') === (song.songbook_code || '')
+    && (shown.source_number ?? null) === (song.source_number ?? null)
+    && shown.verse < song.verses.length);
 
   markActiveSong();
 
