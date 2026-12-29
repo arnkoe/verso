@@ -189,20 +189,29 @@ async function apiAppVersion() {
 // ─── SIGNALEMENTS ET SUGGESTIONS ──────────────────────────────────────────────
 // Script du site (website/feedback.php) qui relaie le message par e-mail.
 const FEEDBACK_URL = 'https://verso.akurba.com/feedback.php';
+// Attente maximale : une minute, plus dix secondes par Mo joint (connexion lente).
+const FEEDBACK_TIMEOUT_MS = 60000;
+const FEEDBACK_TIMEOUT_MS_PER_MB = 10000;
 
 /** Envoie un signalement. `form` est un FormData (kind, message, email,
  *  version, platform, lang, attachments[], website). Renvoie null si l'envoi
- *  a réussi, sinon un code d'erreur : 'network', 'rate', 'email', 'attach' ou
- *  'server'. */
+ *  a réussi, sinon un code d'erreur : 'network' (aussi quand le serveur ne répond
+ *  pas à temps), 'rate', 'email', 'attach' ou 'server'. */
 async function apiSendFeedback(form) {
-  let res;
+  const bytes = [...form.values()].reduce((sum, value) => sum + (value.size || 0), 0);
+  // AbortSignal.timeout() manque aux WebView des anciens macOS.
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), FEEDBACK_TIMEOUT_MS + bytes / 1048576 * FEEDBACK_TIMEOUT_MS_PER_MB);
+  let res, data = null;
   try {
-    res = await fetch(FEEDBACK_URL, { method: 'POST', body: form });
+    res = await fetch(FEEDBACK_URL, { method: 'POST', body: form, signal: abort.signal });
+    try { data = await res.json(); } catch (_) {}
   } catch (_) {
     return 'network';
+  } finally {
+    clearTimeout(timer);
   }
-  let data = null;
-  try { data = await res.json(); } catch (_) {}
+  if (abort.signal.aborted) return 'network';
   if (res.ok && data?.ok) return null;
   const code = data?.error;
   if (code === 'rate') return 'rate';

@@ -675,6 +675,30 @@ check('images : sélection, projection, reprise', async o => {
   same(o.text('#imageTitle'), 'a <b>.png');
 });
 
+check('signalement : serveur muet', async o => {
+  // Attente accélérée mille fois ; `fetch` ne répond jamais mais suit le signal.
+  const { setTimeout: later } = o.w;
+  const waits = [];
+  o.w.setTimeout = (fn, ms, ...rest) => {
+    if (ms >= 60000) { waits.push(ms); ms /= 1000; }
+    return later.call(o.w, fn, ms, ...rest);
+  };
+  const silent = signal => new Promise((_, reject) => signal?.addEventListener('abort', () => reject(new Error('abandon'))));
+  o.w.fetch = (url, { signal }) => silent(signal);
+  const send = async size => {
+    const form = new o.w.FormData();
+    if (size) form.append('attachments[]', new o.w.Blob([new Uint8Array(size)]), 'a.txt');
+    return Promise.race([o.w.apiSendFeedback(form), sleep(400).then(() => 'toujours en attente')]);
+  };
+  same([await send(0), await send(2 * 1048576)], ['network', 'network']);
+  same(waits, [60000, 80000]);
+  // Réponse commencée, jamais terminée.
+  o.w.fetch = async (url, { signal }) => ({ ok: true, json: () => silent(signal) });
+  same(await send(0), 'network');
+  o.w.fetch = async () => ({ ok: true, json: async () => ({ ok: true }) });
+  same(await send(0), null, 'envoi réussi');
+});
+
 // PDF minimal de `n` pages vides, en URL data:.
 function pdfUrl(n) {
   const kids = Array.from({ length: n }, (_, i) => `${3 + i} 0 R`).join(' ');
