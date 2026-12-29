@@ -37,6 +37,8 @@ chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
 rustls = { version = "0.23", default-features = false, features = ["ring"] }
 sha1 = "0.10"
+# Bibles sous licence : chiffrement authentifié. Crate déjà compilée pour rustls.
+ring = "0.17.14"
 
 # macOS : récupère le nom lisible des écrans (marque/modèle) via NSScreen,
 # que winit n'expose pas (il renvoie "Monitor #<displayID>").

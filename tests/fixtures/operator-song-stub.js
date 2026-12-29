@@ -84,6 +84,7 @@
       if (!book) throw 'Référence introuvable';
       return {
         bible_code: bibleCode,
+        ...(bibleCode === 'FAC' && { bible_copyright: 'Texte factice - © Éditeur fictif, utilisé avec autorisation' }),
         verses: [1, 2].map(verse => ({ book, chapter: +chapter, verse, text: `Verset ${verse} (${bibleCode})` })),
       };
     },
