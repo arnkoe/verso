@@ -333,6 +333,7 @@ In **Settings → Bibles**, **Export**, on a Bible's row, then **Zefania XML (.x
 npm install
 npm run dev      # run the app in dev mode
 npm run build    # production build + installers
+npm test         # JavaScript tests (Rust: cargo test, from src-tauri/)
 ```
 
 Rust tests:

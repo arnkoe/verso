@@ -574,107 +574,11 @@ function setBibleSegIndex(i) {
 
 _settingsReady.then(initBibleTranslations);
 
-// Retire les accents en conservant les espaces (pour la recherche multi-mots,
-// titres de chants…). La variante `stripAccents` colle les espaces : adaptée aux
-// références bibliques ("1 chr" → "1chr") mais pas aux titres.
-function foldAccents(s) {
-  return s.toLowerCase()
-    .normalize('NFD').replace(/[̀-ͯ]/g, '')
-    // Unifie les apostrophes typographiques (’ ‘ ʼ) avec l'apostrophe droite.
-    .replace(/[’‘ʼ]/g, "'");
-}
-
-function stripAccents(s) {
-  return foldAccents(s).replace(/\s+/g, '');
-}
-
-function findBooks(books, needle, requiresLeadingDigit = false) {
-  const n = stripAccents(needle);
-  const exact = [], prefix = [], contains = [];
-  for (const book of books) {
-    const b = stripAccents(book);
-    if (requiresLeadingDigit && !/^\d/.test(b)) continue;
-    if (b === n) exact.push(book);
-    else if (b.startsWith(n)) prefix.push(book);
-    else if (b.includes(n)) contains.push(book);
-  }
-  if (exact.length)  return exact;
-  if (prefix.length) return prefix;
-  return contains;
-}
-
-// Résout une saisie « livre chapitre » (l'opérateur cible toujours un chapitre,
-// jamais un verset précis ; un éventuel « :verset » est toléré mais ignoré).
-function resolveRef(q, books) {
-  const m = q.match(/^(\d?\s*[A-Za-zÀ-ÿ]+\.?)\s*(\d+)(?::\d+(?:-\d+)?)?$/u);
-  if (!m) return null;
-  const bookRaw = m[1].trim();
-  const chapter = parseInt(m[2], 10);
-
-  const dm = bookRaw.match(/^(\d)\s*(.+)$/u);
-  let candidates;
-  if (dm) {
-    candidates = findBooks(books, dm[1] + dm[2], true);
-    if (!candidates.length) candidates = findBooks(books, dm[2], true);
-  } else {
-    candidates = findBooks(books, bookRaw, false);
-  }
-  if (!candidates.length) return null;
-  if (candidates.length > 1) return { ambiguous: true, candidates, chapter };
-  return { book: candidates[0], chapter };
-}
-
 let bibleReqSeq = 0;
 // Verset à reprojeter après un changement de traduction (null = aucun).
 // On retient { num, text } : le numéro sert d'ancre, le texte permet de
 // retrouver le bon verset quand la versification diffère entre traductions.
 let reprojectBibleVerse = null;
-
-// Ensemble de mots-outils français trop fréquents pour discriminer un verset.
-const VERSE_STOPWORDS = new Set(
-  'le la les un une des de du et a au aux en que qui ne se sa son ses ce cette ces il elle ils elles je tu nous vous on y pour par sur dans avec sans est sont fut'
-    .split(' '));
-
-// Tokens significatifs d'un verset (sans accents, sans ponctuation, sans
-// mots-outils, sans mots d'une seule lettre).
-function verseTokens(text) {
-  return foldAccents(text)
-    .replace(/[^a-z0-9\s]/g, ' ')
-    .split(/\s+/)
-    .filter(w => w.length > 1 && !VERSE_STOPWORDS.has(w));
-}
-
-// Similarité de Jaccard entre deux ensembles de tokens (0 à 1).
-function tokenSimilarity(aTokens, bSet) {
-  if (!aTokens.length || !bSet.size) return 0;
-  let inter = 0;
-  const seen = new Set();
-  for (const w of aTokens) {
-    if (seen.has(w)) continue;
-    seen.add(w);
-    if (bSet.has(w)) inter++;
-  }
-  const union = seen.size + bSet.size - inter;
-  return union ? inter / union : 0;
-}
-
-// Cherche dans `verses` l'index du verset le plus proche de `srcText`, en se
-// limitant à une fenêtre autour de `num` (±SEARCH). Renvoie -1 si aucun verset
-// ne dépasse le seuil de similarité. Sert à rattraper les décalages de
-// versification entre traductions.
-function bestVerseMatch(verses, num, srcText) {
-  const WINDOW = 2;       // versets de part et d'autre du numéro d'origine
-  const THRESHOLD = 0.1;  // similarité minimale pour accepter une correspondance
-  const src = verseTokens(srcText);
-  if (!src.length) return -1;
-  let bestIdx = -1, bestScore = THRESHOLD;
-  for (let i = 0; i < verses.length; i++) {
-    if (Math.abs(verses[i].verse - num) > WINDOW) continue;
-    const score = tokenSimilarity(src, new Set(verseTokens(verses[i].text)));
-    if (score > bestScore) { bestScore = score; bestIdx = i; }
-  }
-  return bestIdx;
-}
 
 function bibleRefAttr(book, chapter) {
   return esc(JSON.stringify({ book, chapter }));
@@ -1616,80 +1520,6 @@ document.addEventListener('keydown', e => {
 });
 
 // ─── ÉDITION DE STROPHES ─────────────────────────────────────────────────────
-
-// Types de section canoniques (stockés tels quels dans les recueils). Le choix
-// est international et indépendant de la langue : l'affichage est traduit, mais
-// la donnée ne l'est pas.
-// `middle`, `solo` et `other` viennent d'OpenLyrics (sections m, s et o).
-const VERSE_TYPES = ['verse', 'chorus', 'bridge', 'intro', 'outro', 'prechorus', 'middle', 'solo', 'other'];
-
-// Alias acceptés en saisie -> type canonique. Insensible à la casse. Couvre les
-// lettres courtes (FR + EN) et les mots entiers, sans collision : `C` est
-// réservé à Chorus (jamais Couplet), le couplet/strophe s'écrit `S`, `V`,
-// « strophe », « couplet » ou « verse ».
-const VERSE_TYPE_ALIASES = {
-  v: 'verse', s: 'verse', verse: 'verse', strophe: 'verse', couplet: 'verse',
-  c: 'chorus', r: 'chorus', chorus: 'chorus', refrain: 'chorus',
-  b: 'bridge', p: 'bridge', bridge: 'bridge', pont: 'bridge',
-  i: 'intro', intro: 'intro', introduction: 'intro',
-  o: 'outro', outro: 'outro', final: 'outro', coda: 'outro',
-  pc: 'prechorus', prechorus: 'prechorus', 'pre-chorus': 'prechorus',
-  'pré-refrain': 'prechorus', 'pre-refrain': 'prechorus',
-  'pré-r': 'prechorus', 'pre-r': 'prechorus',
-  middle: 'middle', transition: 'middle',
-  solo: 'solo',
-  other: 'other', autre: 'other',
-};
-
-// Normalise un type canonique : retombe sur `verse` pour toute valeur inconnue.
-function canonVerseType(type) {
-  return VERSE_TYPES.includes(type) ? type : 'verse';
-}
-
-// Libellé court traduit (badge dans la liste et la projection). Tiré d'une clé
-// i18n dédiée par type, pour éviter les collisions d'initiales (ex. en français
-// « Pont » et « Pré-refrain » commencent tous deux par P). Pour `verse`, on
-// suffixe le numéro.
-function verseShortLabel(type, number) {
-  const canon = canonVerseType(type);
-  const head = t('verse.short.' + canon);
-  return canon === 'verse' && number != null ? head + number : head;
-}
-
-function versesToText(verses) {
-  return verses.map(v => {
-    return verseShortLabel(v.type, v.number) + '\n' + v.text;
-  }).join('\n\n');
-}
-
-function textToVerses(text) {
-  const blocks = text.trim().split(/\n{2,}/);
-  // En-tête de bloc : un mot (lettres/accents/tiret) suivi d'un numéro
-  // optionnel, ex. « Refrain », « Strophe 2 », « V1 », « PC ».
-  const labelRe = /^([\p{L}-]+)\s*(\d*)$/u;
-  const verses = [];
-  let sNum = 0;
-  for (const block of blocks) {
-    const lines = block.trim().split('\n');
-    if (!lines.length) continue;
-    let type = 'verse', number = null, bodyLines = lines;
-    const m = lines[0].trim().match(labelRe);
-    const alias = m ? VERSE_TYPE_ALIASES[m[1].toLowerCase()] : undefined;
-    if (alias) {
-      type = alias;
-      number = m[2] ? parseInt(m[2], 10) : null;
-      bodyLines = lines.slice(1);
-    }
-    if (type === 'verse' && number === null) {
-      sNum++;
-      number = sNum;
-    }
-    const txt = bodyLines.join('\n').trim();
-    if (!txt) continue;
-    verses.push({ type, number, text: txt });
-  }
-  return verses;
-}
 
 // Référence affichée dans l'en-tête, ex. « HEC 12 – Titre ».
 function songReference(song) {

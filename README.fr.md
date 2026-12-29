@@ -333,6 +333,7 @@ Dans **Réglages → Bibles**, **Exporter**, sur la ligne d'une Bible, puis **Ze
 npm install
 npm run dev      # lance l'app en mode dev
 npm run build    # build de production + installeurs
+npm test         # tests JavaScript (Rust : cargo test, depuis src-tauri/)
 ```
 
 Tests Rust :
