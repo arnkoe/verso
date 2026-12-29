@@ -37,7 +37,7 @@ struct FormatHeader {
 /// attendu). Un fichier sans en-tête lisible est accepté : sa structure est
 /// validée ensuite.
 pub(super) fn check_format(bytes: &[u8], expected: &str) -> Result<(), String> {
-    let Ok(header) = serde_json::from_slice::<FormatHeader>(bytes) else {
+    let Ok(header) = serde_json::from_slice::<FormatHeader>(&json_bytes(bytes)) else {
         return Ok(());
     };
     match header.format.as_deref() {
@@ -223,13 +223,11 @@ pub fn import_openlyrics(
     if !is_valid_code(code) {
         return Err(msg!("Le code doit contenir au moins une lettre ou un chiffre sans accent.", "The code must contain at least one unaccented letter or digit."));
     }
-    for book in list_songbooks(app) {
-        if book.code.eq_ignore_ascii_case(code) {
-            return Err(msg!("Un recueil porte déjà le code {code}.", "A songbook already uses the code {code}."));
-        }
-        if book.name.to_lowercase() == name.to_lowercase() {
-            return Err(msg!("Un recueil porte déjà le nom « {name} ».", "A songbook is already named “{name}”."));
-        }
+    if songbook_with_code(&songbooks_dir(app), code, None).is_some() {
+        return Err(msg!("Un recueil porte déjà le code {code}.", "A songbook already uses the code {code}."));
+    }
+    if list_songbooks(app).iter().any(|book| book.name.to_lowercase() == name.to_lowercase()) {
+        return Err(msg!("Un recueil porte déjà le nom « {name} ».", "A songbook is already named “{name}”."));
     }
     let fname = songbook_file_name(code);
     crate::library::check_writable(app, &fname)?;

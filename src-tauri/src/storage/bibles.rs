@@ -80,7 +80,7 @@ fn load_bible_in(dir: &Path, state: &AppState, bible_code: &str) -> Result<Bible
 }
 
 pub(super) fn parse_bible(bytes: &[u8]) -> Result<Bible, String> {
-    serde_json::from_slice(bytes).map_err(|e| msg!("Bible invalide : {e}", "Invalid Bible: {e}"))
+    from_user_json(bytes).map_err(|e| msg!("Bible invalide : {e}", "Invalid Bible: {e}"))
 }
 
 /// Lit une Bible installée : JSON en clair, ou Bible sous licence déchiffrée en

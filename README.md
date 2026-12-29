@@ -240,7 +240,7 @@ The file holds the collection's code and name, then the list of songs:
 }
 ```
 
-- `songbook_code`: the collection code; the file name is derived from it.
+- `songbook_code`: the collection code, with at least one unaccented letter or digit; the file name is derived from it.
 - `songbook_name`: the collection name.
 - `songbook_added_at`: the date and time the collection was added to Verso (RFC 3339, UTC), shown under its name in **Settings → Songbooks**. Verso fills it in by itself when a collection is added or imported, and the first time an older collection without it is listed (it then takes the file's current date).
 - `songs`: the list of songs. Each song has:
@@ -292,7 +292,7 @@ A translation is a `bible-<code>.json` file kept in `bibles`. `<code>` is the tr
 
 [`examples/bible-abc.vbible`](examples/bible-abc.vbible) is a complete file in Verso format: copy it, fill it with your translation, then add it with **Add a Bible…**.
 
-- `bible_code`: the translation code; the file name is derived from it.
+- `bible_code`: the translation code, with at least one unaccented letter or digit; the file name is derived from it.
 - `bible_name`: *(optional)* the translation name (for example `Segond 21`), shown in the operator window and in the content manager. The code is shown instead when it is absent.
 - `bible_copyright`: *(optional)* the translation's credit (publisher, license), for licenses that require attribution (for example `CC BY-NC-ND`). Shown in the operator window when the translation is selected, and at the bottom of the projection while a verse is on screen.
 - `books`: the **ordered** list of books.

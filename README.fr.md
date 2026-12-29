@@ -240,7 +240,7 @@ Le fichier contient le code et le nom du recueil, puis la liste des chants :
 }
 ```
 
-- `songbook_code` : code du recueil ; le nom du fichier en est dérivé.
+- `songbook_code` : code du recueil, avec au moins une lettre ou un chiffre sans accent ; le nom du fichier en est dérivé.
 - `songbook_name` : nom du recueil.
 - `songbook_added_at` : date et heure d'ajout du recueil à Verso (RFC 3339, UTC), affichées sous son nom dans **Réglages → Recueils**. Verso la remplit lui-même quand un recueil est ajouté ou importé, et la première fois qu'un recueil plus ancien qui n'en a pas est listé (il prend alors la date actuelle du fichier).
 - `songs` : liste des chants. Chaque chant a :
@@ -292,7 +292,7 @@ Une traduction est un fichier `bible-<code>.json` rangé dans `bibles`. `<code>`
 
 [`examples/bible-abc.vbible`](examples/bible-abc.vbible) est un fichier complet au format Verso, à copier, à remplir avec votre traduction, puis à ajouter avec **Ajouter une Bible…**.
 
-- `bible_code` : code de la traduction ; le nom du fichier en est dérivé.
+- `bible_code` : code de la traduction, avec au moins une lettre ou un chiffre sans accent ; le nom du fichier en est dérivé.
 - `bible_name` : *(optionnel)* nom de la traduction (par exemple `Segond 21`), affiché dans la fenêtre opérateur et dans la gestion des contenus. S'il est absent, le code est affiché à la place.
 - `bible_copyright` : *(optionnel)* crédit de la traduction (éditeur, licence), pour les licences qui exigent l'attribution (par exemple `CC BY-NC-ND`). Affiché dans la fenêtre opérateur quand la traduction est sélectionnée, et au bas de la projection tant qu'un verset est à l'écran.
 - `books` : liste **ordonnée** des livres.

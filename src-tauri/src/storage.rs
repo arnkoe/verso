@@ -28,6 +28,7 @@ mod projection_state;
 mod settings;
 mod songs;
 
+use std::borrow::Cow;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -212,6 +213,31 @@ fn path_name(path: &Path) -> &str {
 
 fn read_file(path: &Path) -> Result<Vec<u8>, String> {
     fs::read(path).map_err(|e| msg!("Lecture : {e}", "Read error: {e}"))
+}
+
+/// Octets JSON d'un fichier tapé à la main : le Bloc-notes de Windows y ajoute un
+/// BOM, ou l'enregistre en UTF-16, que `serde_json` refuse.
+fn json_bytes(bytes: &[u8]) -> Cow<'_, [u8]> {
+    match bytes {
+        [0xEF, 0xBB, 0xBF, rest @ ..] => Cow::Borrowed(rest),
+        [0xFF, 0xFE, ..] | [0xFE, 0xFF, ..] => crate::openlyrics::decode_unicode(bytes)
+            .map_or(Cow::Borrowed(bytes), |text| Cow::Owned(text.into_bytes())),
+        _ => Cow::Borrowed(bytes),
+    }
+}
+
+/// Lit un JSON écrit par l'utilisateur, avec une erreur qui dit où regarder.
+fn from_user_json<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T, String> {
+    serde_json::from_slice(&json_bytes(bytes)).map_err(|e| {
+        let (line, column) = (e.line(), e.column());
+        let detail = e.to_string();
+        let missing = detail.strip_prefix("missing field `").and_then(|rest| rest.split('`').next());
+        match missing {
+            Some(field) => msg!("champ « {field} » absent (ligne {line}, colonne {column})", "missing field “{field}” (line {line}, column {column})"),
+            None if e.is_data() => msg!("valeur inattendue ({detail})", "unexpected value ({detail})"),
+            None => msg!("le JSON est mal formé (ligne {line}, colonne {column})", "malformed JSON (line {line}, column {column})"),
+        }
+    })
 }
 
 fn to_json<T: Serialize>(value: &T) -> Result<Vec<u8>, String> {

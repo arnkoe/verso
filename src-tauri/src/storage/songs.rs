@@ -31,7 +31,7 @@ fn default_verse_type() -> String {
 /// ainsi que les alias longs FR/EN, pour une lecture rétrocompatible. Tout code
 /// inconnu retombe sur `verse`.
 pub fn canonical_vtype(raw: &str) -> &'static str {
-    match raw.trim().to_ascii_lowercase().as_str() {
+    match raw.trim().to_lowercase().as_str() {
         "v" | "s" | "verse" | "strophe" | "couplet" => "verse",
         "c" | "r" | "chorus" | "refrain" => "chorus",
         "b" | "p" | "bridge" | "pont" => "bridge",
@@ -130,25 +130,24 @@ pub fn songbook_files(dir: &Path) -> Vec<PathBuf> {
 /// actuel (`{ songbook_code, songbook_name, songs: [...] }`) et l'ancien
 /// format (tableau de chants nu) encore présent dans les installations
 /// existantes.
-pub(super) fn parse_songbook(bytes: &[u8]) -> Result<Songbook, serde_json::Error> {
-    match serde_json::from_slice::<Songbook>(bytes) {
-        Ok(book) => Ok(book),
-        Err(_) => serde_json::from_slice::<Vec<Song>>(bytes).map(|songs| Songbook {
-            songbook_code: None,
-            songbook_name: None,
-            songbook_added_at: None,
-            songs,
-        }),
+pub(super) fn parse_songbook(bytes: &[u8]) -> Result<Songbook, String> {
+    let is_array = json_bytes(bytes).iter().find(|b| !b.is_ascii_whitespace()) == Some(&b'[');
+    if !is_array {
+        return from_user_json(bytes);
     }
+    from_user_json(bytes).map(|songs| Songbook {
+        songbook_code: None,
+        songbook_name: None,
+        songbook_added_at: None,
+        songs,
+    })
 }
 
 impl Songbook {
     /// Code du recueil : celui du wrapper, sinon celui du premier chant.
     pub(super) fn code(&self) -> Option<String> {
-        self.songbook_code
-            .clone()
-            .or_else(|| self.songs.first().and_then(|s| s.songbook_code.clone()))
-            .filter(|s| !s.is_empty())
+        let song_code = || self.songs.first().and_then(|s| s.songbook_code.clone());
+        self.songbook_code.clone().filter(|s| !s.is_empty()).or_else(song_code).filter(|s| !s.is_empty())
     }
 
     /// Nom lisible, sinon le code.
@@ -273,7 +272,7 @@ pub(super) fn backfill_added_at(path: &Path) -> Option<String> {
     let meta = fs::metadata(path).ok()?;
     let stamp = utc_stamp(meta.created().or_else(|_| meta.modified()).ok()?);
     let bytes = fs::read(path).ok()?;
-    let mut value: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
+    let mut value: serde_json::Value = serde_json::from_slice(&json_bytes(&bytes)).ok()?;
     if value.is_array() {
         value = serde_json::json!({ "songs": value });
     }
@@ -290,6 +289,15 @@ pub(super) fn backfill_added_at(path: &Path) -> Option<String> {
 pub(super) fn songbook_content_name(path: &Path) -> Option<ContentName> {
     let book = parse_songbook(&fs::read(path).ok()?).ok()?;
     Some(ContentName { code: book.code()?, name: book.name()? })
+}
+
+/// Recueil qui a déjà pris ce code, autre que `current`, quel que soit le nom de son
+/// fichier. Même règle que `bible_with_code`.
+pub(super) fn songbook_with_code(dir: &Path, code: &str, current: Option<&Path>) -> Option<PathBuf> {
+    songbook_files(dir)
+        .into_iter()
+        .filter(|path| Some(path.as_path()) != current)
+        .find(|path| songbook_content_name(path).is_some_and(|c| songbook_file_name(&c.code) == songbook_file_name(code)))
 }
 
 /// Recueils présents : `{ code, nom lisible }`, triés par nom.
