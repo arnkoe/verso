@@ -115,12 +115,18 @@ async function openVersoDir() {
 // _savedScreen, _screenLabel et _saveScreen : voir projection-window.js.
 let _screenSelectMonitors = [];
 
+// La dalle intégrée n'a pas de nom : son libellé a été enregistré dans la langue du
+// moment.
+function _savedScreenLabel(m) {
+  return (!m.name && m.is_internal) ? _screenLabel(m) : m.label || _screenLabel(m);
+}
+
 function _renderSavedScreen(m) {
   const select = document.getElementById('screenSelect');
   if (!select) return;
   const option = document.createElement('option');
   option.value = '';
-  option.textContent = m ? (m.label || _screenLabel(m)) : t('screen.none');
+  option.textContent = m ? _savedScreenLabel(m) : t('screen.none');
   select.replaceChildren(option);
   _refreshSelectMenu(select);
 }
@@ -149,7 +155,7 @@ function _renderScreenSelect(monitors) {
     const placeholder = document.createElement('option');
     placeholder.value = '';
     placeholder.textContent = saved
-      ? t('screen.disconnected', { name: saved.label || _screenLabel(saved) })
+      ? t('screen.disconnected', { name: _savedScreenLabel(saved) })
       : t('screen.none');
     placeholder.disabled = true;
     select.prepend(placeholder);
