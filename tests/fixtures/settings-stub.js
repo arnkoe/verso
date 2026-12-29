@@ -129,6 +129,19 @@
     async save(opts) { calls.push({ cmd: 'dialog.save', args: opts }); return '/Users/demo/export.zip'; },
   };
 
+  // Signalement : jamais d'envoi réel. Les formulaires envoyés sont gardés dans
+  // window.__fixtureFeedback ; `reply` (fonction) remplace la réponse « ok ».
+  const realFetch = window.fetch.bind(window);
+  window.__fixtureFeedback = { sent: [], reply: null };
+  window.fetch = async (url, options) => {
+    if (!String(url).includes('feedback.php')) return realFetch(url, options);
+    window.__fixtureFeedback.sent.push(options.body);
+    return window.__fixtureFeedback.reply?.() ?? new Response('{"ok":true}');
+  };
+
+  // Page de contrôles (settings-checks.html) : adapte l'API simulée avant le lancement.
+  if (window.parent !== window) window.parent.__fixtureSetup?.(window);
+
   // Comme le menu « Réglages… », une fois la page prête.
   if (!new URLSearchParams(location.search).has('closed')) {
     window.addEventListener('load', () => window.__TAURI__.event.emit('open-settings'));
