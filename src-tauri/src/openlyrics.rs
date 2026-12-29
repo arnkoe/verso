@@ -29,6 +29,10 @@ const NS: &str = "http://openlyrics.info/namespace/2009/song";
 /// protège contre une archive piégée qui se décompresserait à l'infini.
 const MAX_XML_BYTES: u64 = 8 * 1024 * 1024;
 
+/// Taille maximale de tous les fichiers d'un import, une fois décompressés (des
+/// dizaines de milliers de chants) : ils tiennent ensemble en mémoire.
+const MAX_TOTAL_BYTES: u64 = 256 * 1024 * 1024;
+
 /// Chant lu dans un fichier OpenLyrics, avant rattachement au recueil.
 #[derive(Debug, Clone)]
 pub struct ParsedSong {
@@ -423,12 +427,7 @@ pub fn convert(docs: Vec<SourceDoc>, book_name: &str, code: &str) -> Converted {
 /// Lit les fichiers choisis : `.zip` (toutes les entrées `.xml`, sous-dossiers
 /// compris) ou fichier XML direct.
 pub fn read_sources(paths: &[String]) -> Result<Vec<SourceDoc>, String> {
-    read_sources_limited(paths, MAX_XML_BYTES)
-}
-
-/// Comme `read_sources`, avec une taille maximale par fichier XML (au-delà, le
-/// contenu est tronqué).
-pub fn read_sources_limited(paths: &[String], max_bytes: u64) -> Result<Vec<SourceDoc>, String> {
+    let mut left = MAX_TOTAL_BYTES;
     let mut out = Vec::new();
     for p in paths {
         let path = Path::new(p);
@@ -436,42 +435,52 @@ pub fn read_sources_limited(paths: &[String], max_bytes: u64) -> Result<Vec<Sour
         let is_zip = display.to_lowercase().ends_with(".zip");
         let file = fs::File::open(path).map_err(|e| msg!("Lecture de {display} : {e}", "Cannot read {display}: {e}"))?;
         if is_zip {
-            read_zip(file, &display, max_bytes, &mut out)?;
+            read_zip(file, &display, &mut left, &mut out)?;
         } else {
             let mut bytes = Vec::new();
-            file.take(max_bytes)
+            file.take(MAX_XML_BYTES)
                 .read_to_end(&mut bytes)
                 .map_err(|e| msg!("Lecture de {display} : {e}", "Cannot read {display}: {e}"))?;
+            spend(&mut left, bytes.len())?;
             out.push(SourceDoc { name: p.clone(), bytes });
         }
     }
     Ok(out)
 }
 
+/// Décompte `read` octets de ce que l'import peut encore lire.
+fn spend(left: &mut u64, read: usize) -> Result<(), String> {
+    *left = left.checked_sub(read as u64).ok_or_else(|| {
+        msg!("Les fichiers sont trop volumineux une fois décompressés.", "The files are too large once uncompressed.")
+    })?;
+    Ok(())
+}
+
+/// Ajoute à `out` les fichiers `.xml` d'une archive. Les autres (images, notes…)
+/// ne sont pas ouverts ; un XML chiffré ou abîmé est rendu vide, donc compté
+/// comme ignoré à la conversion, sans faire échouer les autres.
 fn read_zip<R: Read + std::io::Seek>(
     reader: R,
     display: &str,
-    max_bytes: u64,
+    left: &mut u64,
     out: &mut Vec<SourceDoc>,
 ) -> Result<(), String> {
     let mut archive =
         zip::ZipArchive::new(reader).map_err(|e| msg!("Archive {display} illisible : {e}", "Unreadable archive {display}: {e}"))?;
     for i in 0..archive.len() {
-        let mut entry = archive
-            .by_index(i)
-            .map_err(|e| msg!("Archive {display} illisible : {e}", "Unreadable archive {display}: {e}"))?;
-        let name = entry.name().to_string();
+        let name = archive.name_for_index(i).unwrap_or_default().to_string();
         let hidden = name
             .split(['/', '\\'])
-            .any(|part| part.starts_with('.') || part == "__MACOSX");
-        if entry.is_dir() || hidden || !name.to_lowercase().ends_with(".xml") {
+            .any(|part| (part.starts_with('.') && part != "." && part != "..") || part == "__MACOSX");
+        if hidden || !name.to_lowercase().ends_with(".xml") {
             continue;
         }
         let mut bytes = Vec::new();
-        if (&mut entry).take(max_bytes).read_to_end(&mut bytes).is_err() {
-            // Entrée corrompue : comptée comme fichier ignoré à la conversion.
+        let read = archive.by_index(i).map(|entry| entry.take(MAX_XML_BYTES).read_to_end(&mut bytes));
+        if !matches!(read, Ok(Ok(_))) {
             bytes.clear();
         }
+        spend(left, bytes.len())?;
         out.push(SourceDoc { name: format!("{display}/{name}"), bytes });
     }
     Ok(())
@@ -903,13 +912,94 @@ mod tests {
         let songs = vec![song("A/B", Some(1)), song("A/B", Some(1)), song("C", None)];
         let bytes = songbook_zip(&songs, "ALF", "Verso", "2026-11-26T15:20:00Z").unwrap();
         let mut docs = Vec::new();
-        read_zip(Cursor::new(bytes), "x.zip", MAX_XML_BYTES, &mut docs).unwrap();
+        read_zip(Cursor::new(bytes), "x.zip", &mut MAX_TOTAL_BYTES.clone(), &mut docs).unwrap();
         let mut names: Vec<&str> = docs.iter().map(|d| d.name.as_str()).collect();
         names.sort();
         assert_eq!(names, vec!["x.zip/1 - A B (2).xml", "x.zip/1 - A B.xml", "x.zip/C.xml"]);
         let out = convert(docs, "ALF", "ALF");
         assert_eq!(out.ignored, 0);
         assert_eq!(out.songs.len(), 3);
+    }
+
+    fn zip_of(files: &[(&str, &[u8])]) -> Vec<u8> {
+        let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        for (name, bytes) in files {
+            zip.start_file(*name, zip::write::SimpleFileOptions::default()).unwrap();
+            zip.write_all(bytes).unwrap();
+        }
+        zip.finish().unwrap().into_inner()
+    }
+
+    /// Position de l'en-tête central de chaque fichier de l'archive.
+    fn central_headers(zip: &[u8]) -> Vec<usize> {
+        (0..zip.len() - 4).filter(|&i| &zip[i..i + 4] == b"PK\x01\x02").collect()
+    }
+
+    fn read_all(zip: Vec<u8>, max_total: u64) -> Result<Vec<(String, bool)>, String> {
+        let mut docs = Vec::new();
+        read_zip(Cursor::new(zip), "x.zip", &mut max_total.clone(), &mut docs)?;
+        Ok(docs.into_iter().map(|d| (d.name, d.bytes.is_empty())).collect())
+    }
+
+    #[test]
+    fn zip_reads_every_xml_and_skips_stray_files() {
+        let zip = zip_of(&[
+            ("a/b/un.xml", b"x"),
+            ("./deux.XML", b"x"),
+            ("a/../trois.xml", b"x"),
+            ("__MACOSX/a/._un.xml", b"x"),
+            (".cache/quatre.xml", b"x"),
+            ("a/._cinq.xml", b"x"),
+            ("dossier.xml/", b""),
+            ("note.txt", b"x"),
+        ]);
+        let mut names: Vec<_> = read_all(zip, 100).unwrap().into_iter().filter(|(_, empty)| !empty).map(|(n, _)| n).collect();
+        names.sort();
+        assert_eq!(names, ["x.zip/./deux.XML", "x.zip/a/../trois.xml", "x.zip/a/b/un.xml"]);
+        assert!(read_all(zip_of(&[]), 100).unwrap().is_empty());
+        for broken in [&b""[..], b"pas un zip"] {
+            assert!(read_all(broken.to_vec(), 100).unwrap_err().contains("x.zip"));
+        }
+        let whole = zip_of(&[("un.xml", b"x")]);
+        assert!(read_all(whole[..whole.len() - 30].to_vec(), 100).is_err());
+    }
+
+    /// Un fichier que l'archive ne sait pas rendre ne bloque pas les autres.
+    #[test]
+    fn unreadable_zip_entries_do_not_block_the_others() {
+        // Méthode de compression inconnue, sur un fichier qui n'est pas un chant.
+        let mut zip = zip_of(&[("note.txt", b"x"), ("un.xml", b"x")]);
+        let header = central_headers(&zip)[0];
+        zip[8] = 12;
+        zip[header + 10] = 12;
+        assert_eq!(read_all(zip, 100).unwrap(), [("x.zip/un.xml".to_string(), false)]);
+
+        // Chant chiffré : compté parmi les fichiers ignorés.
+        let mut zip = zip_of(&[("un.xml", b"x"), ("deux.xml", b"x")]);
+        let header = central_headers(&zip)[0];
+        zip[6] |= 1;
+        zip[header + 8] |= 1;
+        assert_eq!(read_all(zip, 100).unwrap(), [("x.zip/un.xml".to_string(), true), ("x.zip/deux.xml".to_string(), false)]);
+    }
+
+    #[test]
+    fn oversized_archives_are_refused() {
+        let spaces = vec![b' '; 60];
+        let zip = zip_of(&[("un.xml", &spaces), ("deux.xml", &spaces)]);
+        assert!(read_all(zip.clone(), 120).is_ok());
+        assert!(read_all(zip, 119).unwrap_err().contains("too large"));
+
+        // Un seul chant démesuré est tronqué, donc ignoré.
+        let huge = vec![b' '; MAX_XML_BYTES as usize + 1];
+        let mut docs = Vec::new();
+        read_zip(Cursor::new(zip_of(&[("un.xml", &huge)])), "x.zip", &mut MAX_TOTAL_BYTES.clone(), &mut docs).unwrap();
+        assert_eq!(docs[0].bytes.len() as u64, MAX_XML_BYTES);
+        assert_eq!(convert(docs, "X", "X").ignored, 1);
+
+        // Entités imbriquées (« billion laughs ») : refusées sans être développées.
+        let entities: String = (0..9).map(|i| format!("<!ENTITY e{} \"{}\">", i + 1, format!("&e{i};").repeat(10))).collect();
+        let bomb = format!("<!DOCTYPE song [<!ENTITY e0 \"ha\">{entities}]><song><properties><titles><title>&e9;</title></titles></properties></song>");
+        assert!(parse_song(&bomb).unwrap_err().contains("Unreadable XML"));
     }
 
     fn manifest_path(rel: &str) -> std::path::PathBuf {
@@ -951,7 +1041,7 @@ mod tests {
                 .collect();
             let zip = songbook_zip(&songs, &name, "Verso", "2026-11-26T15:20:00Z").unwrap();
             let mut docs = Vec::new();
-            read_zip(Cursor::new(zip), "x.zip", MAX_XML_BYTES, &mut docs).unwrap();
+            read_zip(Cursor::new(zip), "x.zip", &mut MAX_TOTAL_BYTES.clone(), &mut docs).unwrap();
             let back = convert(docs, &name, "X");
             assert_eq!(back.ignored, 0, "{}", file.display());
             assert_eq!(back.songs.len(), songs.len(), "{}", file.display());
