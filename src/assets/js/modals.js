@@ -62,8 +62,7 @@ function _closeModal(modal) {
 /** Réglages et À propos ne se superposent pas : ferme celle qui est ouverte pour
  *  laisser la place à l'autre. Faux si une boîte attend une réponse. */
 function _makeRoomForModal() {
-  // Le choix de l'écran, au lancement d'une projection, attend sa réponse.
-  if (_modalStack.length > 1 || document.querySelector('.screen-modal-overlay')) return false;
+  if (_modalStack.length > 1) return false;
   _topModal()?.close('outside');
   return !modalOpen();
 }

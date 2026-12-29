@@ -1175,63 +1175,6 @@ html[data-window-mode="shortcuts"] .main.card {
 }
 #songEditTextarea:focus { border-color: var(--ink-2); }
 
-/* Modale de sélection d'écran */
-.screen-modal-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 9999;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--overlay);
-}
-.screen-modal {
-  background: var(--raised);
-  border-radius: var(--radius);
-  padding: var(--sp-5);
-  max-width: 420px;
-  width: 90%;
-  box-shadow: var(--shadow-overlay);
-}
-.screen-modal__title {
-  margin: 0 0 var(--sp-3);
-  font-size: var(--fs-xl);
-  font-weight: 600;
-  color: var(--ink);
-}
-.screen-modal__list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-2);
-  margin-bottom: var(--sp-4);
-}
-.screen-modal__item {
-  appearance: none;
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-1);
-  padding: var(--sp-3);
-  border: 0;
-  background: transparent;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  text-align: left;
-  font-family: inherit;
-  font-size: var(--fs-md);
-  color: var(--ink);
-  transition: background 0.15s;
-}
-.screen-modal__item:hover { background: var(--hover); }
-.screen-modal__item-meta {
-  color: var(--ink-2);
-  font-size: var(--fs-sm);
-}
-.screen-modal__item strong { font-weight: 600; }
-.screen-modal__footer {
-  display: flex;
-  justify-content: flex-end;
-}
-
 /* ── RESPONSIVE 900px ─────────────────────────────────────────────────────── */
 @media (max-width: 900px) {
   :root { --content-gutter: var(--sp-4); }
@@ -1951,17 +1894,13 @@ html[data-window-mode="shortcuts"] .utility-section + .utility-section {
   from { opacity: 0; transform: scale(0.97); }
   to { opacity: 1; transform: scale(1); }
 }
-.screen-modal-overlay,
 .content-modal:not([hidden]) {
   animation: overlay-in 0.15s ease-out;
 }
-.screen-modal,
 .content-modal:not([hidden]) .content-modal-dialog {
   animation: pop-in 0.15s ease-out;
 }
 @media (prefers-reduced-motion: reduce) {
-  .screen-modal-overlay,
-  .screen-modal,
   .content-modal:not([hidden]),
   .content-modal:not([hidden]) .content-modal-dialog {
     animation: none;
@@ -1975,7 +1914,7 @@ html[data-window-mode="shortcuts"] .utility-section + .utility-section {
 
 /* Focus clavier commun à tous les contrôles interactifs. */
 :where(.tab, .hdr-btn, .settings-select, .filter-btn, .settings-close, .settings-nav-item,
-  .screen-modal__item, .empty-state-update,
+  .empty-state-update,
   .fb-tile-add, .fb-tile-remove):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;

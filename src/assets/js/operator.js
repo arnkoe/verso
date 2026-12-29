@@ -1624,12 +1624,8 @@ async function openProjection() {
     const saved = _savedScreen();
     let target = findSavedMonitor(monitors, saved);
     if (!target) {
-      const nonPrimary = monitors.find(m => !m.is_primary);
-      target = nonPrimary || (monitors.length > 1 ? await _askScreenChoice(monitors) : monitors[0]);
-      if (!target) return;
-      // Si le choix vient du sélecteur, target.label est déjà posé ; sinon on le
-      // calcule avec l'index dans la liste pour rester cohérent avec la modale.
-      if (!target.label) target = { ...target, label: _screenLabel(target, monitors.indexOf(target)) };
+      target = monitors.find(m => !m.is_primary) || monitors[0];
+      target = { ...target, label: _screenLabel(target, monitors.indexOf(target)) };
       // Le repli ne vaut que pour cette fois : ne pas écraser le choix d'un
       // projecteur débranché, ni mémoriser l'écran principal faute de mieux.
       if (!saved && !target.is_primary) _saveScreen(target);
@@ -1658,58 +1654,6 @@ async function restoreAndOpenProjection() {
     await project(lastActiveProjection);
   }
   await openProjection();
-}
-
-function _askScreenChoice(monitors) {
-  return new Promise(resolve => {
-    const overlay = document.createElement('div');
-    overlay.className = 'screen-modal-overlay';
-    const box = document.createElement('div');
-    box.className = 'screen-modal';
-    box.setAttribute('role', 'dialog');
-    box.setAttribute('aria-modal', 'true');
-    box.setAttribute('aria-labelledby', 'screenModalTitle');
-    box.innerHTML = `<h3 class="screen-modal__title" id="screenModalTitle">${esc(t('screen.pickTitle'))}</h3>
-      <div id="screenChoices" class="screen-modal__list"></div>
-      <div class="screen-modal__footer"><button id="screenCancel" class="hdr-btn">${esc(t('common.cancel'))}</button></div>`;
-    overlay.appendChild(box);
-    document.body.appendChild(overlay);
-
-    let settled = false;
-    const finish = choice => {
-      if (settled) return;
-      settled = true;
-      window.removeEventListener('keydown', onKeyDown, true);
-      overlay.remove();
-      resolve(choice);
-    };
-    const onKeyDown = e => {
-      if (e.key !== 'Escape') return;
-      e.preventDefault();
-      e.stopPropagation();
-      finish(null);
-    };
-    window.addEventListener('keydown', onKeyDown, true);
-    // Ferme seulement si le clic a commencé sur le fond (pas un glisser depuis la boîte).
-    let pressedOnOverlay = false;
-    overlay.addEventListener('mousedown', e => { pressedOnOverlay = e.target === overlay; });
-    overlay.addEventListener('click', e => {
-      if (e.target === overlay && pressedOnOverlay) finish(null);
-    });
-
-    const list = box.querySelector('#screenChoices');
-    monitors.forEach((m, i) => {
-      const btn = document.createElement('button');
-      btn.className = 'screen-modal__item';
-      const label = _screenLabel(m, i);
-      const primary = m.is_primary ? t('screen.primary') : '';
-      btn.innerHTML = `<strong>${esc(label)}${esc(primary)}</strong><span class="screen-modal__item-meta">${m.width}×${m.height} - ${esc(t('screen.position'))} ${m.x},${m.y}</span>`;
-      // Mémorise le libellé exact, réaffiché dans les Réglages.
-      btn.onclick = () => finish({ ...m, label });
-      list.appendChild(btn);
-    });
-    box.querySelector('#screenCancel').onclick = () => finish(null);
-  });
 }
 
 // ─── INIT ────────────────────────────────────────────────────────────────────
