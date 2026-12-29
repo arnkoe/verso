@@ -25,6 +25,9 @@ const MAX_TOTAL_BYTES  = 20 * 1024 * 1024;
 const MAX_PER_IP_HOUR  = 5;
 const MAX_PER_DAY      = 100;
 
+// A PHP notice printed before the JSON would make a sent message look failed.
+ini_set('display_errors', '0');
+
 header('Content-Type: application/json; charset=utf-8');
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: POST, OPTIONS');
