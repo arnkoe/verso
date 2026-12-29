@@ -1804,7 +1804,8 @@ function _applyRenamedCode(kind, { from, to }) {
 }
 
 function _retranslateDynamic() {
-  if (state.song) renderVerseList();
+  // Pendant l'édition, l'éditeur remplace la liste : exitEditMode() la réaffichera.
+  if (state.song && !document.getElementById('songEditArea')) renderVerseList();
   if (state.bible) renderBibleSubtitle();
   if (state.bible?.verses?.length) renderBibleTranslations();
   _retranslateProjection();
