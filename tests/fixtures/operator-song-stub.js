@@ -3,9 +3,19 @@
 // settings-stub.js) et utility.html : données déterministes, aucun accès fichier.
 // Appels notés dans window.__fixtureCalls. `?update=1.2.3` simule une mise à jour
 // disponible, `?update=fail` une vérification impossible.
+//
+// Les réponses suivent celles de src-tauri/src/lib.rs, erreurs comprises. Réglables
+// depuis la page : window.__fixtureDelay (commande → attente en ms, ou fonction
+// des arguments), window.__fixtureThrow (commande → message d'échec) et
+// window.__fixtureData (chants, recueils, Bibles). Les erreurs JavaScript de la page
+// sont notées dans window.__fixtureErrors.
 (() => {
   const lang = new URLSearchParams(location.search).get('lang');
   if (lang) try { localStorage.setItem('verso.lang', lang); } catch (_) {}
+
+  const errors = window.__fixtureErrors = [];
+  window.addEventListener('error', e => errors.push(e.message));
+  window.addEventListener('unhandledrejection', e => errors.push(`Promesse rejetée : ${e.reason}`));
 
   const verses = [
     { type: 'verse', number: 1, text: 'Première ligne de la strophe\nDeuxième ligne' },
@@ -29,6 +39,21 @@
   if (browse) for (let n = 60; n >= 2; n--) {
     songs.push({ id: n, title: `Chant officiel ${n}`, songbook_code: 'HEC', source_number: n, file: 'songbook-hec.json', read_only: true, verses });
   }
+  window.__fixtureData = { songs, songbooks, bibles };
+  const byName = (a, b) => (a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1);
+  const findSong = id => {
+    const song = songs.find(s => s.id === id);
+    if (!song) throw 'Chant introuvable';
+    return song;
+  };
+  // Dernier état projeté, relu au lancement. serde_json trie les clés des objets :
+  // l'état émis n'a pas l'ordre de celui qui a été envoyé.
+  // `?projection=<JSON>` : état laissé par la session précédente.
+  let projection = JSON.parse(new URLSearchParams(location.search).get('projection'));
+  const sortKeys = v => Array.isArray(v) ? v.map(sortKeys)
+    : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, sortKeys(v[k])]))
+    : v;
+  const settings = {};
   const books = code => !browse ? { Genèse: 1 } : {
     Genèse: 50, Exode: 40, Ruth: 4, [code === 'DRB' ? 'Psaume' : 'Psaumes']: 150,
     'Cantique des Cantiques': 8, Abdias: 1, Jean: 21, '1 Jean': 5, Jude: 1, Apocalypse: 22,
@@ -67,17 +92,24 @@
       incipits: s.verses.map(v => v.text.split('\n')[0]),
     })),
     get_song({ id }) {
-      const { id: _, file, ...song } = songs.find(s => s.id === id);
-      return structuredClone(song);
+      const { id: _, file, ...song } = findSong(id);
+      return song;
     },
-    update_song: ({ id, verses: v }) => { songs.find(s => s.id === id).verses = v; return null; },
-    list_songbooks: () => structuredClone(songbooks),
-    list_bibles: () => bibles.filter(b => !hidden.has(b.file)).map(({ code, name }) => ({ code, name })),
+    update_song({ id, verses: v }) {
+      if (!v.length) throw 'Le chant doit avoir au moins une strophe.';
+      const song = findSong(id);
+      if (song.read_only) throw 'Ce recueil est fourni avec Verso : il ne peut pas être modifié.';
+      song.verses = v.map(({ type, number, text }) => ({ type, ...(number != null && { number }), text }));
+      return null;
+    },
+    // Un recueil masqué garde son nom ; une Bible masquée n'est plus proposée.
+    list_songbooks: () => [...songbooks].sort(byName),
+    list_bibles: () => bibles.filter(b => !hidden.has(b.file)).map(({ code, name }) => ({ code, name })).sort(byName),
     bible_books: ({ bibleCode }) => ({
       bible_code: bibleCode, books: Object.keys(books(bibleCode)), chapter_counts: Object.values(books(bibleCode)),
     }),
     bible_chapter({ bibleCode, book, chapter }) {
-      if (!(chapter <= books(bibleCode)[book])) throw 'Référence introuvable';
+      if (!(chapter >= 1 && chapter <= books(bibleCode)[book])) throw 'Référence introuvable';
       return {
         verses: [1, 2].map(verse => `Verset ${verse} (${bibleCode})`),
         copyright: bibleCode === 'FAC' ? 'Texte factice - © Éditeur fictif, utilisé avec autorisation' : null,
@@ -85,6 +117,15 @@
     },
     list_content: () => [],
     list_monitors: () => [{ name: 'Écran', x: 0, y: 0, width: 1920, height: 1080, is_primary: true }],
+    get_projection_state: () => projection,
+    // Émis vers toutes les fenêtres, y compris celle qui l'a envoyé.
+    set_projection_state({ payload }) {
+      projection = sortKeys(payload);
+      setTimeout(() => emit('projection-update', structuredClone(projection)));
+      return null;
+    },
+    get_settings: () => settings,
+    save_settings: ({ changes }) => { Object.assign(settings, changes); return null; },
     open_projection: () => setProjection(true),
     close_projection: () => setProjection(false),
     is_projection_open: () => projectionOpen,
@@ -100,13 +141,20 @@
     },
   };
   window.__fixtureHandlers = handlers;
+  window.__fixtureDelay = {};
+  window.__fixtureThrow = {};
   window.__fixtureUpdate = new URLSearchParams(location.search).get('update');
 
   window.__TAURI__ = {
     core: {
       async invoke(cmd, args) {
-        calls.push({ cmd, args });
-        return handlers[cmd] ? handlers[cmd](args || {}) : null;
+        // Arguments et réponses traversent l'IPC : la page n'en partage aucun objet.
+        const sent = JSON.parse(JSON.stringify(args ?? {}));
+        calls.push({ cmd, args: sent });
+        const wait = window.__fixtureDelay[cmd];
+        if (wait) await new Promise(done => setTimeout(done, typeof wait === 'function' ? wait(sent) : wait));
+        if (window.__fixtureThrow[cmd]) throw window.__fixtureThrow[cmd];
+        return handlers[cmd] ? structuredClone(await handlers[cmd](sent)) : null;
       },
       convertFileSrc: p => p,
     },
