@@ -400,7 +400,7 @@ pub(super) fn rename_content_in(dir: &Path, kind: &str, file: &str, name: &str, 
         return Err(msg!("Le fichier {} existe déjà.", "The file {} already exists.", dest.display()));
     }
     write_atomic(&dest, &json)?;
-    if let Err(e) = fs::remove_file(&path) {
+    if let Err(e) = fs::remove_file(&path).map_err(io_text) {
         // L'ancien fichier reste en place : on retire le nouveau, pour ne pas
         // laisser le contenu en double.
         let _ = fs::remove_file(&dest);
@@ -434,7 +434,7 @@ pub fn delete_content(
         path.file_name().and_then(|n| n.to_str()).unwrap_or(&name)
     );
     backup.set_file_name(&backup_name);
-    fs::rename(&path, &backup).map_err(|e| msg!("Suppression : {e}", "Delete error: {e}"))?;
+    fs::rename(&path, &backup).map_err(io_text).map_err(|e| msg!("Suppression : {e}", "Delete error: {e}"))?;
     invalidate_caches(state, kind);
     Ok(())
 }

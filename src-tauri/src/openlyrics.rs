@@ -21,7 +21,7 @@ use std::path::Path;
 use roxmltree::Node;
 
 use crate::lang::msg;
-use crate::storage::{Extra, Song, Verse};
+use crate::storage::{io_text, Extra, Song, Verse};
 
 const NS: &str = "http://openlyrics.info/namespace/2009/song";
 
@@ -266,7 +266,7 @@ pub fn parse_song(xml: &str) -> Result<ParsedSong, String> {
     let doc = roxmltree::Document::parse_with_options(xml, opts).map_err(|e| msg!("XML illisible : {e}", "Unreadable XML: {e}"))?;
     let root = doc.root_element();
     if !is_el(&root, "song") {
-        return Err("Ce n'est pas un chant OpenLyrics.".into());
+        return Err(msg!("Ce n'est pas un chant OpenLyrics.", "This is not an OpenLyrics song."));
     }
     let props = child(root, "properties");
 
@@ -276,7 +276,7 @@ pub fn parse_song(xml: &str) -> Result<ParsedSong, String> {
         .flat_map(|t| children(t, "title"))
         .map(plain_text)
         .find(|t| !t.is_empty())
-        .ok_or("Chant sans titre.")?;
+        .ok_or_else(|| msg!("Chant sans titre.", "The song has no title."))?;
 
     let mut authors: Vec<String> = Vec::new();
     for a in props
@@ -339,7 +339,7 @@ pub fn parse_song(xml: &str) -> Result<ParsedSong, String> {
         sections.push((name, Verse { vtype: vtype.to_string(), number, text, extra: Extra::new() }));
     }
     if sections.is_empty() {
-        return Err("Chant sans paroles.".into());
+        return Err(msg!("Chant sans paroles.", "The song has no lyrics."));
     }
 
     let verses = apply_order(&sections, &order);
@@ -434,13 +434,14 @@ pub fn read_sources(paths: &[String]) -> Result<Vec<SourceDoc>, String> {
         let path = Path::new(p);
         let display = path.file_name().and_then(|n| n.to_str()).unwrap_or(p).to_string();
         let is_zip = display.to_lowercase().ends_with(".zip");
-        let file = fs::File::open(path).map_err(|e| msg!("Lecture de {display} : {e}", "Cannot read {display}: {e}"))?;
+        let file = fs::File::open(path).map_err(io_text).map_err(|e| msg!("Lecture de {display} : {e}", "Cannot read {display}: {e}"))?;
         if is_zip {
             read_zip(file, &display, &mut left, &mut out)?;
         } else {
             let mut bytes = Vec::new();
             file.take(MAX_XML_BYTES)
                 .read_to_end(&mut bytes)
+                .map_err(io_text)
                 .map_err(|e| msg!("Lecture de {display} : {e}", "Cannot read {display}: {e}"))?;
             spend(&mut left, bytes.len())?;
             out.push(SourceDoc { name: p.clone(), bytes });
@@ -467,7 +468,9 @@ fn read_zip<R: Read + std::io::Seek>(
     out: &mut Vec<SourceDoc>,
 ) -> Result<(), String> {
     let mut archive =
-        zip::ZipArchive::new(reader).map_err(|e| msg!("Archive {display} illisible : {e}", "Unreadable archive {display}: {e}"))?;
+        zip::ZipArchive::new(reader).map_err(|_| {
+            msg!("{display} n'est pas une archive .zip valable, ou elle est incomplète.", "{display} is not a valid .zip archive, or it is incomplete.")
+        })?;
     for i in 0..archive.len() {
         let name = archive.name_for_index(i).unwrap_or_default().to_string();
         let hidden = name

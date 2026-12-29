@@ -75,7 +75,7 @@ fn load_bible_in(dir: &Path, state: &AppState, bible_code: &str) -> Result<Bible
     // interne de la Bible reste la source de vérité.
     let path = find_bible_path(dir, bible_code)
         .ok_or_else(|| msg!("Bible « {bible_code} » introuvable", "Bible “{bible_code}” not found"))?;
-    let bible = read_bible_file(&path).map_err(|e| format!("{bible_code} : {e}"))?;
+    let bible = read_bible_file(&path).map_err(|e| msg!("{bible_code} : {e}", "{bible_code}: {e}"))?;
     cache.insert(bible_code.to_string(), bible.clone());
     Ok(bible)
 }

@@ -218,7 +218,10 @@ pub fn parse_full(bytes: &[u8], source_name: &str) -> Result<(Bible, Option<Stri
     }
     let text = crate::openlyrics::decode(bytes);
     let opts = ParsingOptions { allow_dtd: true, ..Default::default() };
-    let doc = Document::parse_with_options(&text, opts).map_err(|e| msg!("XML illisible : {e}", "Unreadable XML: {e}"))?;
+    let doc = Document::parse_with_options(&text, opts).map_err(|e| {
+        let row = e.pos().row;
+        msg!("XML illisible, ligne {row} ({e}).", "Unreadable XML, line {row} ({e}).")
+    })?;
     let root = doc.root_element();
     if !name_is(&root, &["XMLBIBLE", "X"]) {
         return Err(msg!(

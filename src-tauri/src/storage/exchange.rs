@@ -122,7 +122,7 @@ fn export_content_in(dir: &Path, kind: &str, filename: &str, dest: &str) -> Resu
         "bibles" => bible_export_bytes(&read_exportable_bible(dir, filename)?)?,
         _ => return Err(msg!("Type de contenu invalide", "Invalid content type")),
     };
-    fs::write(dest, out).map_err(|e| msg!("Écriture : {e}", "Write error: {e}"))
+    fs::write(dest, out).map_err(io_text).map_err(|e| msg!("Écriture : {e}", "Write error: {e}"))
 }
 
 /// Bible lisible trouvée dans un fichier Zefania, proposée à l'utilisateur
@@ -148,6 +148,7 @@ fn read_zefania_xml(source: &str) -> Result<(String, Vec<u8>), String> {
     let mut bytes = Vec::new();
     fs::File::open(path)
         .and_then(|f| f.take(crate::zefania::MAX_XML_BYTES).read_to_end(&mut bytes))
+        .map_err(io_text)
         .map_err(|e| msg!("Lecture de {label} : {e}", "Cannot read {label}: {e}"))?;
     Ok((label, bytes))
 }
@@ -283,7 +284,7 @@ pub fn export_openlyrics(app: &AppHandle, filename: &str, dest: &str) -> Result<
     let generator = format!("Verso {}", app.package_info().version);
     let modified = chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false);
     let zip = crate::openlyrics::songbook_zip(&book.songs, &name, &generator, &modified)?;
-    fs::write(dest, zip).map_err(|e| msg!("Écriture : {e}", "Write error: {e}"))?;
+    fs::write(dest, zip).map_err(io_text).map_err(|e| msg!("Écriture : {e}", "Write error: {e}"))?;
     Ok(book.songs.len())
 }
 
@@ -295,7 +296,7 @@ pub fn export_zefania(app: &AppHandle, filename: &str, dest: &str) -> Result<(),
 fn export_zefania_in(dir: &Path, filename: &str, dest: &str) -> Result<(), String> {
     let bytes = read_exportable_bible(dir, filename)?;
     let bible = parse_bible(&bytes)?;
-    fs::write(dest, crate::zefania::to_xml(&bible)).map_err(|e| msg!("Écriture : {e}", "Write error: {e}"))
+    fs::write(dest, crate::zefania::to_xml(&bible)).map_err(io_text).map_err(|e| msg!("Écriture : {e}", "Write error: {e}"))
 }
 
 #[cfg(test)]

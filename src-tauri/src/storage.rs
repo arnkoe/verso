@@ -223,8 +223,22 @@ fn path_name(path: &Path) -> &str {
     path.file_name().and_then(|name| name.to_str()).unwrap_or_default()
 }
 
+/// Cause d'une erreur de fichier, dans la langue de l'interface pour les plus
+/// courantes : celles du système sont en anglais sur macOS.
+pub(crate) fn io_text(e: std::io::Error) -> String {
+    use std::io::ErrorKind::*;
+    match e.kind() {
+        NotFound => msg!("fichier ou dossier introuvable", "file or folder not found"),
+        PermissionDenied | ReadOnlyFilesystem => msg!("accès refusé", "access denied"),
+        StorageFull | QuotaExceeded => msg!("disque plein", "disk full"),
+        InvalidFilename => msg!("nom de fichier trop long ou interdit", "file name too long or not allowed"),
+        IsADirectory => msg!("c'est un dossier", "it is a folder"),
+        _ => e.to_string(),
+    }
+}
+
 fn read_file(path: &Path) -> Result<Vec<u8>, String> {
-    fs::read(path).map_err(|e| msg!("Lecture : {e}", "Read error: {e}"))
+    fs::read(path).map_err(io_text).map_err(|e| msg!("Lecture : {e}", "Read error: {e}"))
 }
 
 /// Octets JSON d'un fichier tapé à la main : le Bloc-notes de Windows y ajoute un
@@ -259,7 +273,7 @@ fn to_json<T: Serialize>(value: &T) -> Result<Vec<u8>, String> {
 /// Écriture atomique : écrit dans un fichier temporaire puis renomme.
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
     replace_atomic(path, |tmp| {
-        fs::write(tmp, bytes).map_err(|e| msg!("Écriture : {e}", "Write error: {e}"))
+        fs::write(tmp, bytes).map_err(io_text).map_err(|e| msg!("Écriture : {e}", "Write error: {e}"))
     })
 }
 
@@ -267,7 +281,7 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
 /// `src` est ce même fichier (une copie directe le viderait).
 fn copy_atomic(src: &Path, dest: &Path) -> Result<(), String> {
     replace_atomic(dest, |tmp| {
-        fs::copy(src, tmp).map(|_| ()).map_err(|e| msg!("Copie : {e}", "Copy error: {e}"))
+        fs::copy(src, tmp).map(|_| ()).map_err(io_text).map_err(|e| msg!("Copie : {e}", "Copy error: {e}"))
     })
 }
 
@@ -279,7 +293,7 @@ fn replace_atomic(path: &Path, fill: impl FnOnce(&Path) -> Result<(), String>) -
     let count = COUNT.fetch_add(1, Ordering::Relaxed);
     let tmp = path.with_file_name(format!(".verso-{}-{count}.tmp", std::process::id()));
     let done = fill(&tmp)
-        .and_then(|()| fs::rename(&tmp, path).map_err(|e| msg!("Renommage : {e}", "Rename error: {e}")));
+        .and_then(|()| fs::rename(&tmp, path).map_err(io_text).map_err(|e| msg!("Renommage : {e}", "Rename error: {e}")));
     if done.is_err() {
         let _ = fs::remove_file(&tmp);
     }
@@ -349,6 +363,28 @@ mod tests {
         assert!(copy_atomic(&dir.join("absent.png"), &dir.join("a.png")).is_err());
         assert_eq!(fs::read(dir.join("a.png")).unwrap(), b"image");
         assert_eq!(names(&dir), ["a.png", "pris.json"]);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn file_errors_are_explained() {
+        let dir = test_dir("errors");
+        assert_eq!(read_file(&dir.join("absent")).unwrap_err(), "Read error: file or folder not found");
+        assert_eq!(write_atomic(&dir.join("absent/x"), b"").unwrap_err(), "Write error: file or folder not found");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(read_file(&dir).unwrap_err(), "Read error: it is a folder");
+            let path = dir.join("x.json");
+            fs::write(&path, "avant").unwrap();
+            fs::set_permissions(&dir, fs::Permissions::from_mode(0o500)).unwrap();
+            assert_eq!(write_atomic(&path, b"apres").unwrap_err(), "Write error: access denied");
+            fs::set_permissions(&dir, fs::Permissions::from_mode(0o700)).unwrap();
+            assert_eq!(fs::read(&path).unwrap(), b"avant");
+        }
+        let long = dir.join(songbook_file_name(&"a".repeat(300)));
+        assert_eq!(write_atomic(&long, b"{}").unwrap_err(), "Rename error: file name too long or not allowed");
+        assert_eq!(names(&dir).iter().filter(|n| n.ends_with(".tmp")).count(), 0);
         fs::remove_dir_all(dir).unwrap();
     }
 
