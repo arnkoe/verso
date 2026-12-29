@@ -149,11 +149,38 @@
   overflow-wrap: break-word;
 }
 
-/* Strophe courante : soulignée dans le header.
+/* Header d'un chant : titre à gauche, plan (R S1 R S2...) à droite. Si la place
+   manque, c'est le titre qui est coupé, jamais le plan. */
+.content-text .song-reference {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 3cqw;
+}
+.content-text .reference-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.content-text .reference-plan {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  gap: .12em;
+}
+/* Partie en cours : pastille aux couleurs inversées du slide. Sans marge interne
+   verticale, pour ne pas changer la hauteur du header.
    Via une classe CSS et non un style inline, car la CSP de la fenêtre de
    projection (nonce Tauri) bloque les attributs `style` inline. */
-.content-text .reference .reference-current {
-  text-decoration: underline;
+.content-text .plan-part {
+  padding: 0 .3em;
+  border-radius: .22em;
+  font-weight: 400;
+}
+.content-text .plan-part.is-current {
+  background: var(--slide-ink);
+  color: var(--slide-bg);
+  font-weight: 700;
 }
 
 /* Disposition choisie dans les Réglages : attributs posés sur <html> par
@@ -163,6 +190,12 @@
 }
 :root[data-slide-align="center"] .content-text :is(.verse-text, .bible-text) {
   align-items: center;
+}
+/* Header d'un chant : titre et plan centrés ensemble. `safe` : un plan plus large
+   que le slide déborde à droite seulement, son début reste visible. */
+:root[data-slide-align="center"] .content-text .song-reference {
+  justify-content: safe center;
+  gap: 4cqw;
 }
 :root[data-slide-valign="center"] .content-text :is(.verse-text, .bible-text) {
   justify-content: center;

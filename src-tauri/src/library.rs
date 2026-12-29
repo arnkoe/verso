@@ -1,6 +1,7 @@
 //! Contenus fournis avec Verso : les recueils et les Bibles livrés avec l'app
-//! (`SONGBOOK_SEED_FILES`, `BIBLE_SEED_FILES`). Ils sont en lecture seule pour
-//! l'utilisateur, qui peut seulement les masquer, et tenus à jour par l'éditeur.
+//! (`SONGBOOK_SEED_FILES`, `BIBLE_SEED_FILES`, `LICENSED_BIBLE_SEED_FILES`). Ils
+//! sont en lecture seule pour l'utilisateur, qui peut seulement les masquer, et
+//! tenus à jour par l'éditeur.
 //!
 //! Deux sources, dans cet ordre :
 //!   1. les fichiers du build, installés au démarrage s'ils manquent ou si une
@@ -28,18 +29,31 @@ use tauri::{AppHandle, Manager};
 
 use crate::lang::msg;
 use crate::licensed;
-use crate::storage::{self, AppState, BIBLE_SEED_FILES, SONGBOOK_SEED_FILES};
+use crate::storage::{self, AppState, BIBLE_SEED_FILES, LICENSED_BIBLE_SEED_FILES, SONGBOOK_SEED_FILES};
 use crate::sync;
 
 type SeedFile = (&'static str, &'static str);
 
-/// Sources en ligne : type de contenu, fichiers officiels, dépôt, dossier. Ces
+/// Type de contenu, listes de fichiers officiels, dépôt, dossier.
+type Source = (&'static str, &'static [&'static [SeedFile]], &'static str, &'static str);
+
+/// Sources en ligne. Les fichiers se lisent par `readable_files`. Ces
 /// dépôts sont publics : une Bible sous licence n'y figure que chiffrée
 /// (`.vblic`), jamais en JSON.
-const SOURCES: &[(&str, &[SeedFile], &str, &str)] = &[
-    ("songbooks", SONGBOOK_SEED_FILES, "arnkoe/verso-songbooks", ""),
-    ("bibles", BIBLE_SEED_FILES, "arnkoe/verso", "src-tauri/resources/bibles"),
+const SOURCES: &[Source] = &[
+    ("songbooks", &[SONGBOOK_SEED_FILES], "arnkoe/verso-songbooks", ""),
+    ("bibles", &[BIBLE_SEED_FILES, LICENSED_BIBLE_SEED_FILES], "arnkoe/verso", "src-tauri/resources/bibles"),
 ];
+
+/// Fichiers d'une source que ce build sait lire : sans clé, les Bibles sous
+/// licence sont ignorées, à l'installation comme à la mise à jour.
+fn readable_files(lists: &[&[SeedFile]]) -> Vec<SeedFile> {
+    lists
+        .concat()
+        .into_iter()
+        .filter(|file| licensed::has_key() || !licensed::is_licensed_file(file.1))
+        .collect()
+}
 
 /// Taille maximale acceptée pour un fichier téléchargé.
 const MAX_DOWNLOAD_BYTES: u64 = 32 * 1024 * 1024;
@@ -192,6 +206,7 @@ pub fn install_bundled(app: &AppHandle) {
     };
     let version = app.package_info().version.to_string();
     let result = install_bundled_in(
+        SOURCES,
         &resource_dir,
         &storage::data_dir(app),
         &version,
@@ -208,6 +223,7 @@ pub fn install_bundled(app: &AppHandle) {
 /// premier passage est remplacé, même modifié. Sur un poste synchronisé
 /// (`synced`), les recueils présents sont laissés à `sync`.
 fn install_bundled_in(
+    sources: &[Source],
     resource_dir: &Path,
     data_dir: &Path,
     app_version: &str,
@@ -217,8 +233,8 @@ fn install_bundled_in(
     let mut state = read_state(data_dir);
     let same_app = state.app_version == app_version;
     let mut errors = Vec::new();
-    for (kind, files, ..) in SOURCES {
-        for file in *files {
+    for (kind, lists, ..) in sources {
+        for file in &readable_files(lists) {
             let name = seed_name(file);
             let dest = data_dir.join(file.1);
             let exists = dest.exists();
@@ -297,11 +313,11 @@ pub async fn update_online(app: &AppHandle) -> Result<Vec<String>, String> {
     let data_dir = storage::data_dir(app);
     let mut changed = Vec::new();
     let mut errors = Vec::new();
-    for (kind, files, repo, dir) in SOURCES {
+    for (kind, lists, repo, dir) in SOURCES {
         if *kind == "songbooks" && sync::is_configured(app) {
             continue;
         }
-        match update_kind(&client, &data_dir, files, repo, dir).await {
+        match update_kind(&client, &data_dir, &readable_files(lists), repo, dir).await {
             Ok((updated, mut failed)) => {
                 if updated {
                     storage::invalidate_caches(&app.state::<AppState>(), kind);
@@ -356,12 +372,12 @@ async fn update_kind(
         }
         let url = format!("https://api.github.com/repos/{repo}/git/blobs/{}", entry.sha);
         let result = match get(client, &url, "application/vnd.github.raw+json").await {
-            Ok(bytes) => check_download(name, &entry.sha, &bytes)
-                .and_then(|()| storage::write_atomic(&dest, &bytes)),
+            Ok(bytes) => install_download(&dest, name, &entry.sha, &bytes),
             Err(e) => Err(e),
         };
         match result {
-            Ok(()) => {
+            Ok(false) => {}
+            Ok(true) => {
                 updated = true;
                 if let Err(e) = record_install(data_dir, name) {
                     errors.push(format!("{name} : {e}"));
@@ -385,6 +401,19 @@ async fn get(client: &reqwest::Client, url: &str, accept: &str) -> Result<Vec<u8
     Ok(bytes.to_vec())
 }
 
+/// Remplace `dest` par un fichier téléchargé, s'il passe `check_download`. Renvoie
+/// faux, sans erreur, pour une Bible sous licence chiffrée avec une clé plus
+/// récente que cette version de Verso : le fichier installé est gardé.
+fn install_download(dest: &Path, name: &str, sha: &str, bytes: &[u8]) -> Result<bool, String> {
+    let intact = blob_sha(bytes) == sha;
+    if intact && licensed::is_licensed_file(name) && licensed::has_unknown_key(bytes) {
+        return Ok(false);
+    }
+    check_download(name, sha, bytes)?;
+    storage::write_atomic(dest, bytes)?;
+    Ok(true)
+}
+
 /// Vérifie un fichier téléchargé : empreinte annoncée, puis contenu lisible par
 /// cette version de Verso et portant le code attendu.
 fn check_download(name: &str, sha: &str, bytes: &[u8]) -> Result<(), String> {
@@ -403,14 +432,19 @@ mod tests {
     const HEC: &str = "songbooks/songbook-hec.json";
     const LSG: &str = "bibles/bible-lsg.json";
 
+    /// Installation depuis les sources réelles.
+    fn install_bundled_in(res: &Path, data: &Path, version: &str, synced: bool) -> Result<(), String> {
+        super::install_bundled_in(SOURCES, res, data, version, synced)
+    }
+
     /// Dossiers `ressources` et `données` temporaires, avec les cinq fichiers
     /// officiels remplacés par un contenu court.
     fn setup(label: &str) -> (PathBuf, PathBuf) {
         let stamp = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
         let root = std::env::temp_dir().join(format!("verso-library-{label}-{stamp}"));
         let (res, data) = (root.join("res"), root.join("data"));
-        for (_, files, ..) in SOURCES {
-            for (src, dest) in *files {
+        for (_, lists, ..) in SOURCES {
+            for (src, dest) in readable_files(lists) {
                 fs::create_dir_all(res.join(src).parent().unwrap()).unwrap();
                 fs::create_dir_all(data.join(dest).parent().unwrap()).unwrap();
                 fs::write(res.join(src), b"v1").unwrap();
@@ -571,7 +605,7 @@ mod tests {
     /// un fichier intact, à la clé de ce build et au bon nom, remplace l'ancien.
     #[test]
     fn licensed_download_is_checked_before_it_replaces_a_file() {
-        use crate::licensed::{test_key, tests::{install, FIXTURE, KEY}};
+        use crate::licensed::{test_key, tests::{install, seal, without_credit, FIXTURE, KEY}};
         let (_, data) = setup("licensed-download");
         let good = fs::read(install(&data, FIXTURE)).unwrap();
         let check = |name: &str, bytes: &[u8]| check_download(name, &blob_sha(bytes), bytes);
@@ -583,18 +617,118 @@ mod tests {
         assert!(check("bible-fac.vblic", &good[..good.len() - 1]).is_err(), "tronqué");
         assert!(check("bible-fac.vblic", FIXTURE.as_bytes()).is_err(), "JSON en clair");
         assert!(check("bible-fac.json", &good).is_err(), "fichier chiffré sous un nom de JSON");
+        for json in without_credit() {
+            assert!(check("bible-fac.vblic", &seal(&json)).unwrap_err().contains("copyright"), "{json}");
+        }
         for key in [None, Some([8; 32])] {
             test_key::set(key);
             assert!(check("bible-fac.vblic", &good).is_err());
         }
     }
 
-    /// Les fichiers livrés passent le contrôle appliqué aux téléchargements.
+    /// Une Bible sous licence listée suit le chemin des autres contenus :
+    /// installée depuis le build, corrigée en ligne, puis par une version de l'app.
+    #[test]
+    fn listed_licensed_bible_is_installed_then_updated() {
+        use crate::licensed::{test_key, tests::{seal, FIXTURE, KEY}};
+        const NAME: &str = "bible-fac.vblic";
+        const FAC: &str = "bibles/bible-fac.vblic";
+        const LISTED: &[Source] = &[("bibles", &[BIBLE_SEED_FILES, &[("resources/bibles/bible-fac.vblic", FAC)]], "", "")];
+        let (res, data) = setup("licensed-listed");
+        let install = |version| super::install_bundled_in(LISTED, &res, &data, version, false);
+        let dest = data.join(FAC);
+        let installed = || fs::read(&dest).unwrap();
+        let version = |text: &str| seal(&FIXTURE.replace("Premier verset inventé", text));
+        let (v1, v2, v3) = (version("Un"), version("Deux"), version("Trois"));
+
+        test_key::set(Some(KEY));
+        ship(&res, FAC, &v1);
+        install("1.0.0").unwrap();
+        assert_eq!(installed(), v1);
+        assert_eq!(fs::read(data.join(LSG)).unwrap(), b"v1");
+
+        // Téléchargement tronqué : refusé, le fichier en place est gardé.
+        let truncated = &v2[..v2.len() - 1];
+        assert!(install_download(&dest, NAME, &blob_sha(truncated), truncated).is_err());
+        assert_eq!(installed(), v1);
+        assert!(install_download(&dest, NAME, &blob_sha(&v2), &v2).unwrap());
+        assert_eq!(installed(), v2);
+
+        // La correction en ligne reste tant que l'app ne livre rien de neuf.
+        install("1.1.0").unwrap();
+        assert_eq!(installed(), v2);
+        ship(&res, FAC, &v3);
+        install("1.2.0").unwrap();
+        assert_eq!(installed(), v3);
+    }
+
+    /// Après un changement de clé, une version installée garde sa Bible, sans
+    /// erreur. Tout autre fichier refusé reste une erreur.
+    #[test]
+    fn download_with_an_unknown_key_is_not_an_update() {
+        use crate::licensed::{self, test_key, tests::{install, seal, FIXTURE, KEY}};
+        const NAME: &str = "bible-fac.vblic";
+        let (_, data) = setup("licensed-new-key");
+        let dest = install(&data, FIXTURE);
+        let current = fs::read(&dest).unwrap();
+        let download = |name: &str, bytes: &[u8]| install_download(&dest, name, &blob_sha(bytes), bytes);
+        let newer = seal(&FIXTURE.replace("Premier verset inventé", "Corrigé"));
+
+        // Cette version a la clé `KEY` ; le fichier en ligne en annonce une autre.
+        test_key::set(Some(KEY));
+        let mut other_key = newer.clone();
+        other_key[6] ^= 1;
+        assert_eq!(download(NAME, &other_key), Ok(false));
+        assert_eq!(fs::read(&dest).unwrap(), current);
+        assert_eq!(licensed::read(&dest).unwrap().bible_code, "FAC");
+
+        // Téléchargement abîmé, même si l'octet touché est dans l'identifiant.
+        assert!(install_download(&dest, NAME, &blob_sha(&newer), &other_key).is_err());
+        // Fichier altéré, tronqué, ou chiffré sous un nom de JSON.
+        let mut altered = newer.clone();
+        *altered.last_mut().unwrap() ^= 1;
+        assert!(download(NAME, &altered).is_err());
+        assert!(download(NAME, &other_key[..12]).is_err());
+        assert!(download("bible-fac.json", &other_key).is_err());
+        assert_eq!(fs::read(&dest).unwrap(), current);
+
+        assert_eq!(download(NAME, &newer), Ok(true));
+        assert_eq!(fs::read(&dest).unwrap(), newer);
+    }
+
+    /// Build sans clé : la Bible sous licence est ignorée sans erreur, que son
+    /// fichier soit livré ou non ; un build avec clé l'installe ensuite.
+    #[test]
+    fn listed_licensed_bible_is_skipped_without_a_key() {
+        use crate::licensed::{test_key, tests::{seal, FIXTURE, KEY}};
+        const FAC: &str = "bibles/bible-fac.vblic";
+        const LISTS: &[&[SeedFile]] = &[BIBLE_SEED_FILES, &[("resources/bibles/bible-fac.vblic", FAC)]];
+        const LISTED: &[Source] = &[("bibles", LISTS, "", "")];
+        let (res, data) = setup("licensed-skipped");
+        let install = || super::install_bundled_in(LISTED, &res, &data, "1.0.0", false);
+
+        test_key::set(None);
+        assert_eq!(readable_files(LISTS), BIBLE_SEED_FILES);
+        install().unwrap();
+        ship(&res, FAC, &seal(FIXTURE));
+        install().unwrap();
+        assert!(!data.join(FAC).exists());
+        assert!(data.join(LSG).exists());
+
+        test_key::set(Some(KEY));
+        assert_eq!(readable_files(LISTS).len(), BIBLE_SEED_FILES.len() + 1);
+        install().unwrap();
+        assert!(data.join(FAC).exists());
+    }
+
+    /// Les fichiers livrés passent le contrôle appliqué aux téléchargements. Les
+    /// Bibles sous licence ne sont contrôlées qu'avec la clé (`VERSO_BIBLE_KEY`) :
+    /// à lancer ainsi avant de les publier.
     #[test]
     fn shipped_files_pass_the_download_check() {
         let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-        for (_, files, ..) in SOURCES {
-            for file in *files {
+        for (_, lists, ..) in SOURCES {
+            for file in &readable_files(lists) {
                 let bytes = fs::read(root.join(file.0)).unwrap();
                 storage::check_official_file(seed_name(file), &bytes).unwrap();
             }
@@ -609,7 +743,8 @@ mod tests {
         let (_, data) = setup("online");
         let client = reqwest::Client::builder().user_agent("Verso/test").build().unwrap();
         tauri::async_runtime::block_on(async {
-            for (_, files, repo, dir) in SOURCES {
+            for (_, lists, repo, dir) in SOURCES {
+                let files = &readable_files(lists);
                 let (updated, errors) = update_kind(&client, &data, files, repo, dir).await.unwrap();
                 assert!(updated && errors.is_empty(), "{errors:?}");
                 let (again, _) = update_kind(&client, &data, files, repo, dir).await.unwrap();

@@ -81,6 +81,14 @@ function setLive(el, isLive) {
   el.classList.toggle('active', isLive);
   const action = el.querySelector('.strophe-action');
   if (action) action.innerHTML = isLive ? livePill() : '';
+  syncLiveList(el.parentElement);
+}
+
+// Indique sur la liste si l'un de ses items est en projection : la feuille de
+// style atténue alors les autres. À rappeler après chaque rendu d'une liste,
+// son conteneur gardant sinon la classe du contenu précédent.
+function syncLiveList(list) {
+  list.classList.toggle('has-live', !!list.querySelector('.list-item.active'));
 }
 
 // ─── PROJECTION API ──────────────────────────────────────────────────────────
@@ -239,6 +247,13 @@ async function loadSongCache() {
       .catch(err => { songCachePromise = null; throw err; });
   }
   return songCachePromise;
+}
+
+// Le cache et sa promesse vont ensemble : une promesse déjà résolue, laissée en
+// place, serait réutilisée par `loadSongCache` sans jamais remplir le cache.
+function invalidateSongCache() {
+  songCache = null;
+  songCachePromise = null;
 }
 
 // Une saisie faite pendant ce chargement affiche elle-même son résultat.
@@ -419,9 +434,12 @@ function renderVerseList() {
   const song = state.song;
   if (!song) return;
   const verseList = document.getElementById('verseList');
+  // songVerse garde la dernière strophe projetée, même masquée ou remplacée à
+  // l'écran par un autre contenu.
+  const songOnScreen = state.projection?.type === 'song';
   verseList.innerHTML = song.verses.map((verse, i) => {
     const shortLabel = verseShortLabel(verse.type, verse.number);
-    const isLive = i === state.songVerse;
+    const isLive = songOnScreen && i === state.songVerse;
     return `<div class="list-item strophe-item${isLive ? ' active' : ''}" data-verse="${i}" data-action="projectVerse">
       <div class="strophe-index">
         <div class="strophe-action">${isLive ? livePill() : ''}</div>
@@ -430,6 +448,7 @@ function renderVerseList() {
       <div class="strophe-text">${esc(verse.text)}</div>
     </div>`;
   }).join('');
+  syncLiveList(verseList);
 }
 
 function projectVerse(i) {
@@ -443,6 +462,8 @@ function projectVerse(i) {
     songbook_code: state.song.songbook_code,
     source_number: state.song.source_number,
     verseText: state.song.verses[i].text,
+    // Types et numéros : de quoi retraduire les libellés d'un chant déjà projeté.
+    verses: state.song.verses.map(({ type, number }) => ({ type, number })),
     verseLabels: state.song.verses.map(v => verseShortLabel(v.type, v.number)),
     // Ligne de crédit : l'auteur, suivi du copyright quand il existe.
     copyright: [state.song.author, state.song.copyright]
@@ -900,7 +921,7 @@ async function fetchBibleChapter(ref, show = true) {
 function renderBibleSubtitle() {
   const { bibleCode, copyright } = state.bible;
   document.getElementById('bibleSubtitle').textContent =
-    'Traduction ' + bibleName(bibleCode) + (copyright ? ' - ' + copyright : '');
+    t('bible.subtitle', { name: bibleName(bibleCode) }) + (copyright ? ' - ' + copyright : '');
 }
 
 function renderBibleVerses(verses) {
@@ -915,6 +936,7 @@ function renderBibleVerses(verses) {
       <span class="bible-verse-text">${esc(v.text)}</span>
     </div>`;
   }).join('');
+  syncLiveList(list);
 }
 
 function projectBibleVerse(i) {
@@ -928,6 +950,7 @@ function projectBibleVerse(i) {
     // Nom lisible de la traduction pour l'en-tête de projection (le code sert
     // de repli si la bible n'expose pas de nom).
     bibleName: bibleName(state.bible.bibleCode),
+    translationLabel: t('projection.translation', { name: bibleName(state.bible.bibleCode) }),
     reference: `${v.book} ${v.chapter}:${v.verse}`,
     text: v.text,
     copyright: state.bible?.copyright || '',
@@ -999,6 +1022,7 @@ function renderPdfPageList(filename, pageCount) {
       </div>
     </div>
   `).join('');
+  syncLiveList(list);
 }
 
 let _pdfThumbToken = 0;
@@ -1293,20 +1317,18 @@ function syncList(selector, matchFn) {
   if (target) target.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
+// Une seule liste porte le repère : celle du contenu à l'écran. songVerse et
+// bibleVerse valent -1 si le chant ou le chapitre ouvert n'est pas celui projeté.
 function syncActiveItems(s) {
   if (!s) return;
-  if (s.type === 'blank') {
-    document.querySelectorAll('.list-item').forEach(el => el.classList.remove('active'));
-    document.querySelectorAll('.strophe-action').forEach(el => { el.innerHTML = ''; });
-  } else if (s.type === 'song') {
-    syncList('#verseList .strophe-item', el => parseInt(el.dataset.verse) === s.verse);
-  } else if (s.type === 'bible') {
-    syncList('#bibleVerseList .bible-verse-item', el => parseInt(el.dataset.verse) === s.verse);
-  } else if (s.type === 'pdf') {
-    syncList('#pdfPageList .pdf-page-item', el => parseInt(el.dataset.page) === s.page);
-  } else if (s.type === 'image') {
-    syncList('#imagePreview .strophe-item', el => el.dataset.imagePreview === s.filename);
-  }
+  syncList('#verseList .strophe-item', el =>
+    s.type === 'song' && s.verse === state.songVerse && parseInt(el.dataset.verse) === s.verse);
+  syncList('#bibleVerseList .bible-verse-item', el =>
+    s.type === 'bible' && s.verse === state.bibleVerse && parseInt(el.dataset.verse) === s.verse);
+  syncList('#pdfPageList .pdf-page-item', el =>
+    s.type === 'pdf' && parseInt(el.dataset.page) === s.page);
+  syncList('#imagePreview .strophe-item', el =>
+    s.type === 'image' && el.dataset.imagePreview === s.filename);
 }
 
 // ─── NAVIGATION CLAVIER DANS LES LISTES ──────────────────────────────────────
@@ -1728,7 +1750,7 @@ async function saveSong() {
     await apiUpdateSong(id, verses);
     state.song = null;
     // Invalide le cache liste (verse_count peut changer).
-    songCache = null;
+    invalidateSongCache();
     await loadSongCache();
     await loadSong(id);
     // Publication automatique différée vers le dépôt partagé (no-op si le poste
@@ -1953,7 +1975,30 @@ function _applyRenamedCode(kind, { from, to }) {
 
 function _retranslateDynamic() {
   if (state.song) renderVerseList();
+  if (state.bible) renderBibleSubtitle();
   if (state.bible?.verses?.length) renderBibleTranslations();
+  _retranslateProjection();
+}
+
+// Retraduit le plan du chant ou la mention de traduction du verset projeté, à
+// partir du contenu projeté lui-même : l'opérateur peut en avoir ouvert un autre.
+// Masqué, il le reste, et revient dans la nouvelle langue. Sans passer par
+// project(), qui déplacerait les repères des listes.
+function _retranslateProjection() {
+  const current = state.projection;
+  const content = current?.type === 'blank' ? current.previous : current;
+  let labels;
+  if (content?.type === 'song' && content.verses) {
+    labels = { verseLabels: content.verses.map(v => verseShortLabel(v.type, v.number)) };
+  } else if (content?.type === 'bible') {
+    labels = { translationLabel: t('projection.translation', { name: content.bibleName || content.bibleCode }) };
+  } else return;
+  lastActiveProjection = { ...content, ...labels };
+  state.projection = content === current
+    ? lastActiveProjection
+    : { ...current, previous: lastActiveProjection };
+  updatePreview(state.projection);
+  apiSetProjectionState(state.projection);
 }
 
 // ─── SYNCHRONISATION DES RECUEILS (superutilisateurs) ──────────────────────────
@@ -2029,8 +2074,7 @@ function _reresolveLoadedSongId() {
 // un clic aboutirait à un panneau vide. Reconstruit immédiatement les résultats
 // visibles ; un recueil masqué en disparaît.
 async function _reloadSongs() {
-  songCache = null;
-  songCachePromise = null;
+  invalidateSongCache();
   await loadSongCache();
   _reresolveLoadedSongId();
   renderSongHeader();

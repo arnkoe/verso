@@ -33,15 +33,16 @@ function renderProjectionContent(state, container) {
     const labels = state.verseLabels && state.verseLabels.length
       ? state.verseLabels
       : [String(state.verse + 1)];
-    const labelsHtml = labels.map((l, i) =>
-      i === state.verse
-        ? `<span class="reference-current">${esc(l)}</span>`
-        : esc(l)
+    // Sans libellés, le repli n'a qu'une entrée : la strophe en cours.
+    const current = labels.length > 1 ? state.verse : 0;
+    const planHtml = labels.map((l, i) =>
+      `<span class="plan-part${i === current ? ' is-current' : ''}">${esc(l)}</span>`
     ).join(' ');
     const headerBase = [bookPart, state.title].filter(Boolean).map(esc).join(' - ');
+    const titleHtml = headerBase ? `<span class="reference-title">${headerBase}</span>` : '';
     div.innerHTML = `
       <div class="verse-text"><div class="verse-inner">${esc(state.verseText || '')}</div></div>
-      <div class="reference">${headerBase}${headerBase ? ' - ' : ''}${labelsHtml}</div>
+      <div class="reference song-reference">${titleHtml}<span class="reference-plan">${planHtml}</span></div>
       ${footer}`;
     container.appendChild(div);
     scheduleFit(div.querySelector('.verse-text'), div.querySelector('.verse-inner'), '--song-font-size');
@@ -53,7 +54,7 @@ function renderProjectionContent(state, container) {
     div.className = 'content-text';
     div.innerHTML = `
       <div class="bible-text"><div class="bible-inner">${esc(state.text || '')}</div></div>
-      <div class="reference">${esc(state.reference || '')} (traduction ${esc(state.bibleName || state.bibleCode || '')})</div>
+      <div class="reference">${esc(state.reference || '')} (${esc(state.translationLabel || state.bibleName || state.bibleCode || '')})</div>
       ${footer}`;
     container.appendChild(div);
     scheduleFit(div.querySelector('.bible-text'), div.querySelector('.bible-inner'), '--bible-font-size');

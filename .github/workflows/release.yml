@@ -176,6 +176,9 @@ jobs:
           # Clé générée sans passphrase : password vide. On force la chaîne vide
           # littérale (pas de secret, GitHub interdisant les secrets vides).
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+          # Clé des Bibles sous licence. Secret absent = chaîne vide = build
+          # sans ces Bibles.
+          VERSO_BIBLE_KEY: ${{ secrets.VERSO_BIBLE_KEY }}
           # Signature et notarisation macOS (ignorées par le build Windows).
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
@@ -199,6 +202,9 @@ jobs:
   build-msix:
     if: ${{ vars.MSSTORE_IDENTITY_NAME != '' }}
     uses: ./.github/workflows/msix.yml
+    # Un workflow appelé ne reçoit que les secrets transmis ici.
+    secrets:
+      VERSO_BIBLE_KEY: ${{ secrets.VERSO_BIBLE_KEY }}
 
   # Bascule la release brouillon en publiée une fois tous les builds réussis.
   publish-release:
