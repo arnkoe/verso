@@ -312,7 +312,8 @@ async function fetchBibleChapter({ book, chapter, rank, total }, { show = true, 
   document.getElementById('bibleTitle').textContent = title;
   renderBibleSubtitle();
   renderBibleTranslations();
-  if (show) showPanel('panelBible');
+  // L'onglet a pu changer pendant le chargement.
+  if (show && state.activeTab === 'bible') showPanel('panelBible');
   renderBibleVerses(verses);
   markActiveChapter();
 
