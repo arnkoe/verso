@@ -47,16 +47,6 @@ async function apiBibleChapter(bibleCode, book, chapter) {
   return await invoke('bible_chapter', { bibleCode, book, chapter });
 }
 
-// ─── PDF & IMAGES ────────────────────────────────────────────────────────────
-
-async function apiListPdfs() {
-  return await invoke('list_pdfs'); // [{filename}]
-}
-
-async function apiListImages() {
-  return await invoke('list_images');
-}
-
 // ─── GESTION DES CONTENUS (Réglages) ─────────────────────────────────────────
 
 /** Liste les contenus d'un type : [{filename, label}]. */
@@ -103,7 +93,7 @@ async function apiImportOpenLyrics(sources, name, code) {
 
 /**
  * Bible Zefania d'un fichier `.xml` :
- * { label, name, code } (nom et code proposés, vides à défaut).
+ * { name, code } (nom et code proposés, vides à défaut).
  */
 async function apiZefaniaCandidate(source) {
   return await invoke('zefania_candidate', { source });

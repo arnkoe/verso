@@ -128,8 +128,6 @@
       if (!verses) throw 'Reference not found';
       return { verses, copyright: b.bible_copyright || null };
     },
-    async list_pdfs() { return (cfg.pdfs || []).map(p => ({ filename: p.filename })); },
-    async list_images() { return []; },
     // Settings: the songbooks and Bibles included with Verso and the user's songbook, as the manager lists them.
     async list_content({ kind }) {
       const byLabel = (a, b) => a.label.localeCompare(b.label);
@@ -146,7 +144,7 @@
           .map(b => ({ filename: `bible-${b.bible_code.toLowerCase()}.json`, label: b.bible_name || b.bible_code, official: true, visible: true, installed_at: INSTALLED_AT[b.bible_code] }))
           .sort(byLabel);
       }
-      return [];
+      return kind === 'pdf' ? (cfg.pdfs || []).map(p => ({ filename: p.filename, label: p.filename })) : [];
     },
     async media_path({ kind, filename }) {
       const pdf = (cfg.pdfs || []).find(p => p.filename === filename);

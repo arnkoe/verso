@@ -83,8 +83,7 @@
         copyright: bibleCode === 'FAC' ? 'Texte factice - © Éditeur fictif, utilisé avec autorisation' : null,
       };
     },
-    list_pdfs: () => [],
-    list_images: () => [],
+    list_content: () => [],
     list_monitors: () => [{ name: 'Écran', x: 0, y: 0, width: 1920, height: 1080, is_primary: true }],
     open_projection: () => setProjection(true),
     close_projection: () => setProjection(false),

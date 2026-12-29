@@ -6,8 +6,6 @@ mod storage;
 mod sync;
 mod zefania;
 
-use std::fs;
-
 use serde::Serialize;
 use tauri::menu::{
     Menu, MenuItem, MenuItemKind, PredefinedMenuItem, Submenu, HELP_SUBMENU_ID,
@@ -144,40 +142,6 @@ fn bible_chapter(
 
 // ─── PDF & IMAGES ───────────────────────────────────────────────────────────
 
-#[derive(Serialize)]
-struct FileEntry {
-    filename: String,
-}
-
-fn list_uploads(app: &AppHandle, kind: &str, exts: &[&str]) -> Vec<FileEntry> {
-    let dir = storage::media_dir(app, kind);
-    let mut out = vec![];
-    if let Ok(rd) = fs::read_dir(&dir) {
-        for entry in rd.flatten() {
-            let name = entry.file_name().to_string_lossy().to_string();
-            if name.starts_with('.') {
-                continue;
-            }
-            let ext_ok = exts.iter().any(|e| name.to_lowercase().ends_with(e));
-            if ext_ok {
-                out.push(FileEntry { filename: name });
-            }
-        }
-    }
-    out.sort_by(|a, b| a.filename.to_lowercase().cmp(&b.filename.to_lowercase()));
-    out
-}
-
-#[tauri::command]
-fn list_pdfs(app: AppHandle) -> Vec<FileEntry> {
-    list_uploads(&app, "pdf", &[".pdf"])
-}
-
-#[tauri::command]
-fn list_images(app: AppHandle) -> Vec<FileEntry> {
-    list_uploads(&app, "images", &[".jpg", ".jpeg", ".png", ".webp"])
-}
-
 /// Ouvre un dossier dans le gestionnaire de fichiers natif.
 fn open_dir(path: &std::path::Path) -> Result<(), String> {
     let path = path.as_os_str();
@@ -216,29 +180,13 @@ fn reveal_verso_dir(app: AppHandle) -> Result<(), String> {
 /// Chemin absolu d'un média, pour `convertFileSrc` (asset:// protocol).
 #[tauri::command]
 fn media_path(app: AppHandle, kind: String, filename: String) -> Result<String, String> {
-    if kind != "pdf" && kind != "images" {
-        return Err(msg!("Type de contenu invalide", "Invalid content type"));
-    }
-    let name = storage::sanitize_filename(&filename).ok_or_else(|| msg!("Nom de fichier invalide", "Invalid file name"))?;
-    let exts: &[&str] = match kind.as_str() {
-        "pdf" => &[".pdf"],
-        _ => &[".jpg", ".jpeg", ".png", ".webp"],
-    };
-    let lower = name.to_lowercase();
-    if !exts.iter().any(|e| lower.ends_with(e)) {
-        return Err(msg!("Extension de fichier non autorisée", "File extension not allowed"));
-    }
-    let path = storage::media_dir(&app, &kind).join(name);
-    if !path.exists() {
-        return Err(msg!("Fichier introuvable", "File not found"));
-    }
-    Ok(path.to_string_lossy().to_string())
+    storage::media_path(&app, &kind, &filename).map(|path| path.to_string_lossy().to_string())
 }
 
 // ─── GESTION DES CONTENUS (Réglages) ───────────────────────────────────────────
 
-/// Liste les contenus d'un type (`songbooks`, `bibles`, `pdf`, `images`) pour la
-/// modale : nom de fichier + libellé affichable.
+/// Liste les contenus d'un type (`songbooks`, `bibles`, `pdf`, `images`) : nom de
+/// fichier et libellé affichable.
 #[tauri::command]
 fn list_content(app: AppHandle, kind: String) -> Result<Vec<storage::ContentEntry>, String> {
     storage::list_content(&app, &kind)
@@ -1396,8 +1344,6 @@ pub fn run() {
             list_songbooks,
             bible_books,
             bible_chapter,
-            list_pdfs,
-            list_images,
             list_content,
             import_content,
             zefania_candidate,

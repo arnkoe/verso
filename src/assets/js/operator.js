@@ -849,12 +849,12 @@ function projectBibleVerse(i) {
 // `key` : préfixe des éléments de la page et propriété de `state` ; `body` : zone
 // centrale remplie par `select`.
 const MEDIA = {
-  pdf: { key: 'pdf', body: 'pdfPageList', empty: 'pdf.empty', action: 'selectPdf', fetch: apiListPdfs, files: [] },
-  images: { key: 'image', body: 'imagePreview', empty: 'images.empty', action: 'selectImage', fetch: apiListImages, files: [] },
+  pdf: { key: 'pdf', body: 'pdfPageList', empty: 'pdf.empty', action: 'selectPdf', files: [] },
+  images: { key: 'image', body: 'imagePreview', empty: 'images.empty', action: 'selectImage', files: [] },
 };
 
 async function loadMediaList(kind) {
-  MEDIA[kind].files = (await MEDIA[kind].fetch()) || [];
+  MEDIA[kind].files = (await apiListContent(kind)) || [];
   renderMediaList(kind);
 }
 
