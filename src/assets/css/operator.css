@@ -1062,6 +1062,7 @@ html[data-window-mode="shortcuts"] .main.card {
   line-height: 1.55;
   color: var(--ink);
   letter-spacing: -0.002em;
+  overflow-wrap: anywhere;
 }
 .strophe-text { white-space: pre-wrap; }
 /* Dès qu'une ligne est projetée, les autres s'effacent. Tant que rien ne l'est,
@@ -1210,7 +1211,7 @@ html[data-window-mode="shortcuts"] .main.card {
   .list-item {
     /* 44px accueillent le point, son espacement et un numéro à trois
        chiffres, sans déborder sur le texte. */
-    grid-template-columns: calc(var(--sp-6) + var(--sp-3)) 1fr;
+    grid-template-columns: calc(var(--sp-6) + var(--sp-3)) minmax(0, 1fr);
     gap: var(--sp-2);
     padding-inline: var(--content-gutter) calc(var(--content-gutter) - var(--content-scrollbar-w));
   }

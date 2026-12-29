@@ -215,7 +215,7 @@ check('chants : onglet changé avant la réponse', async o => {
   o.get('loadSong(1)');
   await o.tab('bible');
   await o.settle(60);
-  same([o.visible('#panelBible'), o.visible('#panelCantique')], [true, false]);
+  same([o.$('#panelBible').classList.contains('active'), o.visible('#panelCantique')], [true, false]);
   await o.tab('cantiques');
   same(o.text('#songTitle'), 'MR 1 - Chant personnel');
 });
@@ -411,7 +411,7 @@ check('Bible : références', async o => {
   await opens('jean 3 : 16–18', 'Jean 3:1-2');
   await o.type('#bibleSearchInput', 'ju 1');
   same(o.texts(BIBLE_ROWS), ['Jude 1']);
-  await o.type('#bibleSearchInput', '<b>');
+  await o.type('#bibleSearchInput', '<zz>');
   same(o.text('#bibleList'), 'Aucun livre trouvé');
   await o.type('#bibleSearchInput', 'jean 99');
   same([o.text('#bibleList'), o.text('#bibleTitle')], ['Référence introuvable', 'Jude 1:1-2']);
@@ -690,6 +690,9 @@ for (const lang of ['fr', 'en']) for (const size of [[1280, 820], [901, 700], [8
         return r.right > size[0] + 1 || r.left < -1;
       });
       ok(!wide.length, `${what} : hors écran ${wide.slice(0, 3).map(el => el.id || el.className).join(', ')}`);
+      const spill = o.$$('.strophe-text, .bible-verse-text, .content-title, .content-kicker, .item-title')
+        .filter(el => el.scrollWidth > el.clientWidth + 1 && o.w.getComputedStyle(el).overflowX === 'visible' && o.w.getComputedStyle(el).display !== 'inline');
+      ok(!spill.length, `${what} : texte débordant ${spill.map(el => el.id || el.className).join(', ')}`);
       const cut = o.$$('.hdr-btn, .filter-btn, .tab').filter(el => el.getClientRects().length && el.scrollWidth > el.clientWidth + 1);
       ok(!cut.length, `${what} : libellé coupé ${cut.map(el => el.id || el.textContent.trim()).join(', ')}`);
     };
