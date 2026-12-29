@@ -322,21 +322,24 @@ async function saveSong() {
   if (!verses.length) { alert(t('song.minOneVerse')); return; }
 
   const btn = document.getElementById('btnSaveSong');
-  if (btn) btn.disabled = true;
+  btn.disabled = true;
 
+  const id = state.songId;
+  const seq = songReqSeq;
   try {
-    const id = state.songId;
     await apiUpdateSong(id, verses);
-    state.song = null;
-    // Les premières lignes, où porte la recherche, ont pu changer.
-    invalidateSongCache();
-    await loadSongCache();
-    await loadSong(id);
-    // Publication automatique différée vers le dépôt partagé (no-op si le poste
-    // n'est pas configuré pour la synchronisation). Non bloquant pour l'UI.
-    _scheduleSyncPush();
   } catch (e) {
     alert(t('common.error', { err: String(e) }));
-    if (btn) btn.disabled = false;
+    btn.disabled = false;
+    return;
   }
+  // Publication automatique différée vers le dépôt partagé (no-op si le poste
+  // n'est pas configuré pour la synchronisation). Non bloquant pour l'UI.
+  _scheduleSyncPush();
+  // Les premières lignes, où porte la recherche, ont pu changer. Un échec s'affiche
+  // dans la liste à la recherche suivante.
+  invalidateSongCache();
+  loadSongCache().catch(() => {});
+  // Un autre chant a pu être ouvert pendant l'enregistrement : il reste affiché.
+  if (seq === songReqSeq) await loadSong(id);
 }

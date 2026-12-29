@@ -334,10 +334,9 @@ check('éditeur : enregistré mais relecture impossible', async o => {
   await edit(o, 'Neuf');
   o.fail.list_songs = 'Lecture impossible';
   await o.click('#btnSaveSong');
-  same(alerts, ['Erreur : Lecture impossible']);
-  same(!!o.get('state.song'), true, 'chant ouvert');
-  await o.click('#btnCancelSong');
-  ok(o.$$('#verseList .strophe-item').length, 'liste des strophes vide');
+  same([alerts, o.texts('#verseList .strophe-text'), !!o.$(EDITOR)], [[], ['Neuf'], false], 'le chant est enregistré');
+  await o.type('#songSearchInput', 'neuf');
+  ok(o.text('#songList').endsWith('Lecture impossible'), 'erreur non affichée');
 });
 
 check('éditeur : autre chant ouvert pendant l’enregistrement', async o => {
