@@ -104,7 +104,7 @@ The search covers the open songbook, or all of them when none is open. Inside an
 
 Below the projection preview, **Previous** and **Next** project the verse, stanza or page before and after (**↑** and **↓** keys). **Project** opens the projection window on the screen chosen in Settings, and **Hide** temporarily replaces its content with a white screen. Their shortcuts, **Cmd/Ctrl P** and **Cmd/Ctrl M**, are shown on the buttons. They also work when the projection window is active: **Cmd/Ctrl M** clears the screen without closing or minimizing the window, and **Cmd/Ctrl P** restores the last projected content. To close the projection window, move the mouse over the preview and click the cross, or press **Esc** in that window.
 
-Song search is forgiving: it ignores accents and apostrophes, accepts several words, and finds a song by its number as well as by its opening words (incipit).
+Song search is forgiving: it ignores accents, apostrophes and punctuation, accepts several words, and finds a song by its number as well as by its opening words (incipit).
 
 ### Editing a song
 
@@ -116,7 +116,7 @@ The text uses simple formatting:
 
 - Verses, choruses and other sections are separated by a **blank line**.
 - The **first line** of a block gives its type, in one or two letters: `V` for verse, `C` for chorus, `B` for bridge, `I` for intro, `O` for outro, `PC` for pre-chorus. Add a number when needed (`V2`). `Middle`, `Solo` and `Other` are written in full.
-- Without a recognised type, the block is treated as a verse and numbered automatically, so you can type the lyrics with no labels at all.
+- Without a recognised type, the block is treated as a verse, numbered after the previous one, so you can type the lyrics with no labels at all.
 - The following lines are the projected text; each line break starts a new line.
 
 Example:

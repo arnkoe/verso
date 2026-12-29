@@ -104,7 +104,7 @@ La recherche porte sur le recueil ouvert, ou sur tous si aucun ne l'est. Dans un
 
 Sous l'aperçu de la projection, **Précédent** et **Suivant** projettent la strophe, le verset ou la page d'avant et d'après (flèches **↑** et **↓**). **Projeter** ouvre la fenêtre de projection sur l'écran choisi dans les Réglages, et **Masquer** remplace temporairement son contenu par un écran blanc. Leurs raccourcis, **Cmd/Ctrl P** et **Cmd/Ctrl M**, sont rappelés sur les boutons. Ils fonctionnent aussi quand la fenêtre de projection est active : **Cmd/Ctrl M** vide l'écran sans fermer ni réduire la fenêtre, **Cmd/Ctrl P** réaffiche le dernier contenu projeté. Pour fermer la fenêtre de projection, passez la souris sur l'aperçu et cliquez sur la croix, ou appuyez sur **Échap** dans cette fenêtre.
 
-La recherche de chants est tolérante : elle ignore les accents et les apostrophes, accepte plusieurs mots, et trouve un chant par son numéro comme par ses premiers mots (incipit).
+La recherche de chants est tolérante : elle ignore les accents, les apostrophes et la ponctuation, accepte plusieurs mots, et trouve un chant par son numéro comme par ses premiers mots (incipit).
 
 ### Modifier un chant
 
@@ -116,7 +116,7 @@ Le texte suit une mise en forme simple :
 
 - Les strophes, refrains et autres sections sont séparés par une **ligne vide**.
 - La **première ligne** d'un bloc indique son type, en une ou deux lettres : `S` pour strophe, `R` pour refrain, `P` pour pont, `I` pour introduction, `O` pour final, `PC` pour pré-refrain. Ajoutez un numéro si besoin (`S2`). `Transition`, `Solo` et `Autre` s'écrivent en entier.
-- Sans type reconnu, le bloc est traité comme une strophe et numéroté automatiquement : vous pouvez donc saisir les paroles sans aucune étiquette.
+- Sans type reconnu, le bloc est traité comme une strophe, numérotée à la suite de la précédente : vous pouvez donc saisir les paroles sans aucune étiquette.
 - Les lignes suivantes forment le texte projeté ; chaque retour à la ligne commence un nouveau vers.
 
 Exemple :
