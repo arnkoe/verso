@@ -1,8 +1,6 @@
 /**
- * projection-render.js - rendu partagé du contenu de projection (version Tauri).
- *
- * Identique à la version web pour les chants/bible/logo. Les médias (PDF, image)
- * passent par `mediaUrl(kind, filename)` (asset:// Tauri) au lieu des URLs PHP.
+ * projection-render.js - rendu du contenu projeté, commun à la fenêtre de
+ * projection et à l'aperçu de l'opérateur.
  *
  * Dépendances globales : esc (utils.js), mediaUrl (api.js), pdfjsLib (vendor).
  */

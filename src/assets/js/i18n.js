@@ -40,7 +40,6 @@ const I18N = {
     'monitor.prev': 'Précédent',
     'monitor.next': 'Suivant',
     'monitor.close': 'Fermer la projection',
-    'monitor.screen': 'Écran',
     'monitor.screenTitle': "Choisir l'écran de projection",
     'monitor.project': 'Projeter',
     'monitor.projectTitle': "Ouvrir la projection sur l'écran sélectionné",
@@ -103,7 +102,7 @@ const I18N = {
     'feedback.errorCount': '{max} fichiers au maximum.',
     'feedback.errorAttach': 'Une pièce jointe a été refusée. Retirez-la puis réessayez.',
     'feedback.errorServer': "Le message n'a pas pu être envoyé. Réessayez plus tard.",
-    // Modale Paramètres
+    // Réglages
     'settings.title': 'Réglages',
     'settings.sections': 'Rubriques',
     'settings.general': 'Général',
@@ -276,7 +275,6 @@ const I18N = {
     'list.loading': 'Chargement…',
     'list.songsError': 'Erreur de chargement des chants : {err}',
     'list.noResult': 'Aucun résultat',
-    'list.noBible': 'Aucune Bible. Ajoutez-en une dans Réglages → Bibles.',
     'list.noBibleAvailable': 'Aucune Bible disponible.',
     'bible.subtitle': 'Traduction {name}',
     'list.noSongbookAvailable': 'Aucun recueil disponible.',
@@ -294,7 +292,6 @@ const I18N = {
     'screen.primary': ' (principal)',
     'screen.position': 'position',
     'common.cancel': 'Annuler',
-    'book.other': 'Autre',
   },
   en: {
     'tab.songs': 'Songs',
@@ -318,7 +315,6 @@ const I18N = {
     'monitor.prev': 'Previous',
     'monitor.next': 'Next',
     'monitor.close': 'Close projection',
-    'monitor.screen': 'Screen',
     'monitor.screenTitle': 'Choose the projection screen',
     'monitor.project': 'Project',
     'monitor.projectTitle': 'Open projection on the selected screen',
@@ -548,7 +544,6 @@ const I18N = {
     'list.loading': 'Loading…',
     'list.songsError': 'Failed to load songs: {err}',
     'list.noResult': 'No result',
-    'list.noBible': 'No Bible. Add one in Settings → Bibles.',
     'list.noBibleAvailable': 'No Bible available.',
     'bible.subtitle': 'Translation: {name}',
     'list.noSongbookAvailable': 'No songbook available.',
@@ -566,7 +561,6 @@ const I18N = {
     'screen.primary': ' (primary)',
     'screen.position': 'position',
     'common.cancel': 'Cancel',
-    'book.other': 'Other',
   },
 };
 
@@ -595,7 +589,6 @@ function t(key, vars) {
   return s;
 }
 
-/** Applique les traductions à tout le DOM marqué (texte, title, placeholder, aria-label). */
 // Détection plateforme pour les libellés de touches.
 const _isMac = /Mac/i.test(navigator.platform || navigator.userAgent || '');
 
@@ -615,6 +608,7 @@ function _keyLabel(key) {
   return t('key.' + (key === 'mod' ? 'ctrl' : key));
 }
 
+/** Applique les traductions à tout le DOM marqué (texte, title, placeholder, aria-label). */
 function applyI18n(root) {
   const scope = root || document;
   scope.querySelectorAll('[data-i18n]').forEach(el => {

@@ -122,10 +122,8 @@ pub struct Songbook {
 pub struct SongSummary {
     pub id: i64,
     pub title: String,
-    pub author: Option<String>,
     pub songbook_code: Option<String>,
     pub source_number: Option<i64>,
-    pub verse_count: usize,
     /// Première ligne de chaque couplet (incipits), pour la recherche.
     pub incipits: Vec<String>,
 }
@@ -488,7 +486,7 @@ pub fn update_song(
     state: &AppState,
     id: i64,
     verses: Vec<Verse>,
-) -> Result<Song, String> {
+) -> Result<(), String> {
     let mut songs = load_songs(app, state)?;
     let song = songs
         .iter_mut()
@@ -496,10 +494,10 @@ pub fn update_song(
         .ok_or_else(|| msg!("Chant introuvable", "Song not found"))?;
     crate::library::check_writable(app, &song.file)?;
     song.verses = verses;
-    let updated = song.clone();
-    write_songbook(&songbooks_dir(app).join(&updated.file), &songs, &updated.file)?;
+    let file = song.file.clone();
+    write_songbook(&songbooks_dir(app).join(&file), &songs, &file)?;
     *state.songs.lock().unwrap() = Some(songs);
-    Ok(updated)
+    Ok(())
 }
 
 /// Réécrit le recueil `path` avec ceux des `songs` qui viennent de `file`, au
@@ -571,7 +569,7 @@ fn read_bible_file(path: &Path) -> Result<Bible, String> {
 /// Fichiers du dossier `bibles/` : JSON en clair, ou Bible sous licence chiffrée.
 const BIBLE_EXTS: &[&str] = &[".json", crate::licensed::EXTENSION];
 
-/// Type de contenu géré par la modale Paramètres → (sous-dossier, extensions
+/// Type de contenu géré par la fenêtre des Réglages → (sous-dossier, extensions
 /// autorisées). `songbooks` et `bibles` sont des JSON, sauf les Bibles sous
 /// licence ; `pdf` et `images` sont des fichiers loose. Le Zefania XML passe par
 /// `zefania_candidate` et `import_zefania`.
@@ -1051,7 +1049,7 @@ pub fn import_content(
             let bytes = fs::read(src).map_err(|e| msg!("Lecture : {e}", "Read error: {e}"))?;
             check_format(&bytes, SONGBOOK_FORMAT)?;
             // Nom canonique d'après le recueil contenu dans le fichier (cohérent
-            // avec le découpage des ressources et `save_songs`).
+            // avec `write_songbook` et les fichiers fournis).
             let book: Songbook =
                 serde_json::from_slice(&bytes).map_err(|e| msg!("Recueil invalide : {e}", "Invalid songbook: {e}"))?;
             let code = book

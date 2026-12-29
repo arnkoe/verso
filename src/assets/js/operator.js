@@ -1,9 +1,8 @@
 /**
- * operator.js - logique de l'opérateur (version Tauri).
+ * operator.js - logique de l'opérateur.
  *
- * Adapté de la version web : les appels API PHP sont remplacés par les helpers
- * de api.js (invoke), le BroadcastChannel par l'event Tauri "projection-update",
- * et l'ouverture multi-écran par les commandes list_monitors / open_projection.
+ * Les données passent par api.js ; la fenêtre de projection est tenue à jour par
+ * l'événement Tauri « projection-update ».
  */
 
 // État global
@@ -107,7 +106,7 @@ function applyProjectionState(payload) {
 
 async function project(payload) {
   applyProjectionState(payload);
-  // Persiste + émet vers la fenêtre projection (remplace BroadcastChannel).
+  // Enregistre l'état et l'émet vers la fenêtre de projection.
   await apiSetProjectionState(payload);
 }
 
@@ -1041,8 +1040,8 @@ function projectImage() {
 
 // ─── AJOUT DE PDF ET D'IMAGES ────────────────────────────────────────────────
 // Bouton + des onglets PDF et Images, et fichiers déposés n'importe où sur la
-// fenêtre. Mêmes types et extensions que la modale Contenus des Réglages
-// (utility.js) et que storage::content_kind côté Rust. Aucun retour visuel :
+// fenêtre. Mêmes types et extensions que les Réglages
+// (settings.js) et que storage::content_kind côté Rust. Aucun retour visuel :
 // l'onglet du premier fichier ajouté s'affiche avec ce fichier sélectionné,
 // sans toucher à la projection en cours.
 
@@ -1167,22 +1166,18 @@ function updatePreview(s) {
   scalePreview();
 }
 
-const SLIDE_ASPECT = 16 / 9;
+// Taille de référence du slide, comme --ref-w et --ref-h dans projection.html.
 const SLIDE_REF_W = 1600;
-
-function _targetSlideSize() {
-  return { w: SLIDE_REF_W, h: SLIDE_REF_W / SLIDE_ASPECT };
-}
+const SLIDE_REF_H = 900;
 
 function scalePreview() {
   const mon = document.getElementById('previewMonitor');
   const stage = document.getElementById('previewStage');
   if (!mon || !stage) return;
-  const { w, h } = _targetSlideSize();
-  stage.style.width  = w + 'px';
-  stage.style.height = h + 'px';
-  const scale = Math.min(mon.clientWidth / w, mon.clientHeight / h);
-  const offsetX = (mon.clientWidth - w * scale) / 2;
+  stage.style.width  = SLIDE_REF_W + 'px';
+  stage.style.height = SLIDE_REF_H + 'px';
+  const scale = Math.min(mon.clientWidth / SLIDE_REF_W, mon.clientHeight / SLIDE_REF_H);
+  const offsetX = (mon.clientWidth - SLIDE_REF_W * scale) / 2;
   // Le contenu reste aligné en haut dans le retour projection. Le cadre 16/10
   // absorbe simplement l'espace restant sous le slide 16/9.
   stage.style.transform = `translate(${offsetX}px, 0) scale(${scale})`;
@@ -1521,7 +1516,7 @@ document.addEventListener('keydown', e => {
 
 // ─── ÉDITION DE STROPHES ─────────────────────────────────────────────────────
 
-// Référence affichée dans l'en-tête, ex. « HEC 12 – Titre ».
+// Référence affichée dans l'en-tête, ex. « HEC 12 - Titre ».
 function songReference(song) {
   const prefix = song.songbook_code && song.source_number ? `${song.songbook_code} ${song.source_number} - ` : '';
   return prefix + song.title;
@@ -1579,7 +1574,7 @@ async function saveSong() {
     const id = state.songId;
     await apiUpdateSong(id, verses);
     state.song = null;
-    // Invalide le cache liste (verse_count peut changer).
+    // Les premières lignes, où porte la recherche, ont pu changer.
     invalidateSongCache();
     await loadSongCache();
     await loadSong(id);

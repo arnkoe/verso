@@ -37,10 +37,8 @@ fn list_songs(app: AppHandle, state: tauri::State<AppState>) -> Result<Vec<SongS
             .map(|s| SongSummary {
                 id: s.id,
                 title: s.title.clone(),
-                author: s.author.clone(),
                 songbook_code: s.songbook_code.clone(),
                 source_number: s.source_number,
-                verse_count: s.verses.len(),
                 incipits: s
                     .verses
                     .iter()
@@ -78,7 +76,7 @@ fn update_song(
     state: tauri::State<AppState>,
     id: i64,
     verses: Vec<Verse>,
-) -> Result<Song, String> {
+) -> Result<(), String> {
     if verses.is_empty() {
         return Err(msg!("Le chant doit avoir au moins une strophe.", "The song needs at least one verse."));
     }
@@ -223,7 +221,7 @@ fn media_path(app: AppHandle, kind: String, filename: String) -> Result<String, 
     Ok(path.to_string_lossy().to_string())
 }
 
-// ─── GESTION DES CONTENUS (modale Paramètres) ─────────────────────────────────
+// ─── GESTION DES CONTENUS (Réglages) ───────────────────────────────────────────
 
 /// Liste les contenus d'un type (`songbooks`, `bibles`, `pdf`, `images`) pour la
 /// modale : nom de fichier + libellé affichable.
@@ -446,7 +444,6 @@ fn get_projection_state(app: AppHandle, state: tauri::State<AppState>) -> serde_
 }
 
 /// Pousse un nouvel état : persiste sur disque + émet l'event vers la projection.
-/// Remplace le BroadcastChannel de la version web.
 #[tauri::command]
 fn set_projection_state(
     app: AppHandle,
@@ -471,7 +468,6 @@ struct MonitorInfo {
     /// Vrai si l'écran est une dalle intégrée (laptop) sans nom de modèle
     /// exposé par l'OS : le front affiche alors « Écran intégré ».
     is_internal: bool,
-    scale: f64,
 }
 
 /// macOS : map `model_number` -> nom lisible (marque/modèle) via NSScreen.
@@ -628,7 +624,7 @@ fn wchar_to_string(buf: &[u16]) -> String {
     String::from_utf16_lossy(&buf[..len])
 }
 
-/// Liste les écrans disponibles (remplace getScreenDetails du web).
+/// Liste les écrans disponibles.
 #[tauri::command]
 fn list_monitors(app: AppHandle) -> Result<Vec<MonitorInfo>, String> {
     let win = app
@@ -681,7 +677,6 @@ fn list_monitors(app: AppHandle) -> Result<Vec<MonitorInfo>, String> {
                 height: size.height,
                 is_primary,
                 is_internal,
-                scale: m.scale_factor(),
             }
         })
         .collect())

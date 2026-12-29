@@ -102,7 +102,6 @@
         author: s.author || null,
         songbook_code: s.songbook_code,
         source_number: s.source_number ?? null,
-        verse_count: s.verses.length,
         incipits: s.verses.map(v => (v.text.split('\n')[0] || '').trim()).filter(Boolean),
       }));
     },

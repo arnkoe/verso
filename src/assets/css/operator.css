@@ -40,7 +40,6 @@
   --line-strong: #ccd2da; /* bordure au survol */
   --scroll: #dde2e8;      /* pouce d'ascenseur */
   --live: #22c55e;
-  --live-hover: rgba(34,197,94,0.18);
   /* Le vert du texte est exactement celui du point : une déclinaison plus foncée
      se lisait comme un second vert au lieu d'un même signal de sélection. Le
      token reste distinct pour garder un point d'entrée unique si le texte doit
@@ -469,17 +468,6 @@ html[data-window-mode="shortcuts"] .main.card {
 .search-input:placeholder-shown ~ .field-clear,
 .search-input:not(:placeholder-shown) ~ .shortcut-hint { display: none; }
 
-/* compat: l'ancien code utilise input[type=text] dans .search-box */
-.search-box input[type=text] {
-  width: 100%; height: auto;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  font-family: inherit; font-size: var(--fs-md);
-  color: var(--ink); background: transparent; outline: none;
-}
-.search-box input[type=text]::placeholder { color: var(--mute-2); }
 
 /* Onglets PDF et Images : bouton + carré à droite du champ de recherche, de même
    hauteur que lui. */
@@ -775,8 +763,6 @@ html[data-window-mode="shortcuts"] .main.card {
   container-type: size;
 }
 .preview-content.preview-fullbleed { padding: 0; align-items: center; justify-content: center; background: var(--slide-bg); }
-
-.monitor-foot { display: none; }
 
 /* ── ZONE PRINCIPALE ───────────────────────────────────────────────────────── */
 /* La zone principale passe au-dessus de la sidebar : son ombre tombe donc
@@ -1188,9 +1174,6 @@ html[data-window-mode="shortcuts"] .main.card {
   outline: none;
 }
 #songEditTextarea:focus { border-color: var(--ink-2); }
-
-/* Bandeau d'action bas sidebar (anciens boutons) – conservé pour le JS */
-.action-bar { display: none; }
 
 /* Modale de sélection d'écran */
 .screen-modal-overlay {

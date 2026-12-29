@@ -64,7 +64,7 @@
   const handlers = {
     list_songs: () => songs.filter(s => !hidden.has(s.file)).map(s => ({
       id: s.id, title: s.title, songbook_code: s.songbook_code, source_number: s.source_number,
-      verse_count: s.verses.length, incipits: s.verses.map(v => v.text.split('\n')[0]),
+      incipits: s.verses.map(v => v.text.split('\n')[0]),
     })),
     get_song({ id }) {
       const { id: _, file, ...song } = songs.find(s => s.id === id);
