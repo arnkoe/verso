@@ -571,7 +571,7 @@ mod tests {
     /// un fichier intact, à la clé de ce build et au bon nom, remplace l'ancien.
     #[test]
     fn licensed_download_is_checked_before_it_replaces_a_file() {
-        use crate::licensed::{test_key, tests::{install, FIXTURE, KEY}};
+        use crate::licensed::{test_key, tests::{install, seal, without_credit, FIXTURE, KEY}};
         let (_, data) = setup("licensed-download");
         let good = fs::read(install(&data, FIXTURE)).unwrap();
         let check = |name: &str, bytes: &[u8]| check_download(name, &blob_sha(bytes), bytes);
@@ -583,6 +583,9 @@ mod tests {
         assert!(check("bible-fac.vblic", &good[..good.len() - 1]).is_err(), "tronqué");
         assert!(check("bible-fac.vblic", FIXTURE.as_bytes()).is_err(), "JSON en clair");
         assert!(check("bible-fac.json", &good).is_err(), "fichier chiffré sous un nom de JSON");
+        for json in without_credit() {
+            assert!(check("bible-fac.vblic", &seal(&json)).unwrap_err().contains("copyright"), "{json}");
+        }
         for key in [None, Some([8; 32])] {
             test_key::set(key);
             assert!(check("bible-fac.vblic", &good).is_err());
