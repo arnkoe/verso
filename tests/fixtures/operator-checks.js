@@ -283,6 +283,14 @@ check('chants : deux chants de même numéro après une relecture', async o => {
   same(o.get('state.songId'), 1501);
 });
 
+check('chants : deux chants identiques, identifiants inchangés après une relecture', async o => {
+  await o.addSongs({ title: 'Double', source_number: 7 }, { title: 'Double', source_number: 7 });
+  await o.openSong(501);
+  o.get("applyContentChange('songbooks')");
+  await o.settle();
+  same(o.get('state.songId'), 501);
+});
+
 // ─── ÉDITEUR ─────────────────────────────────────────────────────────────────
 
 const EDITOR = '#songEditTextarea';
