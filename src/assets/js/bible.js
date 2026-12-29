@@ -161,7 +161,8 @@ async function updateBibleList(load) {
 
   const open = openBookName(books);
   // Livre ouvert : un numéro seul désigne un de ses chapitres.
-  const inBook = open !== null && q.match(/^(\d+)(?::\d+(?:-\d+)?)?$/);
+  const chapter = open === null ? null : chapterOnly(q);
+  const inBook = chapter !== null;
   // Une saisie qui nomme un livre cherche dans toute la Bible : le nom du livre
   // ouvert ne doit pas coiffer les résultats d'un autre.
   setBrowseHead('bible', !q || inBook ? open : null);
@@ -171,7 +172,6 @@ async function updateBibleList(load) {
     return;
   }
   if (inBook) {
-    const chapter = parseInt(inBook[1], 10);
     if (chapter < 1 || chapter > bibleChapterCounts[code].get(open)) {
       list.innerHTML = searchPrompt('list.noResult');
       return;

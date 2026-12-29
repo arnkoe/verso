@@ -43,10 +43,20 @@ function bookIn(books, { name, rank, total }) {
   return findBooks(books, name)[0] ?? (books.length === total ? books[rank] : null) ?? null;
 }
 
-// Résout une saisie « livre chapitre » (l'opérateur cible toujours un chapitre,
-// jamais un verset précis ; un éventuel « :verset » est toléré mais ignoré).
+// Numéro de chapitre, suivi ou non d'un verset ou d'une plage (« 3:16-18 »,
+// « 3.16 », « 3 16 », ou « 3: » en cours de frappe) : toléré mais ignoré,
+// l'opérateur ouvre toujours un chapitre entier.
+const CHAPTER = String.raw`(\d+)(?:[\s:.,–-][\d\s:.,;–-]*)?$`;
+
+/** Chapitre désigné par un numéro seul, ou null. */
+function chapterOnly(q) {
+  const m = q.match(new RegExp(`^${CHAPTER}`));
+  return m && parseInt(m[1], 10);
+}
+
+// Résout une saisie « livre chapitre ». Le livre peut avoir plusieurs mots.
 function resolveRef(q, books) {
-  const m = q.match(/^(\d?\s*[A-Za-zÀ-ÿ]+\.?)\s*(\d+)(?::\d+(?:-\d+)?)?$/u);
+  const m = q.match(new RegExp(String.raw`^(\d?\s*\p{L}[^\d]*?)[.\s]*${CHAPTER}`, 'u'));
   if (!m) return null;
   const bookRaw = m[1].trim();
   const chapter = parseInt(m[2], 10);
