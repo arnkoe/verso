@@ -2,7 +2,7 @@
  * content-import.js - boîte « Ajouter un recueil » ou « Ajouter une Bible » des
  * Réglages, et confirmation avant de remplacer un contenu de même code.
  *
- * Chargé après settings.js, dont elle reprend la liste des contenus et les
+ * Chargé après content-manager.js, dont il reprend la liste des contenus et les
  * messages d'état.
  */
 

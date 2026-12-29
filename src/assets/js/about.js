@@ -324,7 +324,7 @@ document.getElementById('fbFile')?.addEventListener('change', e => {
 
 const _feedbackDialog = document.querySelector('#feedbackModal .content-modal-dialog');
 
-/** Glisser-déposer sur la fenêtre (événements Tauri, voir operator.js) : tant que
+/** Glisser-déposer sur la fenêtre (événements Tauri, voir media.js) : tant que
  *  le formulaire est ouvert, les fichiers déposés y sont joints. */
 function handleFeedbackDrag({ type, paths }) {
   const accepts = _feedback.open && !_feedback.busy && !_feedback.sent;

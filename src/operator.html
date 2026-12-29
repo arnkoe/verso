@@ -205,7 +205,7 @@
       <div class="panel" id="panelBible">
         <div class="content-header" id="bibleHeader" style="display:none;">
           <div class="content-kicker" id="bibleSubtitle"></div>
-          <!-- Boutons de traduction générés dynamiquement (voir operator.js). -->
+          <!-- Boutons de traduction générés dynamiquement (voir bible.js). -->
           <div class="filter-pills content-header-actions" id="bibleTranslations"></div>
           <div class="content-header-row">
             <div class="content-title" id="bibleTitle"></div>
@@ -355,7 +355,7 @@
         <div id="settingsContent" hidden>
           <div id="settingsContentList"></div>
           <!-- Hors de la liste, réécrite à chaque rafraîchissement : le bouton reste
-               le même élément et garde le focus. Libellé posé par settings.js. -->
+               le même élément et garde le focus. Libellé posé par content-manager.js. -->
           <div class="content-mgr-add">
             <button class="hdr-btn" id="contentAddBtn" data-action="addCurrentContent"><span id="contentAddLabel"></span></button>
           </div>
@@ -403,7 +403,7 @@
 </div>
 
 <!-- Nom et code d'un recueil ou d'une Bible de l'utilisateur : superposée aux
-     Réglages. Titre et aide remplis par settings.js. -->
+     Réglages. Titre et aide remplis par content-manager.js. -->
 <div class="content-modal" id="editModal" role="dialog" aria-modal="true" aria-labelledby="editTitle" hidden>
   <div class="content-modal-dialog content-modal-dialog-fit">
     <div class="content-modal-head">
@@ -513,12 +513,22 @@
 <script src="assets/js/utils.js"></script>
 <script src="assets/js/modals.js"></script>
 <script src="assets/js/updates.js"></script>
+<script src="assets/js/pop-menu.js"></script>
 <script src="assets/js/settings.js"></script>
+<script src="assets/js/content-manager.js"></script>
 <script src="assets/js/content-import.js"></script>
 <script src="assets/js/about.js"></script>
 <script src="assets/js/projection-render.js"></script>
 <script src="assets/js/bible-refs.js"></script>
 <script src="assets/js/verses.js"></script>
+<script src="assets/js/state.js"></script>
+<script src="assets/js/navigation.js"></script>
+<script src="assets/js/songs.js"></script>
+<script src="assets/js/bible.js"></script>
+<script src="assets/js/media.js"></script>
+<script src="assets/js/preview.js"></script>
+<script src="assets/js/projection-window.js"></script>
+<script src="assets/js/sync.js"></script>
 <script src="assets/js/operator.js"></script>
 </body>
 </html>

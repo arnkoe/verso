@@ -1,0 +1,234 @@
+/**
+ * media.js - onglets PDF et Images : listes, affichage et ajout de fichiers.
+ */
+
+// ─── LISTES DE PDF ET D'IMAGES ───────────────────────────────────────────────
+
+// `key` : préfixe des éléments de la page et propriété de `state` ; `body` : zone
+// centrale remplie par `select`.
+const MEDIA = {
+  pdf: { key: 'pdf', body: 'pdfPageList', empty: 'pdf.empty', action: 'selectPdf', files: [] },
+  images: { key: 'image', body: 'imagePreview', empty: 'images.empty', action: 'selectImage', files: [] },
+};
+
+async function loadMediaList(kind) {
+  MEDIA[kind].files = (await apiListContent(kind)) || [];
+  renderMediaList(kind);
+}
+
+// Affiche les fichiers dont le nom contient la saisie (sans tenir compte de la
+// casse), et marque celui qui est ouvert.
+function renderMediaList(kind) {
+  const { files, empty, action } = MEDIA[kind];
+  const needle = document.getElementById(TABS[kind].input).value.trim().toLowerCase();
+  const open = TABS[kind].content()?.filename;
+  document.getElementById(TABS[kind].list).innerHTML = files
+    .filter(f => f.filename.toLowerCase().includes(needle))
+    .map(f => `
+    <div class="content-item${f.filename === open ? ' active' : ''}" data-action="${action}" data-arg="${esc(f.filename)}">
+      <span class="item-title">${esc(f.filename)}</span>
+    </div>
+  `).join('') || searchPrompt(empty);
+}
+
+for (const kind of Object.keys(MEDIA)) {
+  document.getElementById(TABS[kind].input).addEventListener('input', () => renderMediaList(kind));
+}
+
+// Marque le fichier ouvert dans la liste et prépare son en-tête. `content` : ce que
+// l'onglet garde en état.
+function openMedia(kind, content) {
+  const { key } = MEDIA[kind];
+  state[key] = content;
+  document.querySelectorAll(`#${TABS[kind].list} .content-item`).forEach(el => {
+    el.classList.toggle('active', el.dataset.arg === content.filename);
+  });
+  document.getElementById(key + 'Header').style.display = '';
+  document.getElementById(key + 'Title').textContent = content.filename;
+  document.getElementById(key + 'Subtitle').textContent = '…';
+  showPanel(TABS[kind].panel);
+}
+
+// Referme le fichier ouvert : l'onglet revient à son état vide.
+function closeMedia(kind) {
+  const { key, body } = MEDIA[kind];
+  state[key] = null;
+  document.getElementById(key + 'Header').style.display = 'none';
+  document.getElementById(body).innerHTML = '';
+  document.querySelector(`#${TABS[kind].list} .content-item.active`)?.classList.remove('active');
+}
+
+// ─── PDF ─────────────────────────────────────────────────────────────────────
+
+function selectPdf(filename) {
+  state.pdfPage = -1;
+  openMedia('pdf', { filename, page_count: 0 });
+  document.getElementById('pdfPageList').innerHTML = `<div class="search-empty">${esc(t('list.loading'))}</div>`;
+  renderPdfThumbnails(filename);
+}
+
+function renderPdfPageList(filename, pageCount) {
+  state.pdf.page_count = pageCount;
+  updateNavButtons();
+  document.getElementById('pdfSubtitle').textContent = `${pageCount} pages`;
+  const list = document.getElementById('pdfPageList');
+  list.innerHTML = Array.from({ length: pageCount }, (_, i) => `
+    <div class="list-item pdf-page-item" data-page="${i+1}" data-action="projectPdfPage">
+      <div class="strophe-index">
+        <div class="strophe-action"></div>
+        <div class="strophe-number">${i + 1}</div>
+      </div>
+      <div class="pdf-page-thumb" data-thumb-page="${i+1}">
+        <div class="thumb-loading">…</div>
+      </div>
+    </div>
+  `).join('');
+  syncLiveList(list);
+}
+
+let _pdfThumbToken = 0;
+async function renderPdfThumbnails(filename) {
+  const token = ++_pdfThumbToken;
+  if (!window.pdfjsLib) return;
+  try {
+    const url = await mediaUrl('pdf', filename);
+    const doc = await pdfjsLib.getDocument({ url }).promise;
+    if (token !== _pdfThumbToken) { doc.destroy(); return; }
+    const pageCount = doc.numPages;
+    renderPdfPageList(filename, pageCount);
+    for (let p = 1; p <= pageCount; p++) {
+      if (token !== _pdfThumbToken) { doc.destroy(); return; }
+      const thumb = document.querySelector(`#pdfPageList .pdf-page-thumb[data-thumb-page="${p}"]`);
+      if (!thumb) continue;
+      try {
+        const page = await doc.getPage(p);
+        const canvas = document.createElement('canvas');
+        await _renderPdfPageToCanvas(page, canvas, 240);
+        if (token !== _pdfThumbToken) { doc.destroy(); return; }
+        thumb.innerHTML = '';
+        thumb.appendChild(canvas);
+      } catch (e) {
+        thumb.innerHTML = '<div class="thumb-loading">-</div>';
+      }
+    }
+    doc.destroy();
+  } catch (e) {
+    console.warn('PDF thumbnails failed:', e);
+  }
+}
+
+function projectPdfPage(page) {
+  if (!state.pdf) return;
+  state.pdfPage = page;
+
+  document.querySelectorAll('#pdfPageList .pdf-page-item').forEach(el => {
+    setLive(el, parseInt(el.dataset.page) === page);
+  });
+
+  project({ type: 'pdf', filename: state.pdf.filename, page });
+}
+
+// ─── IMAGES ──────────────────────────────────────────────────────────────────
+
+async function selectImage(filename) {
+  openMedia('images', { filename });
+
+  const isLive = state.projection && state.projection.type === 'image' && state.projection.filename === filename;
+  const url = await mediaUrl('images', filename);
+  const preview = document.getElementById('imagePreview');
+  preview.innerHTML = `
+    <div class="list-item strophe-item image-page-item${isLive ? ' active' : ''}" data-image-preview="${esc(filename)}" data-action="projectImage">
+      <div class="strophe-index">
+        <div class="strophe-action">${isLive ? livePill() : ''}</div>
+      </div>
+      <img src="${esc(url)}" style="max-width:100%;max-height:400px;object-fit:contain;display:block;">
+    </div>
+  `;
+
+  const img = preview.querySelector('img');
+  const showDimensions = () => {
+    if (state.image && state.image.filename === filename && img.naturalWidth) {
+      document.getElementById('imageSubtitle').textContent = `${img.naturalWidth} × ${img.naturalHeight} px`;
+    }
+  };
+  if (img.complete) showDimensions();
+  else img.addEventListener('load', showDimensions, { once: true });
+}
+
+function projectImage() {
+  if (!state.image) return;
+
+  document.querySelectorAll('#imagePreview .strophe-item').forEach(el => {
+    setLive(el, el.dataset.imagePreview === state.image.filename);
+  });
+
+  project({ type: 'image', filename: state.image.filename });
+}
+
+// ─── AJOUT DE PDF ET D'IMAGES ────────────────────────────────────────────────
+// Bouton + des onglets PDF et Images, et fichiers déposés n'importe où sur la
+// fenêtre. Aucun retour visuel : l'onglet du premier fichier ajouté s'affiche avec ce fichier sélectionné,
+// sans toucher à la projection en cours.
+
+function mediaKindOf(path) {
+  const ext = (fileName(path).match(/\.([^.]+)$/)?.[1] || '').toLowerCase();
+  return Object.keys(MEDIA_FILTERS).find(k => MEDIA_FILTERS[k].extensions.includes(ext)) || null;
+}
+
+async function addMedia(kind) {
+  if (!MEDIA_FILTERS[kind]) return;
+  // Rend la main à la navigation clavier (flèches, Entrée, Espace) après le clic.
+  document.activeElement?.closest?.('.add-media')?.blur();
+  let selected;
+  try {
+    selected = await window.__TAURI__.dialog.open({
+      multiple: true,
+      filters: [MEDIA_FILTERS[kind]],
+    });
+  } catch (_) { return; }
+  if (!selected) return;
+  await importMedia(Array.isArray(selected) ? selected : [selected]);
+}
+
+// Importe les PDF et images parmi `paths` (le reste est ignoré), puis affiche
+// l'onglet du premier fichier importé avec ce fichier sélectionné.
+async function importMedia(paths) {
+  let first = null;
+  const kinds = new Set();
+  for (const path of paths || []) {
+    const kind = mediaKindOf(path);
+    if (!kind) continue;
+    try {
+      await apiImportContent(kind, path);
+      kinds.add(kind);
+      if (!first) first = { kind, filename: fileName(path) };
+    } catch (err) {
+      console.warn('Import failed:', path, err);
+    }
+  }
+  if (!first) return;
+
+  // La liste de l'autre type éventuellement importé est rechargée ici, celle du
+  // premier fichier l'est par switchSideTab.
+  for (const kind of kinds) if (kind !== first.kind) loadMediaList(kind);
+
+  // Un filtre de recherche qui masquerait le fichier ajouté est effacé.
+  const input = document.getElementById(TABS[first.kind].input);
+  if (!first.filename.toLowerCase().includes(input.value.trim().toLowerCase())) input.value = '';
+  await switchSideTab(first.kind);
+  if (!MEDIA[first.kind].files.some(f => f.filename === first.filename)) return;
+  if (first.kind === 'pdf') selectPdf(first.filename);
+  else selectImage(first.filename);
+
+  const idx = searchItems().findIndex(el => el.classList.contains('active'));
+  if (idx >= 0) { state.searchCursor = idx; updateSearchCursor(); }
+}
+
+try {
+  window.__TAURI__.webview.getCurrentWebview().onDragDropEvent(e => {
+    handleFeedbackDrag(e.payload);
+    if (e.payload.type === 'drop' && !modalOpen()) importMedia(e.payload.paths);
+  }).catch(err => console.warn('Drag and drop unavailable:', err));
+} catch (err) {
+  console.warn('Drag and drop unavailable:', err);
+}

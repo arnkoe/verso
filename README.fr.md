@@ -375,9 +375,16 @@ src/                       frontend (HTML/JS, pas d'étape de build)
   operator.html            fenêtre opérateur
   projection.html          fenêtre de projection
   utility.html             fenêtre Raccourcis
-  assets/js/               logique opérateur, rendu, accès aux données
+  assets/js/api.js         tous les appels au backend Rust
+  assets/js/operator.js    lancement de la fenêtre opérateur, chargé en dernier
+  assets/js/state.js       état partagé, onglets
+  assets/js/songs.js, bible.js, media.js   contenu des onglets
+  assets/js/navigation.js  parcours au clavier et raccourcis
+  assets/js/preview.js, projection-window.js   aperçu, fenêtre de projection
+  assets/js/projection-render.js   rendu des slides (aperçu et projection)
   assets/js/theme.js       thèmes clair et sombre (opérateur, projection)
   assets/js/settings.js    Réglages (modale de la fenêtre opérateur)
+  assets/js/content-manager.js, content-import.js   contenus dans les Réglages
   assets/js/about.js       À propos et formulaire de signalement (modales)
   assets/js/modals.js      pile des modales : focus, Échap, clic en dehors
   assets/js/updates.js     recherche et installation des mises à jour
@@ -387,10 +394,11 @@ src/                       frontend (HTML/JS, pas d'étape de build)
   vendor/pdfjs/            pdf.js embarqué localement
 
 src-tauri/                 backend Rust
-  src/lib.rs               commandes Tauri + fenêtres
-  src/storage.rs           stockage fichiers
+  src/lib.rs               commandes Tauri, fenêtre de projection
+  src/menu.rs              menu natif, fenêtre Raccourcis
+  src/monitors.rs          écrans branchés et leurs noms
+  src/storage.rs           stockage fichiers, un module par type de contenu dans src/storage/
   src/library.rs           contenus fournis avec Verso (lecture seule, masquage, mise à jour en ligne)
-  src/bible_search.rs      résolution de référence biblique
   src/openlyrics.rs        import/export OpenLyrics (XML, .zip)
   src/zefania.rs           import/export de Bibles Zefania XML
   resources/               recueils et Bibles fournis avec Verso + images empaquetées

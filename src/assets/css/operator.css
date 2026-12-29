@@ -997,7 +997,7 @@ html[data-window-mode="shortcuts"] .main.card {
 /* Base commune à tous les items de liste de la main card
    (chants, versets Bible, pages PDF, images). Les classes spécifiques
    ci-dessous ne portent que leurs particularités ; elles servent aussi
-   de sélecteurs de synchronisation dans operator.js. */
+   de sélecteurs de synchronisation dans preview.js. */
 .list-item {
   display: grid;
   /* Le repère de ligne regroupe la pastille de projection et le numéro : le
@@ -1066,7 +1066,7 @@ html[data-window-mode="shortcuts"] .main.card {
 .strophe-text { white-space: pre-wrap; }
 /* Dès qu'une ligne est projetée, les autres s'effacent. Tant que rien ne l'est,
    tout reste en --ink : un chant simplement ouvert doit se lire normalement.
-   .has-live est posée par syncLiveList (operator.js) et non déduite par :has(),
+   .has-live est posée par syncLiveList (state.js) et non déduite par :has(),
    que les WebView des anciens macOS (avant Safari 15.4) ne connaissent pas. */
 .has-live .list-item:not(.active) :is(.strophe-text, .bible-verse-text) { color: var(--mute); }
 /* Gras simulé par un contour. Ne pas passer par font-weight : un vrai gras
