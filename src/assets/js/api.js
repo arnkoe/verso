@@ -1,9 +1,7 @@
 /**
  * api.js - couche d'accès aux données.
  *
- * Remplace les appels `fetch(../api/*.php)` de la version web par des commandes
- * Tauri (`invoke`). Expose les mêmes signatures logiques pour que operator.js et
- * projection-render.js restent quasi inchangés.
+ * Une fonction par commande Tauri (`invoke`), pour toutes les fenêtres.
  *
  * Chargé avant utils.js / operator.js / projection-render.js.
  * `withGlobalTauri: true` expose l'API sur `window.__TAURI__`.
@@ -15,7 +13,7 @@ const tauriEvent = window.__TAURI__.event;
 // ─── CHANTS ──────────────────────────────────────────────────────────────────
 
 async function apiListSongs() {
-  // Retourne [{id,title,author,songbook_code,source_number,verse_count}]
+  // Retourne [{id,title,songbook_code,source_number,incipits}]
   return await invoke('list_songs');
 }
 
@@ -44,19 +42,9 @@ async function apiBibleBooks(bibleCode) {
   return await invoke('bible_books', { bibleCode });
 }
 
-async function apiBibleSearch(q, bibleCode) {
-  // Retourne soit {verses, bible_code} soit {books, bible_code}.
-  return await invoke('bible_search', { q, bibleCode });
-}
-
-// ─── PDF & IMAGES ────────────────────────────────────────────────────────────
-
-async function apiListPdfs() {
-  return await invoke('list_pdfs'); // [{filename}]
-}
-
-async function apiListImages() {
-  return await invoke('list_images');
+async function apiBibleChapter(bibleCode, book, chapter) {
+  // `book` : nom exact du livre dans cette Bible. Retourne {verses: [texte], copyright}.
+  return await invoke('bible_chapter', { bibleCode, book, chapter });
 }
 
 // ─── GESTION DES CONTENUS (Réglages) ─────────────────────────────────────────
@@ -105,7 +93,7 @@ async function apiImportOpenLyrics(sources, name, code) {
 
 /**
  * Bible Zefania d'un fichier `.xml` :
- * { label, name, code } (nom et code proposés, vides à défaut).
+ * { name, code } (nom et code proposés, vides à défaut).
  */
 async function apiZefaniaCandidate(source) {
   return await invoke('zefania_candidate', { source });
@@ -250,14 +238,14 @@ async function apiSyncStatus() {
 }
 
 /** Récupère la dernière version distante des recueils.
- *  Renvoie `{ changed, message }` : `changed` est faux quand le distant n'apporte
+ *  Renvoie `{ changed }` : `changed` est faux quand le distant n'apporte
  *  rien (cas courant), ce qui dispense l'interface de recharger ses listes. */
 async function apiSyncPull() {
   return await invoke('sync_pull');
 }
 
 /** Publie l'état local des recueils vers le dépôt de données.
- *  Renvoie `{ changed, message }` : `changed` est faux quand il n'y avait rien
+ *  Renvoie `{ changed }` : `changed` est faux quand il n'y avait rien
  *  à publier. */
 async function apiSyncPush() {
   return await invoke('sync_push');

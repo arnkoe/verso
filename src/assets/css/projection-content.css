@@ -1,4 +1,4 @@
-/* ─── CONTENU DE PROJECTION (partagé entre projection.php, watch, operator) ── */
+/* ─── CONTENU DE PROJECTION (partagé entre la projection et l'aperçu) ── */
 /* Ne définit que les styles du contenu lui-même, pas le layout du conteneur.   */
 
 /* Polices du slide, livrées avec Verso pour un rendu identique sous macOS et
@@ -222,8 +222,7 @@
   flex-basis: max(0px, var(--slide-center-bias, 0px));
 }
 
-#screen.media-mode,
-#text-content.media-mode {
+#screen.media-mode {
   padding: 0;
   align-items: center;
   justify-content: center;

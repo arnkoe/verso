@@ -324,13 +324,13 @@ document.getElementById('fbFile')?.addEventListener('change', e => {
 
 const _feedbackDialog = document.querySelector('#feedbackModal .content-modal-dialog');
 
-/** Glisser-déposer sur la fenêtre (événements Tauri, voir operator.js) : tant que
+/** Glisser-déposer sur la fenêtre (événements Tauri, voir media.js) : tant que
  *  le formulaire est ouvert, les fichiers déposés y sont joints. */
 function handleFeedbackDrag({ type, paths }) {
   const accepts = _feedback.open && !_feedback.busy && !_feedback.sent;
   if (type === 'enter') _feedbackDialog.classList.toggle('fb-drop', accepts && paths.length > 0);
   else if (type !== 'over') _feedbackDialog.classList.remove('fb-drop');
-  if (type === 'drop' && accepts) _addFeedbackFiles(paths.map(path => ({ path, name: mediaBasename(path) })));
+  if (type === 'drop' && accepts) _addFeedbackFiles(paths.map(path => ({ path, name: fileName(path) })));
 }
 
 // Capture copiée (Cmd Ctrl Maj 4 sur Mac, Win Maj S sur Windows) puis collée.

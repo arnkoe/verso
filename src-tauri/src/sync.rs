@@ -149,7 +149,7 @@ fn ensure_clone(app: &AppHandle, cfg: &SyncConfig) -> Result<PathBuf, String> {
 /// Copie tous les `songbook-*.json` de `from` vers `to`, en supprimant d'abord
 /// ceux présents dans `to` mais absents de `from` (un recueil retiré côté source
 /// doit disparaître côté destination). Réutilise le critère de `storage`.
-fn copy_songbooks(from: &Path, to: &Path) -> Result<usize, String> {
+fn copy_songbooks(from: &Path, to: &Path) -> Result<(), String> {
     let src_files = storage::songbook_files(from);
     let src_names: std::collections::HashSet<String> = src_files
         .iter()
@@ -173,7 +173,7 @@ fn copy_songbooks(from: &Path, to: &Path) -> Result<usize, String> {
         let name = path.file_name().ok_or("Nom de fichier invalide")?;
         fs::copy(path, to.join(name)).map_err(|e| format!("Copie de recueil : {e}"))?;
     }
-    Ok(src_files.len())
+    Ok(())
 }
 
 /// Vérifie que les deux dossiers contiennent exactement les mêmes recueils.
@@ -209,7 +209,6 @@ fn songbooks_match(left: &Path, right: &Path) -> Result<bool, String> {
 #[derive(Debug, Clone, Serialize)]
 pub struct SyncOutcome {
     pub changed: bool,
-    pub message: String,
 }
 
 /// Récupère la dernière version distante et l'applique au dossier de chants.
@@ -235,20 +234,14 @@ pub fn pull(app: &AppHandle, state: &AppState) -> Result<SyncOutcome, String> {
         && git(&dir, &["status", "--porcelain"])?.trim().is_empty()
         && songbooks_match(&dir, &storage::songbooks_dir(app))?
     {
-        return Ok(SyncOutcome {
-            changed: false,
-            message: "Déjà à jour : aucun recueil à recharger.".into(),
-        });
+        return Ok(SyncOutcome { changed: false });
     }
 
     git(&dir, &["reset", "--hard", &remote_ref])?;
 
-    let n = copy_songbooks(&dir, &storage::songbooks_dir(app))?;
+    copy_songbooks(&dir, &storage::songbooks_dir(app))?;
     storage::invalidate_songs_cache(state);
-    Ok(SyncOutcome {
-        changed: true,
-        message: format!("{n} recueil(s) récupéré(s)."),
-    })
+    Ok(SyncOutcome { changed: true })
 }
 
 /// Publie l'état local des recueils vers le dépôt distant. « Dernier qui écrit
@@ -275,20 +268,14 @@ pub fn push(app: &AppHandle) -> Result<SyncOutcome, String> {
     // Rien à publier : working tree propre après le add.
     let status = git(&dir, &["status", "--porcelain"])?;
     if status.trim().is_empty() {
-        return Ok(SyncOutcome {
-            changed: false,
-            message: "Déjà à jour : aucune modification à publier.".into(),
-        });
+        return Ok(SyncOutcome { changed: false });
     }
 
     let host = hostname();
     let msg = format!("songbooks: update from {host}");
     git(&dir, &["commit", "-m", &msg])?;
     git(&dir, &["push", "origin", &format!("HEAD:{branch}")])?;
-    Ok(SyncOutcome {
-        changed: true,
-        message: "Recueils publiés.".into(),
-    })
+    Ok(SyncOutcome { changed: true })
 }
 
 /// Nom de la machine pour tracer l'origine d'un commit de publication. Best

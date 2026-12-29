@@ -333,6 +333,7 @@ In **Settings → Bibles**, **Export**, on a Bible's row, then **Zefania XML (.x
 npm install
 npm run dev      # run the app in dev mode
 npm run build    # production build + installers
+npm test         # JavaScript tests (Rust: cargo test, from src-tauri/)
 ```
 
 Rust tests:
@@ -374,9 +375,16 @@ src/                       frontend (HTML/JS, no build step)
   operator.html            operator window
   projection.html          projection window
   utility.html             Shortcuts window
-  assets/js/               operator logic, rendering, data access
+  assets/js/api.js         every call to the Rust backend
+  assets/js/operator.js    operator window startup, loaded last
+  assets/js/state.js       shared state, tabs
+  assets/js/songs.js, bible.js, media.js   content of the tabs
+  assets/js/navigation.js  keyboard navigation and shortcuts
+  assets/js/preview.js, projection-window.js   preview, projection window
+  assets/js/projection-render.js   slide rendering (preview and projection)
   assets/js/theme.js       light and dark themes (operator, projection)
   assets/js/settings.js    Settings (modal of the operator window)
+  assets/js/content-manager.js, content-import.js   content sections of Settings
   assets/js/about.js       About Verso and the report form (modals)
   assets/js/modals.js      modal stack: focus, Esc, click outside
   assets/js/updates.js     update check and installation
@@ -386,10 +394,11 @@ src/                       frontend (HTML/JS, no build step)
   vendor/pdfjs/            pdf.js bundled locally
 
 src-tauri/                 Rust backend
-  src/lib.rs               Tauri commands + windows
-  src/storage.rs           file storage
+  src/lib.rs               Tauri commands, projection window
+  src/menu.rs              native menu, Shortcuts window
+  src/monitors.rs          connected screens and their names
+  src/storage.rs           file storage, one module per kind of content in src/storage/
   src/library.rs           content included with Verso (read-only, hiding, online updates)
-  src/bible_search.rs      Bible reference resolution
   src/openlyrics.rs        OpenLyrics import/export (XML, .zip)
   src/zefania.rs           Zefania XML Bible import/export
   resources/               bundled collections and Bibles included with Verso + images

@@ -64,7 +64,7 @@
   const handlers = {
     list_songs: () => songs.filter(s => !hidden.has(s.file)).map(s => ({
       id: s.id, title: s.title, songbook_code: s.songbook_code, source_number: s.source_number,
-      verse_count: s.verses.length, incipits: s.verses.map(v => v.text.split('\n')[0]),
+      incipits: s.verses.map(v => v.text.split('\n')[0]),
     })),
     get_song({ id }) {
       const { id: _, file, ...song } = songs.find(s => s.id === id);
@@ -76,20 +76,14 @@
     bible_books: ({ bibleCode }) => ({
       bible_code: bibleCode, books: Object.keys(books(bibleCode)), chapter_counts: Object.values(books(bibleCode)),
     }),
-    // Comme search() côté Rust, réduit à « nom chapitre » : nom exact, sinon début.
-    bible_search({ q, bibleCode }) {
-      const [, name, chapter] = q.match(/^(.+) (\d+)$/);
-      const names = Object.keys(books(bibleCode));
-      const book = names.find(b => b === name) || names.find(b => b.startsWith(name) || name.startsWith(b));
-      if (!book) throw 'Référence introuvable';
+    bible_chapter({ bibleCode, book, chapter }) {
+      if (!(chapter <= books(bibleCode)[book])) throw 'Référence introuvable';
       return {
-        bible_code: bibleCode,
-        ...(bibleCode === 'FAC' && { bible_copyright: 'Texte factice - © Éditeur fictif, utilisé avec autorisation' }),
-        verses: [1, 2].map(verse => ({ book, chapter: +chapter, verse, text: `Verset ${verse} (${bibleCode})` })),
+        verses: [1, 2].map(verse => `Verset ${verse} (${bibleCode})`),
+        copyright: bibleCode === 'FAC' ? 'Texte factice - © Éditeur fictif, utilisé avec autorisation' : null,
       };
     },
-    list_pdfs: () => [],
-    list_images: () => [],
+    list_content: () => [],
     list_monitors: () => [{ name: 'Écran', x: 0, y: 0, width: 1920, height: 1080, is_primary: true }],
     open_projection: () => setProjection(true),
     close_projection: () => setProjection(false),

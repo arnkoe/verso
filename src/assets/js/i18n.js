@@ -40,7 +40,6 @@ const I18N = {
     'monitor.prev': 'Précédent',
     'monitor.next': 'Suivant',
     'monitor.close': 'Fermer la projection',
-    'monitor.screen': 'Écran',
     'monitor.screenTitle': "Choisir l'écran de projection",
     'monitor.project': 'Projeter',
     'monitor.projectTitle': "Ouvrir la projection sur l'écran sélectionné",
@@ -103,7 +102,7 @@ const I18N = {
     'feedback.errorCount': '{max} fichiers au maximum.',
     'feedback.errorAttach': 'Une pièce jointe a été refusée. Retirez-la puis réessayez.',
     'feedback.errorServer': "Le message n'a pas pu être envoyé. Réessayez plus tard.",
-    // Modale Paramètres
+    // Réglages
     'settings.title': 'Réglages',
     'settings.sections': 'Rubriques',
     'settings.general': 'Général',
@@ -161,8 +160,8 @@ const I18N = {
     'settings.partialAddedOne': '1 fichier ajouté',
     'settings.partialRefused': '{count} refusés',
     'settings.partialRefusedOne': '1 refusé',
-    'settings.importedBiblesOne': '1 Bible ajoutée.',
-    'settings.replacedBiblesOne': '1 Bible remplacée.',
+    'zefania.addedOne': '1 Bible ajoutée.',
+    'zefania.replacedOne': '1 Bible remplacée.',
     'settings.importError': "Échec de l'ajout : {err}",
     'settings.deleteError': 'Échec de la suppression : {err}',
     'settings.deleteConfirmWord': 'SUPPRIMER',
@@ -197,14 +196,14 @@ const I18N = {
     'openlyrics.replacedOne': '1 recueil remplacé.',
     'openlyrics.title': 'Ajouter un recueil',
     'openlyrics.pick': 'Choisir les fichiers…',
-    'openlyrics.nothingPicked': 'Aucun fichier choisi',
-    'openlyrics.pickedMany': '{count} fichiers choisis',
-    'openlyrics.name': 'Nom',
-    'openlyrics.code': 'Code',
+    'import.nothingPicked': 'Aucun fichier choisi',
+    'import.pickedMany': '{count} fichiers choisis',
+    'import.name': 'Nom',
+    'import.code': 'Code',
     'openlyrics.codeExample': 'Ex. : ALF',
     'openlyrics.codeHelp': "Le code s'affiche devant le numéro des chants.",
-    'openlyrics.import': 'Ajouter',
-    'openlyrics.importing': 'Ajout en cours…',
+    'import.add': 'Ajouter',
+    'import.adding': 'Ajout en cours…',
     'openlyrics.nameTaken': 'Un recueil porte déjà le nom « {name} ».',
     'openlyrics.codeTaken': 'Un recueil porte déjà le code {code}.',
     'openlyrics.bothTaken': 'Un recueil porte déjà ce nom et ce code.',
@@ -213,7 +212,6 @@ const I18N = {
     'openlyrics.ignored': '{count} fichiers ignorés.',
     'openlyrics.ignoredOne': '1 fichier ignoré.',
     'openlyrics.noSongs': 'Aucun chant OpenLyrics dans les fichiers choisis.',
-    'openlyrics.importError': "Échec de l'ajout : {err}",
     'zefania.title': 'Ajouter une Bible',
     'zefania.pick': 'Choisir un fichier…',
     'zefania.formats': 'Formats acceptés : Verso (.vbible), Zefania XML (.xml)',
@@ -223,7 +221,7 @@ const I18N = {
     'zefania.nameTaken': 'Une Bible porte déjà le nom « {name} ».',
     'zefania.codeTaken': 'Une Bible porte déjà le code {code}.',
     'zefania.bothTaken': 'Une Bible porte déjà ce nom et ce code.',
-    'zefania.codeInvalid': 'Le code doit contenir au moins une lettre ou un chiffre sans accent.',
+    'import.codeInvalid': 'Le code doit contenir au moins une lettre ou un chiffre sans accent.',
     'zefania.reading': 'Lecture du fichier…',
     'zefania.readError': 'Lecture impossible : {err}',
     'edit.edit': 'Modifier',
@@ -276,7 +274,6 @@ const I18N = {
     'list.loading': 'Chargement…',
     'list.songsError': 'Erreur de chargement des chants : {err}',
     'list.noResult': 'Aucun résultat',
-    'list.noBible': 'Aucune Bible. Ajoutez-en une dans Réglages → Bibles.',
     'list.noBibleAvailable': 'Aucune Bible disponible.',
     'bible.subtitle': 'Traduction {name}',
     'list.noSongbookAvailable': 'Aucun recueil disponible.',
@@ -290,11 +287,9 @@ const I18N = {
     'screen.disconnected': '{name} (non connecté)',
     'screen.listFailed': 'Impossible de lister les écrans : {err}',
     'screen.noneDetected': 'Aucun écran détecté.',
-    'screen.pickTitle': "Choisir l'écran de projection",
     'screen.primary': ' (principal)',
     'screen.position': 'position',
     'common.cancel': 'Annuler',
-    'book.other': 'Autre',
   },
   en: {
     'tab.songs': 'Songs',
@@ -318,7 +313,6 @@ const I18N = {
     'monitor.prev': 'Previous',
     'monitor.next': 'Next',
     'monitor.close': 'Close projection',
-    'monitor.screen': 'Screen',
     'monitor.screenTitle': 'Choose the projection screen',
     'monitor.project': 'Project',
     'monitor.projectTitle': 'Open projection on the selected screen',
@@ -435,8 +429,8 @@ const I18N = {
     'settings.partialAddedOne': '1 file added',
     'settings.partialRefused': '{count} rejected',
     'settings.partialRefusedOne': '1 rejected',
-    'settings.importedBiblesOne': '1 Bible added.',
-    'settings.replacedBiblesOne': '1 Bible replaced.',
+    'zefania.addedOne': '1 Bible added.',
+    'zefania.replacedOne': '1 Bible replaced.',
     'settings.importError': 'Add failed: {err}',
     'settings.deleteError': 'Delete failed: {err}',
     'settings.deleteConfirmWord': 'DELETE',
@@ -471,14 +465,14 @@ const I18N = {
     'openlyrics.replacedOne': '1 songbook replaced.',
     'openlyrics.title': 'Add a songbook',
     'openlyrics.pick': 'Choose files…',
-    'openlyrics.nothingPicked': 'No file chosen',
-    'openlyrics.pickedMany': '{count} files chosen',
-    'openlyrics.name': 'Name',
-    'openlyrics.code': 'Code',
+    'import.nothingPicked': 'No file chosen',
+    'import.pickedMany': '{count} files chosen',
+    'import.name': 'Name',
+    'import.code': 'Code',
     'openlyrics.codeExample': 'E.g. ALF',
     'openlyrics.codeHelp': 'The code is shown before the song number.',
-    'openlyrics.import': 'Add',
-    'openlyrics.importing': 'Adding…',
+    'import.add': 'Add',
+    'import.adding': 'Adding…',
     'openlyrics.nameTaken': 'A songbook is already named “{name}”.',
     'openlyrics.codeTaken': 'A songbook already uses the code {code}.',
     'openlyrics.bothTaken': 'A songbook already uses this name and this code.',
@@ -487,7 +481,6 @@ const I18N = {
     'openlyrics.ignored': '{count} files ignored.',
     'openlyrics.ignoredOne': '1 file ignored.',
     'openlyrics.noSongs': 'No OpenLyrics song in the chosen files.',
-    'openlyrics.importError': 'Add failed: {err}',
     'zefania.title': 'Add a Bible',
     'zefania.pick': 'Choose a file…',
     'zefania.formats': 'Accepted formats: Verso (.vbible), Zefania XML (.xml)',
@@ -497,7 +490,7 @@ const I18N = {
     'zefania.nameTaken': 'A Bible is already named “{name}”.',
     'zefania.codeTaken': 'A Bible already uses the code {code}.',
     'zefania.bothTaken': 'A Bible already uses this name and this code.',
-    'zefania.codeInvalid': 'The code must contain at least one unaccented letter or digit.',
+    'import.codeInvalid': 'The code must contain at least one unaccented letter or digit.',
     'zefania.reading': 'Reading the file…',
     'zefania.readError': 'Could not read the file: {err}',
     'edit.edit': 'Edit',
@@ -548,7 +541,6 @@ const I18N = {
     'list.loading': 'Loading…',
     'list.songsError': 'Failed to load songs: {err}',
     'list.noResult': 'No result',
-    'list.noBible': 'No Bible. Add one in Settings → Bibles.',
     'list.noBibleAvailable': 'No Bible available.',
     'bible.subtitle': 'Translation: {name}',
     'list.noSongbookAvailable': 'No songbook available.',
@@ -562,11 +554,9 @@ const I18N = {
     'screen.disconnected': '{name} (not connected)',
     'screen.listFailed': 'Cannot list screens: {err}',
     'screen.noneDetected': 'No screen detected.',
-    'screen.pickTitle': 'Choose the projection screen',
     'screen.primary': ' (primary)',
     'screen.position': 'position',
     'common.cancel': 'Cancel',
-    'book.other': 'Other',
   },
 };
 
@@ -595,7 +585,6 @@ function t(key, vars) {
   return s;
 }
 
-/** Applique les traductions à tout le DOM marqué (texte, title, placeholder, aria-label). */
 // Détection plateforme pour les libellés de touches.
 const _isMac = /Mac/i.test(navigator.platform || navigator.userAgent || '');
 
@@ -615,6 +604,7 @@ function _keyLabel(key) {
   return t('key.' + (key === 'mod' ? 'ctrl' : key));
 }
 
+/** Applique les traductions à tout le DOM marqué (texte, title, placeholder, aria-label). */
 function applyI18n(root) {
   const scope = root || document;
   scope.querySelectorAll('[data-i18n]').forEach(el => {

@@ -118,10 +118,6 @@
 
       </section>
 
-      <div class="action-bar" aria-hidden="true">
-        <div class="action-bar-center"></div>
-      </div>
-
       <!-- CARD : Retour projection + Contrôles -->
       <section class="card card-monitor">
         <div class="monitor-screen" id="previewMonitor">
@@ -209,7 +205,7 @@
       <div class="panel" id="panelBible">
         <div class="content-header" id="bibleHeader" style="display:none;">
           <div class="content-kicker" id="bibleSubtitle"></div>
-          <!-- Boutons de traduction générés dynamiquement (voir operator.js). -->
+          <!-- Boutons de traduction générés dynamiquement (voir bible.js). -->
           <div class="filter-pills content-header-actions" id="bibleTranslations"></div>
           <div class="content-header-row">
             <div class="content-title" id="bibleTitle"></div>
@@ -359,7 +355,7 @@
         <div id="settingsContent" hidden>
           <div id="settingsContentList"></div>
           <!-- Hors de la liste, réécrite à chaque rafraîchissement : le bouton reste
-               le même élément et garde le focus. Libellé posé par settings.js. -->
+               le même élément et garde le focus. Libellé posé par content-manager.js. -->
           <div class="content-mgr-add">
             <button class="hdr-btn" id="contentAddBtn" data-action="addCurrentContent"><span id="contentAddLabel"></span></button>
           </div>
@@ -372,77 +368,42 @@
   </div>
 </div>
 
-<!-- Import Zefania : ouverte par « Ajouter » ; une Bible à la fois parmi
-     celles trouvées dans les fichiers choisis. Superposée aux Réglages, dont le pied
-     reçoit la ligne de résultat. -->
-<div class="content-modal" id="zefImportModal" role="dialog" aria-modal="true" aria-labelledby="zefImportTitle" hidden>
+<!-- Ajout d'un recueil ou d'une Bible : superposé aux Réglages, dont le pied reçoit
+     la ligne de résultat. Textes propres au type remplis par content-import.js. -->
+<div class="content-modal" id="importModal" role="dialog" aria-modal="true" aria-labelledby="importTitle" hidden>
   <div class="content-modal-dialog content-modal-dialog-fit">
     <div class="content-modal-head">
-      <h2 class="content-modal-title" id="zefImportTitle" data-i18n="zefania.title">Ajouter une Bible</h2>
-      <button class="settings-close" data-action="closeBibleImport" title="Fermer" aria-label="Fermer" data-i18n-title="settings.close" data-i18n-aria-label="settings.close">
+      <h2 class="content-modal-title" id="importTitle"></h2>
+      <button class="settings-close" data-action="closeContentImport" title="Fermer" aria-label="Fermer" data-i18n-title="settings.close" data-i18n-aria-label="settings.close">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
       </button>
     </div>
     <div class="content-modal-body ol-body">
-      <div class="ol-pick zef-pick">
-        <button class="hdr-btn" id="zefPickBtn" data-action="pickBibleFiles"><span data-i18n="zefania.pick">Choisir un fichier…</span></button>
-        <span class="ol-picked" id="zefPicked" data-i18n="openlyrics.nothingPicked">Aucun fichier choisi</span>
+      <div class="ol-pick">
+        <button class="hdr-btn" id="importPickBtn" data-action="pickImportFiles"><span id="importPickLabel"></span></button>
+        <span class="ol-picked" id="importPicked" data-i18n="import.nothingPicked">Aucun fichier choisi</span>
       </div>
-      <p class="zef-formats" data-i18n="zefania.formats">Formats acceptés : Verso (.vbible), Zefania XML (.xml)</p>
-      <p class="zef-formats" id="zefFromFile" data-i18n="zefania.fromFile" hidden>Le nom et le code de la Bible viennent du fichier.</p>
-      <div class="ol-fields" id="zefFields" hidden>
-        <label><span data-i18n="openlyrics.name">Nom</span><input class="ol-input zef-input" id="zefName" type="text" autocomplete="off" spellcheck="false"></label>
-        <label><span data-i18n="openlyrics.code">Code</span><input class="ol-input zef-input" id="zefCode" type="text" placeholder="Ex. : S21" data-i18n-placeholder="zefania.codeExample" autocomplete="off" spellcheck="false" autocapitalize="characters"></label>
+      <p class="ol-help" id="importFormats"></p>
+      <p class="ol-help" id="importFromFile" hidden></p>
+      <div class="ol-fields" id="importFields" hidden>
+        <label><span data-i18n="import.name">Nom</span><input class="ol-input" id="importName" type="text" autocomplete="off" spellcheck="false"></label>
+        <label><span data-i18n="import.code">Code</span><input class="ol-input" id="importCode" type="text" autocomplete="off" spellcheck="false" autocapitalize="characters"></label>
       </div>
-      <p class="zef-formats" id="zefCodeHelp" data-i18n="zefania.codeHelp" hidden>Le code sert à choisir la traduction dans l'onglet Bible.</p>
-      <p class="ol-line error" id="zefError" role="alert" hidden></p>
+      <p class="ol-help" id="importCodeHelp" hidden></p>
+      <p class="ol-line error" id="importError" role="alert" hidden></p>
     </div>
     <div class="content-modal-foot">
-      <div class="settings-update-status" id="zefStatus" aria-live="polite"></div>
+      <div class="settings-update-status" id="importStatus" aria-live="polite"></div>
       <span class="content-foot-btns">
-        <button class="hdr-btn" data-action="closeBibleImport"><span data-i18n="common.cancel">Annuler</span></button>
-        <button class="hdr-btn" id="zefImportBtn" data-action="runBibleImport" disabled><span data-i18n="openlyrics.import">Ajouter</span></button>
-      </span>
-    </div>
-  </div>
-</div>
-
-<!-- Import OpenLyrics : crée toujours un nouveau recueil. Superposé aux
-     Réglages, dont le pied reçoit la ligne de résultat. -->
-<div class="content-modal" id="olImportModal" role="dialog" aria-modal="true" aria-labelledby="olImportTitle" hidden>
-  <div class="content-modal-dialog content-modal-dialog-fit">
-    <div class="content-modal-head">
-      <h2 class="content-modal-title" id="olImportTitle" data-i18n="openlyrics.title">Ajouter un recueil</h2>
-      <button class="settings-close" data-action="closeOpenLyricsImport" title="Fermer" aria-label="Fermer" data-i18n-title="settings.close" data-i18n-aria-label="settings.close">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-      </button>
-    </div>
-    <div class="content-modal-body ol-body">
-      <div class="ol-pick zef-pick">
-        <button class="hdr-btn" id="olPickBtn" data-action="pickOpenLyricsFiles"><span data-i18n="openlyrics.pick">Choisir les fichiers…</span></button>
-        <span class="ol-picked" id="olPicked" data-i18n="openlyrics.nothingPicked">Aucun fichier choisi</span>
-      </div>
-      <p class="zef-formats" data-i18n="openlyrics.formats">Formats acceptés : Verso (.vsongs), OpenLyrics (.xml ou .zip)</p>
-      <p class="zef-formats" id="olFromFile" data-i18n="openlyrics.fromFile" hidden>Le nom et le code du recueil viennent du fichier.</p>
-      <div class="ol-fields" id="olFields" hidden>
-        <label><span data-i18n="openlyrics.name">Nom</span><input class="ol-input" id="olName" type="text" autocomplete="off" spellcheck="false"></label>
-        <label><span data-i18n="openlyrics.code">Code</span><input class="ol-input" id="olCode" type="text" placeholder="Ex. : ALF" data-i18n-placeholder="openlyrics.codeExample" autocomplete="off" spellcheck="false" autocapitalize="characters"></label>
-      </div>
-      <p class="zef-formats" id="olCodeHelp" data-i18n="openlyrics.codeHelp" hidden>Le code s'affiche devant le numéro des chants.</p>
-      <p class="ol-line error" id="olError" role="alert" hidden></p>
-    </div>
-    <div class="content-modal-foot">
-      <div class="settings-update-status" id="olStatus" aria-live="polite"></div>
-      <span class="content-foot-btns">
-        <button class="hdr-btn" data-action="closeOpenLyricsImport"><span data-i18n="common.cancel">Annuler</span></button>
-        <button class="hdr-btn" id="olImportBtn" data-action="runOpenLyricsImport" disabled><span data-i18n="openlyrics.import">Ajouter</span></button>
+        <button class="hdr-btn" data-action="closeContentImport"><span data-i18n="common.cancel">Annuler</span></button>
+        <button class="hdr-btn" id="importBtn" data-action="runContentImport" disabled><span data-i18n="import.add">Ajouter</span></button>
       </span>
     </div>
   </div>
 </div>
 
 <!-- Nom et code d'un recueil ou d'une Bible de l'utilisateur : superposée aux
-     Réglages. Titre et aide remplis par settings.js. -->
+     Réglages. Titre et aide remplis par content-manager.js. -->
 <div class="content-modal" id="editModal" role="dialog" aria-modal="true" aria-labelledby="editTitle" hidden>
   <div class="content-modal-dialog content-modal-dialog-fit">
     <div class="content-modal-head">
@@ -453,10 +414,10 @@
     </div>
     <div class="content-modal-body ol-body">
       <div class="ol-fields">
-        <label><span data-i18n="openlyrics.name">Nom</span><input class="ol-input" id="editName" type="text" autocomplete="off" spellcheck="false"></label>
-        <label><span data-i18n="openlyrics.code">Code</span><input class="ol-input" id="editCode" type="text" autocomplete="off" spellcheck="false" autocapitalize="characters"></label>
+        <label><span data-i18n="import.name">Nom</span><input class="ol-input" id="editName" type="text" autocomplete="off" spellcheck="false"></label>
+        <label><span data-i18n="import.code">Code</span><input class="ol-input" id="editCode" type="text" autocomplete="off" spellcheck="false" autocapitalize="characters"></label>
       </div>
-      <p class="zef-formats" id="editCodeHelp"></p>
+      <p class="ol-help" id="editCodeHelp"></p>
       <p class="ol-line error" id="editError" role="alert" hidden></p>
     </div>
     <div class="content-modal-foot">
@@ -470,7 +431,7 @@
 </div>
 
 <!-- Un recueil ou une Bible de même code existe déjà : confirmation superposée à
-     la boîte d'import. Titre et texte remplis par settings.js. -->
+     la boîte d'import. Titre et texte remplis par content-import.js. -->
 <div class="content-modal" id="replaceModal" role="dialog" aria-modal="true" aria-labelledby="replaceTitle" aria-describedby="replaceText" hidden>
   <div class="content-modal-dialog content-modal-dialog-fit">
     <div class="content-modal-head">
@@ -552,9 +513,22 @@
 <script src="assets/js/utils.js"></script>
 <script src="assets/js/modals.js"></script>
 <script src="assets/js/updates.js"></script>
+<script src="assets/js/pop-menu.js"></script>
 <script src="assets/js/settings.js"></script>
+<script src="assets/js/content-manager.js"></script>
+<script src="assets/js/content-import.js"></script>
 <script src="assets/js/about.js"></script>
 <script src="assets/js/projection-render.js"></script>
+<script src="assets/js/bible-refs.js"></script>
+<script src="assets/js/verses.js"></script>
+<script src="assets/js/state.js"></script>
+<script src="assets/js/navigation.js"></script>
+<script src="assets/js/songs.js"></script>
+<script src="assets/js/bible.js"></script>
+<script src="assets/js/media.js"></script>
+<script src="assets/js/preview.js"></script>
+<script src="assets/js/projection-window.js"></script>
+<script src="assets/js/sync.js"></script>
 <script src="assets/js/operator.js"></script>
 </body>
 </html>

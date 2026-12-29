@@ -1,23 +1,17 @@
-mod bible_search;
 mod lang;
 mod library;
 mod licensed;
+mod menu;
+mod monitors;
 mod openlyrics;
 mod storage;
 mod sync;
 mod zefania;
 
-use std::fs;
-
 use serde::Serialize;
-use tauri::menu::{
-    Menu, MenuItem, MenuItemKind, PredefinedMenuItem, Submenu, HELP_SUBMENU_ID,
-    WINDOW_SUBMENU_ID,
-};
 use tauri::window::Color;
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 
-use bible_search::BibleSearchResult;
 use lang::msg;
 use storage::{AppState, Song, SongSummary, Verse};
 
@@ -37,10 +31,8 @@ fn list_songs(app: AppHandle, state: tauri::State<AppState>) -> Result<Vec<SongS
             .map(|s| SongSummary {
                 id: s.id,
                 title: s.title.clone(),
-                author: s.author.clone(),
                 songbook_code: s.songbook_code.clone(),
                 source_number: s.source_number,
-                verse_count: s.verses.len(),
                 incipits: s
                     .verses
                     .iter()
@@ -67,7 +59,7 @@ fn get_song(app: AppHandle, state: tauri::State<AppState>, id: i64) -> Result<Lo
     let song = storage::with_songs(&app, &state, |songs| {
         songs.iter().find(|s| s.id == id).cloned()
     })?
-    .ok_or("Cantique introuvable")?;
+    .ok_or_else(|| msg!("Chant introuvable", "Song not found"))?;
     let read_only = library::is_read_only(&app, &song.file);
     Ok(LoadedSong { song, read_only })
 }
@@ -78,9 +70,9 @@ fn update_song(
     state: tauri::State<AppState>,
     id: i64,
     verses: Vec<Verse>,
-) -> Result<Song, String> {
+) -> Result<(), String> {
     if verses.is_empty() {
-        return Err("Le chant doit avoir au moins une strophe.".into());
+        return Err(msg!("Le chant doit avoir au moins une strophe.", "The song needs at least one verse."));
     }
     storage::update_song(&app, &state, id, verses)
 }
@@ -119,52 +111,34 @@ fn bible_books(
     })
 }
 
+#[derive(serde::Serialize)]
+struct ChapterResponse {
+    /// Texte des versets, dans l'ordre : `verses[v]` est le verset v+1.
+    verses: Vec<String>,
+    copyright: Option<String>,
+}
+
+/// Chapitre d'un livre désigné par son nom exact, comme le renvoie `bible_books`.
+/// La saisie de l'opérateur est interprétée par l'interface (`bible-refs.js`).
 #[tauri::command]
-fn bible_search(
+fn bible_chapter(
     app: AppHandle,
     state: tauri::State<AppState>,
-    q: String,
     bible_code: String,
-) -> Result<BibleSearchResult, String> {
+    book: String,
+    chapter: usize,
+) -> Result<ChapterResponse, String> {
     let bible = storage::load_bible(&app, &state, &bible_code)?;
-    bible_search::search(&bible, &q)
+    let verses = bible
+        .chapter(&book, chapter)
+        .ok_or_else(|| msg!("Référence introuvable", "Reference not found"))?;
+    Ok(ChapterResponse {
+        verses: verses.to_vec(),
+        copyright: bible.bible_copyright.clone(),
+    })
 }
 
 // ─── PDF & IMAGES ───────────────────────────────────────────────────────────
-
-#[derive(Serialize)]
-struct FileEntry {
-    filename: String,
-}
-
-fn list_uploads(app: &AppHandle, kind: &str, exts: &[&str]) -> Vec<FileEntry> {
-    let dir = storage::media_dir(app, kind);
-    let mut out = vec![];
-    if let Ok(rd) = fs::read_dir(&dir) {
-        for entry in rd.flatten() {
-            let name = entry.file_name().to_string_lossy().to_string();
-            if name.starts_with('.') {
-                continue;
-            }
-            let ext_ok = exts.iter().any(|e| name.to_lowercase().ends_with(e));
-            if ext_ok {
-                out.push(FileEntry { filename: name });
-            }
-        }
-    }
-    out.sort_by(|a, b| a.filename.to_lowercase().cmp(&b.filename.to_lowercase()));
-    out
-}
-
-#[tauri::command]
-fn list_pdfs(app: AppHandle) -> Vec<FileEntry> {
-    list_uploads(&app, "pdf", &[".pdf"])
-}
-
-#[tauri::command]
-fn list_images(app: AppHandle) -> Vec<FileEntry> {
-    list_uploads(&app, "images", &[".jpg", ".jpeg", ".png", ".webp"])
-}
 
 /// Ouvre un dossier dans le gestionnaire de fichiers natif.
 fn open_dir(path: &std::path::Path) -> Result<(), String> {
@@ -204,29 +178,13 @@ fn reveal_verso_dir(app: AppHandle) -> Result<(), String> {
 /// Chemin absolu d'un média, pour `convertFileSrc` (asset:// protocol).
 #[tauri::command]
 fn media_path(app: AppHandle, kind: String, filename: String) -> Result<String, String> {
-    if kind != "pdf" && kind != "images" {
-        return Err("Type de média invalide".into());
-    }
-    let name = storage::sanitize_filename(&filename).ok_or("Nom invalide")?;
-    let exts: &[&str] = match kind.as_str() {
-        "pdf" => &[".pdf"],
-        _ => &[".jpg", ".jpeg", ".png", ".webp"],
-    };
-    let lower = name.to_lowercase();
-    if !exts.iter().any(|e| lower.ends_with(e)) {
-        return Err(msg!("Extension de fichier non autorisée", "File extension not allowed"));
-    }
-    let path = storage::media_dir(&app, &kind).join(name);
-    if !path.exists() {
-        return Err(msg!("Fichier introuvable", "File not found"));
-    }
-    Ok(path.to_string_lossy().to_string())
+    storage::media_path(&app, &kind, &filename).map(|path| path.to_string_lossy().to_string())
 }
 
-// ─── GESTION DES CONTENUS (modale Paramètres) ─────────────────────────────────
+// ─── GESTION DES CONTENUS (Réglages) ───────────────────────────────────────────
 
-/// Liste les contenus d'un type (`songbooks`, `bibles`, `pdf`, `images`) pour la
-/// modale : nom de fichier + libellé affichable.
+/// Liste les contenus d'un type (`songbooks`, `bibles`, `pdf`, `images`) : nom de
+/// fichier et libellé affichable.
 #[tauri::command]
 fn list_content(app: AppHandle, kind: String) -> Result<Vec<storage::ContentEntry>, String> {
     storage::list_content(&app, &kind)
@@ -393,8 +351,6 @@ async fn sync_push(app: AppHandle) -> Result<sync::SyncOutcome, String> {
 /// en clair, `--bg` de `operator.css` en sombre.
 const OPERATOR_LIGHT_BG: Color = Color(0xf8, 0xf9, 0xfb, 0xff);
 const OPERATOR_DARK_BG: Color = Color(0x14, 0x17, 0x1b, 0xff);
-/// Fond de la fenêtre Raccourcis en sombre (`--sidebar`).
-const UTILITY_DARK_BG: Color = Color(0x1b, 0x1f, 0x24, 0xff);
 
 /// Réglages choisis par l'utilisateur (`settings.json`).
 #[tauri::command]
@@ -446,7 +402,6 @@ fn get_projection_state(app: AppHandle, state: tauri::State<AppState>) -> serde_
 }
 
 /// Pousse un nouvel état : persiste sur disque + émet l'event vers la projection.
-/// Remplace le BroadcastChannel de la version web.
 #[tauri::command]
 fn set_projection_state(
     app: AppHandle,
@@ -458,233 +413,6 @@ fn set_projection_state(
     app.emit("projection-update", &payload)
         .map_err(|e| format!("Émission event : {e}"))?;
     Ok(())
-}
-
-#[derive(Serialize, Clone)]
-struct MonitorInfo {
-    name: String,
-    x: i32,
-    y: i32,
-    width: u32,
-    height: u32,
-    is_primary: bool,
-    /// Vrai si l'écran est une dalle intégrée (laptop) sans nom de modèle
-    /// exposé par l'OS : le front affiche alors « Écran intégré ».
-    is_internal: bool,
-    scale: f64,
-}
-
-/// macOS : map `model_number` -> nom lisible (marque/modèle) via NSScreen.
-///
-/// tao (le backend fenêtre de Tauri) ne nous transmet que la chaîne
-/// "Monitor #<N>", où N = `CGDisplayModelNumber(displayID)` (cf. tao
-/// platform_impl/macos/monitor.rs). Tauri jette le `CGDirectDisplayID`, donc on
-/// ne peut pas joindre par l'ID. On recompose ici, pour chaque NSScreen, le même
-/// N (NSScreen -> NSScreenNumber = displayID -> CGDisplayModelNumber) et on
-/// l'associe au `localizedName`. La jointure utilise donc exactement la valeur
-/// que tao a utilisée pour fabriquer la chaîne : elle ne peut pas diverger.
-/// Doit s'exécuter sur le thread principal (NSScreen.screens l'exige).
-#[cfg(target_os = "macos")]
-fn macos_names_by_model(app: &AppHandle) -> std::collections::HashMap<u32, String> {
-    use std::sync::mpsc;
-
-    let (tx, rx) = mpsc::channel();
-    // run_on_main_thread garantit l'accès UI thread-safe.
-    let _ = app.run_on_main_thread(move || {
-        use objc2_app_kit::NSScreen;
-        use objc2_core_graphics::CGDisplayModelNumber;
-        use objc2_foundation::{ns_string, MainThreadMarker, NSNumber};
-
-        let mut map = std::collections::HashMap::new();
-        // run_on_main_thread nous place bien sur le thread principal.
-        let mtm = unsafe { MainThreadMarker::new_unchecked() };
-        for screen in NSScreen::screens(mtm).iter() {
-            let desc = screen.deviceDescription();
-            let Some(obj) = desc.objectForKey(ns_string!("NSScreenNumber")) else {
-                continue;
-            };
-            let Ok(num) = obj.downcast::<NSNumber>() else { continue };
-            let display_id = num.unsignedIntValue();
-            // Même calcul que tao pour reconstruire le "Monitor #<N>".
-            let model = CGDisplayModelNumber(display_id);
-            map.insert(model, screen.localizedName().to_string());
-        }
-        let _ = tx.send(map);
-    });
-    rx.recv().unwrap_or_default()
-}
-
-/// Extrait le model_number du nom tao ("Monitor #<N>").
-#[cfg(target_os = "macos")]
-fn parse_model_number(tao_name: &str) -> Option<u32> {
-    tao_name.rsplit('#').next()?.trim().parse().ok()
-}
-
-/// Info écran résolue côté Windows pour un nom GDI donné.
-#[cfg(target_os = "windows")]
-#[derive(Default, Clone)]
-struct WinMonitor {
-    /// Nom lisible (marque/modèle issu de l'EDID), vide si indisponible.
-    name: String,
-    /// Vrai si la sortie est une dalle intégrée (laptop) : Windows ne fournit
-    /// alors pas de `monitorFriendlyDeviceName`. Le front affiche « Écran
-    /// intégré » plutôt que le repli numéroté.
-    internal: bool,
-}
-
-/// Windows : map nom GDI ("\\.\DISPLAY<N>") -> info écran (nom lisible + interne).
-///
-/// tao renvoie sur Windows le nom GDI (`szDevice`, ex. "\\.\DISPLAY1"). Le nom
-/// lisible (issu de l'EDID, ex. "DELL U2419H") n'est exposé que par l'API
-/// DisplayConfig. On énumère les chemins d'affichage actifs ; pour chacun on
-/// demande le nom source (`viewGdiDeviceName` == le `szDevice` de tao) puis le
-/// nom cible (`monitorFriendlyDeviceName`), et on associe les deux. La jointure
-/// se fait donc sur exactement la chaîne que tao a utilisée. Les dalles
-/// intégrées (laptop) n'ont pas de nom convivial : on les repère via
-/// `outputTechnology == INTERNAL` pour que le front affiche « Écran intégré ».
-#[cfg(target_os = "windows")]
-fn windows_names_by_gdi() -> std::collections::HashMap<String, WinMonitor> {
-    use windows::Win32::Devices::Display::{
-        DisplayConfigGetDeviceInfo, GetDisplayConfigBufferSizes, QueryDisplayConfig,
-        DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME, DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME,
-        DISPLAYCONFIG_MODE_INFO, DISPLAYCONFIG_OUTPUT_TECHNOLOGY_INTERNAL, DISPLAYCONFIG_PATH_INFO,
-        DISPLAYCONFIG_SOURCE_DEVICE_NAME, DISPLAYCONFIG_TARGET_DEVICE_NAME, QDC_ONLY_ACTIVE_PATHS,
-    };
-    use windows::Win32::Foundation::ERROR_SUCCESS;
-
-    let mut map = std::collections::HashMap::new();
-
-    let mut path_count: u32 = 0;
-    let mut mode_count: u32 = 0;
-    // SAFETY : appels FFI ; les pointeurs proviennent de vecteurs dimensionnés
-    // par GetDisplayConfigBufferSizes juste avant.
-    unsafe {
-        if GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &mut path_count, &mut mode_count)
-            != ERROR_SUCCESS
-        {
-            return map;
-        }
-
-        let mut paths = vec![DISPLAYCONFIG_PATH_INFO::default(); path_count as usize];
-        let mut modes = vec![DISPLAYCONFIG_MODE_INFO::default(); mode_count as usize];
-
-        if QueryDisplayConfig(
-            QDC_ONLY_ACTIVE_PATHS,
-            &mut path_count,
-            paths.as_mut_ptr(),
-            &mut mode_count,
-            modes.as_mut_ptr(),
-            None,
-        ) != ERROR_SUCCESS
-        {
-            return map;
-        }
-
-        for path in paths.iter().take(path_count as usize) {
-            // Nom GDI de la source ("\\.\DISPLAY<N>").
-            let mut source = DISPLAYCONFIG_SOURCE_DEVICE_NAME::default();
-            source.header.r#type = DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME;
-            source.header.size = std::mem::size_of::<DISPLAYCONFIG_SOURCE_DEVICE_NAME>() as u32;
-            source.header.adapterId = path.sourceInfo.adapterId;
-            source.header.id = path.sourceInfo.id;
-            if DisplayConfigGetDeviceInfo(&mut source.header) != ERROR_SUCCESS.0 as i32 {
-                continue;
-            }
-            let gdi = wchar_to_string(&source.viewGdiDeviceName);
-            let gdi = gdi.trim().to_string();
-            if gdi.is_empty() {
-                continue;
-            }
-
-            // Nom lisible de la cible (marque/modèle issus de l'EDID).
-            let mut target = DISPLAYCONFIG_TARGET_DEVICE_NAME::default();
-            target.header.r#type = DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME;
-            target.header.size = std::mem::size_of::<DISPLAYCONFIG_TARGET_DEVICE_NAME>() as u32;
-            target.header.adapterId = path.targetInfo.adapterId;
-            target.header.id = path.targetInfo.id;
-            if DisplayConfigGetDeviceInfo(&mut target.header) != ERROR_SUCCESS.0 as i32 {
-                continue;
-            }
-            let friendly = wchar_to_string(&target.monitorFriendlyDeviceName);
-            let friendly = friendly.trim().to_string();
-            let internal = target.outputTechnology == DISPLAYCONFIG_OUTPUT_TECHNOLOGY_INTERNAL;
-            map.insert(
-                gdi,
-                WinMonitor {
-                    name: friendly,
-                    internal,
-                },
-            );
-        }
-    }
-
-    map
-}
-
-/// Convertit un tableau wchar terminé par NUL en String.
-#[cfg(target_os = "windows")]
-fn wchar_to_string(buf: &[u16]) -> String {
-    let len = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
-    String::from_utf16_lossy(&buf[..len])
-}
-
-/// Liste les écrans disponibles (remplace getScreenDetails du web).
-#[tauri::command]
-fn list_monitors(app: AppHandle) -> Result<Vec<MonitorInfo>, String> {
-    let win = app
-        .get_webview_window("operator")
-        .ok_or("Fenêtre opérateur introuvable")?;
-    let monitors = win.available_monitors().map_err(|e| e.to_string())?;
-    let primary = win.primary_monitor().map_err(|e| e.to_string())?;
-    let primary_pos = primary.as_ref().map(|m| *m.position());
-
-    #[cfg(target_os = "macos")]
-    let names = macos_names_by_model(&app);
-
-    #[cfg(target_os = "windows")]
-    let names = windows_names_by_gdi();
-
-    Ok(monitors
-        .into_iter()
-        .map(|m| {
-            let pos = m.position();
-            let size = m.size();
-            let is_primary = primary_pos.map_or(false, |p| p == *pos);
-            let raw = m.name().cloned().unwrap_or_else(|| "Écran".into());
-
-            // Sur macOS, remplace "Monitor #<N>" par le nom lisible si trouvé.
-            #[cfg(target_os = "macos")]
-            let (name, is_internal) = (
-                parse_model_number(&raw)
-                    .and_then(|n| names.get(&n).cloned())
-                    .filter(|s| !s.is_empty())
-                    .unwrap_or(raw),
-                false,
-            );
-            // Sur Windows, remplace le nom GDI ("\\.\DISPLAY<N>") par le nom
-            // lisible (marque/modèle) si trouvé. Sinon, on renvoie une chaîne
-            // vide plutôt que le nom GDI brut : le front affiche alors « Écran
-            // intégré » (dalle laptop) ou le repli numéroté « Écran N ».
-            #[cfg(target_os = "windows")]
-            let (name, is_internal) = {
-                let matched = names.get(raw.trim()).cloned().unwrap_or_default();
-                (matched.name, matched.internal)
-            };
-            #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-            let (name, is_internal) = (raw, false);
-
-            MonitorInfo {
-                name,
-                x: pos.x,
-                y: pos.y,
-                width: size.width,
-                height: size.height,
-                is_primary,
-                is_internal,
-                scale: m.scale_factor(),
-            }
-        })
-        .collect())
 }
 
 /// Ouvre (ou recrée) la fenêtre de projection sur un écran donné, en plein écran.
@@ -815,280 +543,7 @@ fn simulated_update_version() -> Option<String> {
     Some(version)
 }
 
-// ─── MENU & FENÊTRES SECONDAIRES ───────────────────────────────────────────
-
-const APP_SUBMENU_ID: &str = "verso-app-menu";
-const FILE_SUBMENU_ID: &str = "verso-file-menu";
-const EDIT_SUBMENU_ID: &str = "verso-edit-menu";
-const VIEW_SUBMENU_ID: &str = "verso-view-menu";
-const MENU_SETTINGS: &str = "settings";
-const MENU_SHORTCUTS: &str = "shortcuts";
-const MENU_ABOUT: &str = "about-verso";
-const MENU_ABOUT_HELP: &str = "about-verso-help";
-const MENU_REPORT_PROBLEM: &str = "report-problem";
-const MENU_SUGGEST_IDEA: &str = "suggest-idea";
-
-/// Construit explicitement le menu natif pour que tous ses titres suivent la
-/// langue choisie dans Verso. Les commandes système restent des éléments
-/// prédéfinis Tauri et conservent donc leurs raccourcis et comportements natifs.
-fn build_app_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
-    let settings = MenuItem::with_id(app, MENU_SETTINGS, "Réglages…", true, Some("CmdOrCtrl+,"))?;
-    let shortcuts = MenuItem::with_id(
-        app,
-        MENU_SHORTCUTS,
-        "Raccourcis clavier",
-        true,
-        None::<&str>,
-    )?;
-    #[cfg(target_os = "macos")]
-    let app_about =
-        MenuItem::with_id(app, MENU_ABOUT, "À propos de Verso", true, None::<&str>)?;
-    let help_about = MenuItem::with_id(
-        app,
-        MENU_ABOUT_HELP,
-        "À propos de Verso",
-        true,
-        None::<&str>,
-    )?;
-    let report_problem = MenuItem::with_id(
-        app,
-        MENU_REPORT_PROBLEM,
-        "Signaler un problème…",
-        true,
-        None::<&str>,
-    )?;
-    let suggest_idea = MenuItem::with_id(
-        app,
-        MENU_SUGGEST_IDEA,
-        "Suggérer une idée…",
-        true,
-        None::<&str>,
-    )?;
-
-    #[cfg(target_os = "macos")]
-    let app_menu = Submenu::with_id_and_items(
-        app,
-        APP_SUBMENU_ID,
-        "Verso",
-        true,
-        &[
-            &app_about,
-            &PredefinedMenuItem::separator(app)?,
-            &settings,
-            &PredefinedMenuItem::separator(app)?,
-            &PredefinedMenuItem::services(app, None)?,
-            &PredefinedMenuItem::separator(app)?,
-            &PredefinedMenuItem::hide(app, None)?,
-            &PredefinedMenuItem::hide_others(app, None)?,
-            &PredefinedMenuItem::show_all(app, None)?,
-            &PredefinedMenuItem::separator(app)?,
-            &PredefinedMenuItem::quit(app, None)?,
-        ],
-    )?;
-
-    #[cfg(target_os = "macos")]
-    let file_menu = Submenu::with_id_and_items(
-        app,
-        FILE_SUBMENU_ID,
-        "File",
-        true,
-        &[&PredefinedMenuItem::close_window(app, None)?],
-    )?;
-
-    #[cfg(target_os = "windows")]
-    let file_menu = Submenu::with_id_and_items(
-        app,
-        FILE_SUBMENU_ID,
-        "File",
-        true,
-        &[
-            &settings,
-            &PredefinedMenuItem::separator(app)?,
-            &PredefinedMenuItem::close_window(app, None)?,
-            &PredefinedMenuItem::quit(app, None)?,
-        ],
-    )?;
-
-    let edit_menu = Submenu::with_id_and_items(
-        app,
-        EDIT_SUBMENU_ID,
-        "Edit",
-        true,
-        &[
-            &PredefinedMenuItem::undo(app, None)?,
-            &PredefinedMenuItem::redo(app, None)?,
-            &PredefinedMenuItem::separator(app)?,
-            &PredefinedMenuItem::cut(app, None)?,
-            &PredefinedMenuItem::copy(app, None)?,
-            &PredefinedMenuItem::paste(app, None)?,
-            &PredefinedMenuItem::select_all(app, None)?,
-        ],
-    )?;
-
-    #[cfg(target_os = "macos")]
-    let view_menu = Submenu::with_id_and_items(
-        app,
-        VIEW_SUBMENU_ID,
-        "View",
-        true,
-        &[&PredefinedMenuItem::fullscreen(app, None)?],
-    )?;
-
-    let window_menu = Submenu::with_id_and_items(
-        app,
-        WINDOW_SUBMENU_ID,
-        "Window",
-        true,
-        &[
-            &PredefinedMenuItem::minimize(app, None)?,
-            &PredefinedMenuItem::maximize(app, None)?,
-            &PredefinedMenuItem::separator(app)?,
-            &PredefinedMenuItem::close_window(app, None)?,
-        ],
-    )?;
-
-    #[cfg(target_os = "macos")]
-    let help_menu = Submenu::with_id_and_items(
-        app,
-        HELP_SUBMENU_ID,
-        "Help",
-        true,
-        &[
-            &shortcuts,
-            &PredefinedMenuItem::separator(app)?,
-            &report_problem,
-            &suggest_idea,
-            &PredefinedMenuItem::separator(app)?,
-            &help_about,
-        ],
-    )?;
-
-    #[cfg(target_os = "windows")]
-    let help_menu = Submenu::with_id_and_items(
-        app,
-        HELP_SUBMENU_ID,
-        "Help",
-        true,
-        &[
-            &shortcuts,
-            &PredefinedMenuItem::separator(app)?,
-            &report_problem,
-            &suggest_idea,
-            &PredefinedMenuItem::separator(app)?,
-            &help_about,
-        ],
-    )?;
-
-    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-    let help_menu = Submenu::with_id_and_items(
-        app,
-        HELP_SUBMENU_ID,
-        "Help",
-        true,
-        &[
-            &settings,
-            &PredefinedMenuItem::separator(app)?,
-            &shortcuts,
-            &PredefinedMenuItem::separator(app)?,
-            &report_problem,
-            &suggest_idea,
-            &PredefinedMenuItem::separator(app)?,
-            &help_about,
-        ],
-    )?;
-
-    Menu::with_items(
-        app,
-        &[
-            #[cfg(target_os = "macos")]
-            &app_menu,
-            #[cfg(any(target_os = "macos", target_os = "windows"))]
-            &file_menu,
-            &edit_menu,
-            #[cfg(target_os = "macos")]
-            &view_menu,
-            &window_menu,
-            &help_menu,
-        ],
-    )
-}
-
-/// Construit au plus une fois la fenêtre Raccourcis. La page dédiée ne charge
-/// aucun des contenus lourds de l'opérateur.
-fn ensure_shortcuts_window(
-    app: &AppHandle,
-    visible: bool,
-) -> tauri::Result<tauri::WebviewWindow> {
-    if let Some(window) = app.get_webview_window("shortcuts") {
-        return Ok(window);
-    }
-
-    let title = if lang::french() {
-        "Raccourcis clavier"
-    } else {
-        "Keyboard Shortcuts"
-    };
-    let builder = WebviewWindowBuilder::new(
-        app,
-        "shortcuts",
-        WebviewUrl::App("utility.html".into()),
-    )
-    .title(title)
-    .inner_size(620.0, 720.0)
-    .min_inner_size(540.0, 480.0)
-    .visible(visible)
-    .focused(visible)
-    .center();
-    let builder = if is_dark(app, "operator_theme") {
-        builder.background_color(UTILITY_DARK_BG)
-    } else {
-        builder
-    };
-    builder.build()
-}
-
-/// Préchauffe la fenêtre Raccourcis en arrière-plan après le chargement de
-/// l'opérateur.
-#[tauri::command]
-fn warm_shortcuts_window(app: AppHandle) -> Result<(), String> {
-    // Sous Windows, une WebView2 construite invisible puis réaffichée peut
-    // rester blanche. On la crée donc seulement au moment où l'utilisateur
-    // l'ouvre. Les autres plateformes conservent le préchauffage.
-    #[cfg(target_os = "windows")]
-    {
-        let _ = app;
-        Ok(())
-    }
-    #[cfg(not(target_os = "windows"))]
-    {
-        ensure_shortcuts_window(&app, false)
-            .map(|_| ())
-            .map_err(|e| e.to_string())
-    }
-}
-
-/// Affiche la fenêtre Raccourcis déjà préchauffée, ou la construit au premier
-/// usage si l'utilisateur ouvre le menu avant la fin du préchauffage.
-fn open_shortcuts_window(app: &AppHandle) -> tauri::Result<()> {
-    let window = ensure_shortcuts_window(app, true)?;
-    window.emit("utility-opened", ())?;
-    window.show()?;
-    window.unminimize()?;
-    window.set_focus()?;
-    Ok(())
-}
-
-/// Ouvre les Réglages ou À propos, des modales de la fenêtre opérateur : celle-ci
-/// passe au premier plan et sa page, prévenue par `event`, fait le reste (voir
-/// settings.js et about.js).
-fn open_operator_modal(app: &AppHandle, event: &str) -> tauri::Result<()> {
-    if let Some(window) = app.get_webview_window("operator") {
-        window.emit(event, ())?;
-        window.unminimize()?;
-        window.set_focus()?;
-    }
-    Ok(())
-}
+// ─── PIÈCES JOINTES ─────────────────────────────────────────────────────────
 
 /// Extensions acceptées en pièce jointe : celles de `_FEEDBACK_EXTS` (about.js).
 const ATTACHMENT_EXTS: &[&str] = &[
@@ -1119,236 +574,6 @@ async fn read_dropped_file(path: String) -> Result<tauri::ipc::Response, String>
     Ok(tauri::ipc::Response::new(bytes))
 }
 
-fn set_predefined_text(
-    submenu: &Submenu<tauri::Wry>,
-    position: usize,
-    text: &str,
-) -> Result<(), String> {
-    if let Some(MenuItemKind::Predefined(item)) = submenu
-        .items()
-        .map_err(|e| e.to_string())?
-        .into_iter()
-        .nth(position)
-    {
-        item.set_text(text).map_err(|e| e.to_string())?;
-    }
-    Ok(())
-}
-
-/// Aligne les commandes ajoutées au menu natif et les titres des fenêtres sur
-/// la langue choisie dans l'interface web.
-#[tauri::command]
-fn set_menu_language(
-    app: AppHandle,
-    lang: String,
-) -> Result<(), String> {
-    let french = lang == "fr";
-    lang::set_french(french);
-    let settings_text = if french {
-        "Réglages…"
-    } else {
-        "Settings…"
-    };
-    let shortcuts_text = if french {
-        "Raccourcis clavier"
-    } else {
-        "Keyboard Shortcuts"
-    };
-    let about_text = if french {
-        "À propos de Verso"
-    } else {
-        "About Verso"
-    };
-    let report_problem_text = if french {
-        "Signaler un problème…"
-    } else {
-        "Report a Problem…"
-    };
-    let suggest_idea_text = if french {
-        "Suggérer une idée…"
-    } else {
-        "Suggest an Idea…"
-    };
-
-    if let Some(menu) = app.menu() {
-        let submenu_titles = [
-            (FILE_SUBMENU_ID, if french { "Fichier" } else { "File" }),
-            (EDIT_SUBMENU_ID, if french { "Édition" } else { "Edit" }),
-            (
-                VIEW_SUBMENU_ID,
-                if french { "Présentation" } else { "View" },
-            ),
-            (
-                WINDOW_SUBMENU_ID,
-                if french { "Fenêtre" } else { "Window" },
-            ),
-            (HELP_SUBMENU_ID, if french { "Aide" } else { "Help" }),
-        ];
-        for (id, title) in submenu_titles {
-            if let Some(MenuItemKind::Submenu(submenu)) = menu.get(id) {
-                submenu.set_text(title).map_err(|e| e.to_string())?;
-            }
-        }
-
-        for item in menu.items().map_err(|e| e.to_string())? {
-            let MenuItemKind::Submenu(submenu) = item else {
-                continue;
-            };
-            if let Some(MenuItemKind::MenuItem(item)) = submenu.get(MENU_SETTINGS) {
-                item.set_text(settings_text).map_err(|e| e.to_string())?;
-            }
-            if let Some(MenuItemKind::MenuItem(item)) = submenu.get(MENU_SHORTCUTS) {
-                item.set_text(shortcuts_text).map_err(|e| e.to_string())?;
-            }
-            if let Some(MenuItemKind::MenuItem(item)) = submenu.get(MENU_ABOUT) {
-                item.set_text(about_text).map_err(|e| e.to_string())?;
-            }
-            if let Some(MenuItemKind::MenuItem(item)) = submenu.get(MENU_ABOUT_HELP) {
-                item.set_text(about_text).map_err(|e| e.to_string())?;
-            }
-            if let Some(MenuItemKind::MenuItem(item)) = submenu.get(MENU_REPORT_PROBLEM) {
-                item.set_text(report_problem_text).map_err(|e| e.to_string())?;
-            }
-            if let Some(MenuItemKind::MenuItem(item)) = submenu.get(MENU_SUGGEST_IDEA) {
-                item.set_text(suggest_idea_text).map_err(|e| e.to_string())?;
-            }
-        }
-
-        #[cfg(target_os = "macos")]
-        if let Some(MenuItemKind::Submenu(app_menu)) = menu.get(APP_SUBMENU_ID) {
-            set_predefined_text(&app_menu, 4, "Services")?;
-            set_predefined_text(
-                &app_menu,
-                6,
-                if french { "Masquer Verso" } else { "Hide Verso" },
-            )?;
-            set_predefined_text(
-                &app_menu,
-                7,
-                if french { "Masquer les autres" } else { "Hide Others" },
-            )?;
-            set_predefined_text(
-                &app_menu,
-                8,
-                if french { "Tout afficher" } else { "Show All" },
-            )?;
-            set_predefined_text(
-                &app_menu,
-                10,
-                if french { "Quitter Verso" } else { "Quit Verso" },
-            )?;
-        }
-
-        if let Some(MenuItemKind::Submenu(file_menu)) = menu.get(FILE_SUBMENU_ID) {
-            #[cfg(target_os = "macos")]
-            set_predefined_text(
-                &file_menu,
-                0,
-                if french { "Fermer la fenêtre" } else { "Close Window" },
-            )?;
-
-            #[cfg(target_os = "windows")]
-            {
-                set_predefined_text(
-                    &file_menu,
-                    2,
-                    if french { "Fermer la fenêtre" } else { "Close Window" },
-                )?;
-                set_predefined_text(
-                    &file_menu,
-                    3,
-                    if french { "Quitter Verso" } else { "Exit Verso" },
-                )?;
-            }
-        }
-
-        if let Some(MenuItemKind::Submenu(edit_menu)) = menu.get(EDIT_SUBMENU_ID) {
-            let labels = if french {
-                [
-                    (0, "Annuler"),
-                    (1, "Rétablir"),
-                    (3, "Couper"),
-                    (4, "Copier"),
-                    (5, "Coller"),
-                    (6, "Tout sélectionner"),
-                ]
-            } else {
-                [
-                    (0, "Undo"),
-                    (1, "Redo"),
-                    (3, "Cut"),
-                    (4, "Copy"),
-                    (5, "Paste"),
-                    (6, "Select All"),
-                ]
-            };
-            for (position, label) in labels {
-                set_predefined_text(&edit_menu, position, label)?;
-            }
-        }
-
-        #[cfg(target_os = "macos")]
-        if let Some(MenuItemKind::Submenu(view_menu)) = menu.get(VIEW_SUBMENU_ID) {
-            set_predefined_text(
-                &view_menu,
-                0,
-                if french {
-                    "Activer le mode plein écran"
-                } else {
-                    "Enter Full Screen"
-                },
-            )?;
-        }
-
-        if let Some(MenuItemKind::Submenu(window_menu)) = menu.get(WINDOW_SUBMENU_ID) {
-            set_predefined_text(
-                &window_menu,
-                0,
-                if french { "Réduire" } else { "Minimize" },
-            )?;
-            set_predefined_text(
-                &window_menu,
-                1,
-                if french {
-                    #[cfg(target_os = "macos")]
-                    {
-                        "Zoom"
-                    }
-                    #[cfg(not(target_os = "macos"))]
-                    {
-                        "Agrandir"
-                    }
-                } else {
-                    #[cfg(target_os = "macos")]
-                    {
-                        "Zoom"
-                    }
-                    #[cfg(not(target_os = "macos"))]
-                    {
-                        "Maximize"
-                    }
-                },
-            )?;
-            set_predefined_text(
-                &window_menu,
-                3,
-                if french { "Fermer la fenêtre" } else { "Close Window" },
-            )?;
-        }
-    }
-
-    if let Some(window) = app.get_webview_window("shortcuts") {
-        window
-            .set_title(shortcuts_text)
-            .map_err(|e| e.to_string())?;
-    }
-
-    app.emit("language-changed", &lang)
-        .map_err(|e| e.to_string())?;
-
-    Ok(())
-}
-
 // ─── ENTRÉE ─────────────────────────────────────────────────────────────────
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -1358,20 +583,8 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
         .manage(AppState::default())
-        .menu(build_app_menu)
-        .on_menu_event(|app, event| {
-            if event.id() == MENU_SETTINGS {
-                let _ = open_operator_modal(app, "open-settings");
-            } else if event.id() == MENU_SHORTCUTS {
-                let _ = open_shortcuts_window(app);
-            } else if event.id() == MENU_ABOUT || event.id() == MENU_ABOUT_HELP {
-                let _ = open_operator_modal(app, "open-about");
-            } else if event.id() == MENU_REPORT_PROBLEM {
-                let _ = open_operator_modal(app, "open-feedback-bug");
-            } else if event.id() == MENU_SUGGEST_IDEA {
-                let _ = open_operator_modal(app, "open-feedback-idea");
-            }
-        })
+        .menu(menu::build)
+        .on_menu_event(menu::on_event)
         .setup(|app| {
             // Contenus fournis avec Verso installés ou mis à jour depuis le build, avant
             // que l'interface ne lise les contenus.
@@ -1386,9 +599,7 @@ pub fn run() {
             list_bibles,
             list_songbooks,
             bible_books,
-            bible_search,
-            list_pdfs,
-            list_images,
+            bible_chapter,
             list_content,
             import_content,
             zefania_candidate,
@@ -1411,15 +622,15 @@ pub fn run() {
             save_settings,
             get_projection_state,
             set_projection_state,
-            list_monitors,
+            monitors::list_monitors,
             open_projection,
             is_projection_open,
             close_projection,
             app_version,
             simulated_update_version,
             store_managed_updates,
-            set_menu_language,
-            warm_shortcuts_window,
+            menu::set_menu_language,
+            menu::warm_shortcuts_window,
         ])
         // Hors Windows, la fenêtre Raccourcis reste chargée quand l'utilisateur
         // la ferme : une réouverture n'est alors qu'un show().

@@ -40,7 +40,6 @@
   --line-strong: #ccd2da; /* bordure au survol */
   --scroll: #dde2e8;      /* pouce d'ascenseur */
   --live: #22c55e;
-  --live-hover: rgba(34,197,94,0.18);
   /* Le vert du texte est exactement celui du point : une déclinaison plus foncée
      se lisait comme un second vert au lieu d'un même signal de sélection. Le
      token reste distinct pour garder un point d'entrée unique si le texte doit
@@ -469,17 +468,6 @@ html[data-window-mode="shortcuts"] .main.card {
 .search-input:placeholder-shown ~ .field-clear,
 .search-input:not(:placeholder-shown) ~ .shortcut-hint { display: none; }
 
-/* compat: l'ancien code utilise input[type=text] dans .search-box */
-.search-box input[type=text] {
-  width: 100%; height: auto;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  font-family: inherit; font-size: var(--fs-md);
-  color: var(--ink); background: transparent; outline: none;
-}
-.search-box input[type=text]::placeholder { color: var(--mute-2); }
 
 /* Onglets PDF et Images : bouton + carré à droite du champ de recherche, de même
    hauteur que lui. */
@@ -649,13 +637,11 @@ html[data-window-mode="shortcuts"] .main.card {
 /* Conteneurs onglets sidebar : chaque panneau visible est une colonne flex
    bornée (min-height:0) pour que sa liste scrolle au lieu de déborder. */
 #searchCantiques, #searchBible, #listPdf, #listImages {
+  display: flex;
   flex-direction: column;
   overflow: hidden;
   min-height: 0;
 }
-/* searchCantiques est affiché via display:'' (retour au défaut CSS) : il lui
-   faut donc display:flex ici ; les autres reçoivent display:flex en inline. */
-#searchCantiques { display: flex; }
 #searchCantiques .content-list { flex: 1; }
 
 /* ── CARD CONTRÔLES ────────────────────────────────────────────────────────── */
@@ -775,8 +761,6 @@ html[data-window-mode="shortcuts"] .main.card {
   container-type: size;
 }
 .preview-content.preview-fullbleed { padding: 0; align-items: center; justify-content: center; background: var(--slide-bg); }
-
-.monitor-foot { display: none; }
 
 /* ── ZONE PRINCIPALE ───────────────────────────────────────────────────────── */
 /* La zone principale passe au-dessus de la sidebar : son ombre tombe donc
@@ -1013,7 +997,7 @@ html[data-window-mode="shortcuts"] .main.card {
 /* Base commune à tous les items de liste de la main card
    (chants, versets Bible, pages PDF, images). Les classes spécifiques
    ci-dessous ne portent que leurs particularités ; elles servent aussi
-   de sélecteurs de synchronisation dans operator.js. */
+   de sélecteurs de synchronisation dans preview.js. */
 .list-item {
   display: grid;
   /* Le repère de ligne regroupe la pastille de projection et le numéro : le
@@ -1082,7 +1066,7 @@ html[data-window-mode="shortcuts"] .main.card {
 .strophe-text { white-space: pre-wrap; }
 /* Dès qu'une ligne est projetée, les autres s'effacent. Tant que rien ne l'est,
    tout reste en --ink : un chant simplement ouvert doit se lire normalement.
-   .has-live est posée par syncLiveList (operator.js) et non déduite par :has(),
+   .has-live est posée par syncLiveList (state.js) et non déduite par :has(),
    que les WebView des anciens macOS (avant Safari 15.4) ne connaissent pas. */
 .has-live .list-item:not(.active) :is(.strophe-text, .bible-verse-text) { color: var(--mute); }
 /* Gras simulé par un contour. Ne pas passer par font-weight : un vrai gras
@@ -1188,66 +1172,6 @@ html[data-window-mode="shortcuts"] .main.card {
   outline: none;
 }
 #songEditTextarea:focus { border-color: var(--ink-2); }
-
-/* Bandeau d'action bas sidebar (anciens boutons) – conservé pour le JS */
-.action-bar { display: none; }
-
-/* Modale de sélection d'écran */
-.screen-modal-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 9999;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--overlay);
-}
-.screen-modal {
-  background: var(--raised);
-  border-radius: var(--radius);
-  padding: var(--sp-5);
-  max-width: 420px;
-  width: 90%;
-  box-shadow: var(--shadow-overlay);
-}
-.screen-modal__title {
-  margin: 0 0 var(--sp-3);
-  font-size: var(--fs-xl);
-  font-weight: 600;
-  color: var(--ink);
-}
-.screen-modal__list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-2);
-  margin-bottom: var(--sp-4);
-}
-.screen-modal__item {
-  appearance: none;
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-1);
-  padding: var(--sp-3);
-  border: 0;
-  background: transparent;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  text-align: left;
-  font-family: inherit;
-  font-size: var(--fs-md);
-  color: var(--ink);
-  transition: background 0.15s;
-}
-.screen-modal__item:hover { background: var(--hover); }
-.screen-modal__item-meta {
-  color: var(--ink-2);
-  font-size: var(--fs-sm);
-}
-.screen-modal__item strong { font-weight: 600; }
-.screen-modal__footer {
-  display: flex;
-  justify-content: flex-end;
-}
 
 /* ── RESPONSIVE 900px ─────────────────────────────────────────────────────── */
 @media (max-width: 900px) {
@@ -1802,13 +1726,12 @@ html[data-window-mode="shortcuts"] .utility-section + .utility-section {
    Réglages. */
 .content-modal-dialog.content-modal-dialog-fit { height: auto; }
 .ol-body { padding: var(--sp-4) var(--sp-5); }
-.ol-pick { display: flex; align-items: center; gap: var(--sp-3); margin-bottom: var(--sp-4); min-width: 0; }
+.ol-pick { display: flex; align-items: center; gap: var(--sp-3); margin-bottom: var(--sp-2); min-width: 0; }
 .ol-picked { font-size: var(--fs-sm); color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ol-pick.zef-pick { margin-bottom: var(--sp-2); }
-.zef-formats { margin: 0; font-size: var(--fs-sm); color: var(--mute-2); }
-.zef-formats + .zef-formats { margin-top: var(--sp-4); }
+.ol-help { margin: 0; font-size: var(--fs-sm); color: var(--mute-2); }
+.ol-help + .ol-help { margin-top: var(--sp-4); }
 .ol-fields { display: grid; grid-template-columns: 1fr 96px; gap: var(--sp-2); margin-top: var(--sp-4); }
-.ol-fields + .zef-formats { margin-top: var(--sp-2); }
+.ol-fields + .ol-help { margin-top: var(--sp-2); }
 .ol-fields[hidden] { display: none; }
 .ol-fields:first-child { margin-top: 0; }
 .ol-fields label { display: grid; gap: var(--sp-1); font-size: var(--fs-sm); color: var(--mute); }
@@ -1969,17 +1892,13 @@ html[data-window-mode="shortcuts"] .utility-section + .utility-section {
   from { opacity: 0; transform: scale(0.97); }
   to { opacity: 1; transform: scale(1); }
 }
-.screen-modal-overlay,
 .content-modal:not([hidden]) {
   animation: overlay-in 0.15s ease-out;
 }
-.screen-modal,
 .content-modal:not([hidden]) .content-modal-dialog {
   animation: pop-in 0.15s ease-out;
 }
 @media (prefers-reduced-motion: reduce) {
-  .screen-modal-overlay,
-  .screen-modal,
   .content-modal:not([hidden]),
   .content-modal:not([hidden]) .content-modal-dialog {
     animation: none;
@@ -1993,7 +1912,7 @@ html[data-window-mode="shortcuts"] .utility-section + .utility-section {
 
 /* Focus clavier commun à tous les contrôles interactifs. */
 :where(.tab, .hdr-btn, .settings-select, .filter-btn, .settings-close, .settings-nav-item,
-  .screen-modal__item, .empty-state-update,
+  .empty-state-update,
   .fb-tile-add, .fb-tile-remove):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;

@@ -55,7 +55,7 @@ window.addEventListener('keydown', e => {
   }
 });
 
-// Event Tauri émis par l'opérateur (remplace BroadcastChannel).
+// Émis à chaque changement de l'état projeté.
 tauriEvent.listen('projection-update', e => applyState(e.payload));
 
 // Disposition et police du texte : copie locale à l'ouverture, puis à chaque changement

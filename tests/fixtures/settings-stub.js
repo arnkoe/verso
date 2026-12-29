@@ -40,8 +40,6 @@
   Object.assign(window.__fixtureHandlers, {
     list_content: ({ kind }) => structuredClone(kind === 'songbooks' ? books : kind === 'bibles' ? bibles
       : media[kind].map(filename => ({ filename, label: filename }))),
-    list_pdfs: () => media.pdf.map(filename => ({ filename })),
-    list_images: () => media.images.map(filename => ({ filename })),
     async delete_content({ kind, filename }) {
       const list = kind === 'bibles' ? bibles : kind === 'songbooks' ? books : media[kind];
       list.splice(list.findIndex(c => (c.filename || c) === filename), 1);
