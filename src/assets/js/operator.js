@@ -930,6 +930,7 @@ function projectBibleVerse(i) {
     // Nom lisible de la traduction pour l'en-tête de projection (le code sert
     // de repli si la bible n'expose pas de nom).
     bibleName: bibleName(state.bible.bibleCode),
+    translationLabel: t('projection.translation', { name: bibleName(state.bible.bibleCode) }),
     reference: `${v.book} ${v.chapter}:${v.verse}`,
     text: v.text,
     copyright: state.bible?.copyright || '',
@@ -1954,24 +1955,30 @@ function _applyRenamedCode(kind, { from, to }) {
 }
 
 function _retranslateDynamic() {
-  // Avant la liste des strophes, qui rétablit ensuite ses propres repères.
-  _retranslateProjection();
   if (state.song) renderVerseList();
   if (state.bible?.verses?.length) renderBibleTranslations();
+  _retranslateProjection();
 }
 
-// Retraduit le plan du chant projeté à partir du contenu projeté lui-même : le
-// chant ouvert dans l'opérateur peut en être un autre. Masqué, il le reste, et
-// revient dans la nouvelle langue.
+// Retraduit le plan du chant ou la mention de traduction du verset projeté, à
+// partir du contenu projeté lui-même : l'opérateur peut en avoir ouvert un autre.
+// Masqué, il le reste, et revient dans la nouvelle langue. Sans passer par
+// project(), qui déplacerait les repères des listes.
 function _retranslateProjection() {
   const current = state.projection;
-  const song = current?.type === 'blank' ? current.previous : current;
-  if (song?.type !== 'song' || !song.verses) return;
-  const translated = {
-    ...song,
-    verseLabels: song.verses.map(v => verseShortLabel(v.type, v.number)),
-  };
-  project(song === current ? translated : { ...current, previous: translated });
+  const content = current?.type === 'blank' ? current.previous : current;
+  let labels;
+  if (content?.type === 'song' && content.verses) {
+    labels = { verseLabels: content.verses.map(v => verseShortLabel(v.type, v.number)) };
+  } else if (content?.type === 'bible') {
+    labels = { translationLabel: t('projection.translation', { name: content.bibleName || content.bibleCode }) };
+  } else return;
+  lastActiveProjection = { ...content, ...labels };
+  state.projection = content === current
+    ? lastActiveProjection
+    : { ...current, previous: lastActiveProjection };
+  updatePreview(state.projection);
+  apiSetProjectionState(state.projection);
 }
 
 // ─── SYNCHRONISATION DES RECUEILS (superutilisateurs) ──────────────────────────
