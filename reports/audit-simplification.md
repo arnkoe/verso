@@ -2,6 +2,13 @@
 
 Audit du 29 décembre 2026, sur `master` à `425edd7`. Aucun code de l'application n'a été modifié.
 
+**Suite donnée** : les douze étapes du plan et les six défauts ont ensuite été traités sur la branche `claude/audit-simplification-179b35`, un commit par sujet. Les fichiers et numéros de ligne cités plus bas décrivent l'état d'avant. Deux écarts avec le plan :
+
+- Étape 8 : le menu n'est pas remplacé au changement de langue. `set_menu` le retirerait un instant de toutes les fenêtres sous Windows, projection comprise. Chaque élément garde donc ses deux libellés et est renommé sur place (`rs/menu.rs`).
+- Étape 10 : `storage.rs` garde l'état partagé et les chemins ; les échanges de fichiers (format Verso, OpenLyrics, Zefania) ont leur module `exchange.rs`, et l'édition d'un chant reste avec les chants (`js/songs.js`).
+
+Restent à essayer sur de vrais postes : le menu et la projection sous Windows, et le choix d'écran avec un vrai projecteur.
+
 Références sous la forme `fichier:ligne`. `js/` désigne `src/assets/js/`, `css/` désigne `src/assets/css/`, `rs/` désigne `src-tauri/src/`. Les lignes supprimées sont des estimations.
 
 ## 1. Synthèse
