@@ -469,6 +469,18 @@ check('Bible : autre chapitre demandé pendant un changement de traduction', asy
   same(o.projected().reference, 'Jean 3:2', 'rien d’autre ne doit être projeté');
 });
 
+check('Bible : autre verset projeté, puis masqué, pendant un changement de traduction', async o => {
+  await openBible(o, 'jean 3');
+  await o.click('#bibleVerseList [data-verse="0"]');
+  o.delay.bible_chapter = 40;
+  await o.click('#bibleTranslations [data-arg="LSG"]', 5);
+  await o.click('#bibleVerseList [data-verse="1"]', 80);
+  same([o.projected().bibleCode, o.projected().reference], ['LSG', 'Jean 3:2']);
+  await o.click('#bibleTranslations [data-arg="DRB"]', 5);
+  await o.click('#btnHideProjection', 80);
+  same([o.projected().type, o.get('state.bible.bibleCode')], ['blank', 'DRB']);
+});
+
 check('Bible : chapitre absent de l’autre traduction', async o => {
   await openBible(o, 'jean 3');
   await o.click('#bibleVerseList [data-verse="1"]');

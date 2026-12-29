@@ -76,8 +76,7 @@ async function initBibleTranslations() {
   if (!state.bible) return;
   renderBibleTranslations();
   if (state.bible.bibleCode !== state.bibleCode) {
-    reprojectBibleVerse = null;
-    fetchBibleChapter(state.bible.ref, false);
+    fetchBibleChapter(state.bible.ref, { show: false });
   } else renderBibleSubtitle();
 }
 
@@ -104,10 +103,6 @@ function setBibleSegIndex(i) {
 }
 
 let bibleReqSeq = 0;
-// Verset à reprojeter après un changement de traduction (null = aucun).
-// On retient { num, text } : le numéro sert d'ancre, le texte permet de
-// retrouver le bon verset quand la versification diffère entre traductions.
-let reprojectBibleVerse = null;
 
 function bibleRefAttr(book, chapter) {
   return esc(JSON.stringify({ book, chapter }));
@@ -279,20 +274,14 @@ async function selectBibleCode(btn, code) {
 
   // On recharge le chapitre courant dans la nouvelle traduction depuis l'état
   // (state.bible), pas depuis le champ de recherche qui ne contient souvent
-  // qu'un nom de livre. Si un verset est en projection, on mémorise son numéro
-  // et son texte pour rebasculer dessus après le rechargement, même en cas de
-  // versification différente (cf. fetchBibleChapter).
-  const liveVerse = state.bible.verses[state.bibleVerse];
-  reprojectBibleVerse =
-    state.projection?.type === 'bible' && liveVerse
-      ? { num: liveVerse.verse, text: liveVerse.text }
-      : null;
-  fetchBibleChapter(state.bible.ref);
+  // qu'un nom de livre. Le verset en projection y est reprojeté.
+  fetchBibleChapter(state.bible.ref, { reproject: true });
 }
 
 // Affiche un chapitre dans la traduction courante. `rank` et `total` situent le
 // livre dans la traduction d'où vient la référence, quand ce n'est plus celle-ci.
-async function fetchBibleChapter({ book, chapter, rank, total }, show = true) {
+// `reproject` : le verset en projection passe dans cette traduction.
+async function fetchBibleChapter({ book, chapter, rank, total }, { show = true, reproject = false } = {}) {
   const seq = ++bibleReqSeq;
   const code = state.bibleCode;
   let ref, data;
@@ -303,11 +292,14 @@ async function fetchBibleChapter({ book, chapter, rank, total }, show = true) {
     data = await apiBibleChapter(code, name, chapter);
   } catch (err) {
     if (seq !== bibleReqSeq) return;
-    reprojectBibleVerse = null;
     document.getElementById('bibleList').innerHTML = `<div class="search-empty search-prompt">${esc(String(err))}</div>`;
     return;
   }
   if (seq !== bibleReqSeq) return;
+
+  // Verset à reprojeter, lu maintenant : l'opérateur a pu en projeter un autre ou
+  // masquer la projection pendant le chargement.
+  const live = reproject && state.projection?.type === 'bible' ? state.bible.verses[state.bibleVerse] : null;
 
   const verses = data.verses.map((text, i) => ({ verse: i + 1, text }));
   state.bible = { ref, verses, bibleCode: code, copyright: data.copyright || '' };
@@ -328,9 +320,8 @@ async function fetchBibleChapter({ book, chapter, rank, total }, show = true) {
   // verset ; si la versification diffère (numéro absent, ou texte trop éloigné),
   // on cherche le verset le plus proche par similarité de texte. À défaut on
   // laisse l'ancien verset projeté.
-  if (reprojectBibleVerse) {
-    const { num, text } = reprojectBibleVerse;
-    reprojectBibleVerse = null;
+  if (live) {
+    const { verse: num, text } = live;
     const sameNumIdx = verses.findIndex(v => v.verse === num);
     // Si le verset au même numéro ressemble fortement à la source, on le garde
     // directement (cas aligné, fréquent) ; sinon on élargit la recherche.
