@@ -147,9 +147,8 @@ function _countMsg(key, count) {
   return count === 1 ? t(key + 'One') : t(key, { count: String(count) });
 }
 
-async function _importPaths(paths) {
-  const kind = _contentKind;
-  if (!kind || !paths?.length) return;
+async function _importPaths(kind, paths) {
+  if (!paths.length) return;
   let ok = 0;
   let lastErr = '';
   for (const path of paths) {
@@ -157,7 +156,7 @@ async function _importPaths(paths) {
     catch (err) { lastErr = String(err); }
   }
   if (ok) {
-    await refreshContentList();
+    if (kind === _contentKind) await refreshContentList();
     applyContentChange(kind);
   }
   const refused = paths.length - ok;
@@ -175,16 +174,17 @@ async function _importPaths(paths) {
 }
 
 async function addCurrentContent() {
-  if (!_contentKind) return;
+  const kind = _contentKind;
+  if (!kind) return;
   // Recueils et Bibles : le bouton ouvre directement la boîte d'import, qui
   // porte le choix des fichiers.
-  if (CONTENT_IMPORTS[_contentKind]) { openContentImport(_contentKind); return; }
+  if (CONTENT_IMPORTS[kind]) { openContentImport(kind); return; }
   const selected = await _systemDialog(() => window.__TAURI__.dialog.open({
     multiple: true,
-    filters: [MEDIA_FILTERS[_contentKind]],
+    filters: [MEDIA_FILTERS[kind]],
   }), document.getElementById('contentAddBtn'));
   if (!selected) return;
-  await _importPaths(Array.isArray(selected) ? selected : [selected]);
+  await _importPaths(kind, Array.isArray(selected) ? selected : [selected]);
 }
 
 // Case « Afficher » : enregistrée aussitôt ; rétablie si l'enregistrement échoue.
