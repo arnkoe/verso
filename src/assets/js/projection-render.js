@@ -216,19 +216,20 @@ async function _loadPdfDoc(filename, cache) {
   return doc;
 }
 
-// Rend une page PDF dans un canvas à la largeur cible `targetWidth` (px). La
-// hauteur découle du ratio de la page. Renvoie le viewport utilisé.
-async function _renderPdfPageToCanvas(page, canvas, targetWidth) {
+// Rend une page PDF dans un canvas, aussi grande que possible dans `width` × `height`
+// pixels. Une page très haute n'est donc pas agrandie sur toute la largeur, dans un canvas
+// de plus de cent mégapixels.
+async function _renderPdfPageToCanvas(page, canvas, width, height = Infinity) {
   const base = page.getViewport({ scale: 1 });
-  const viewport = page.getViewport({ scale: targetWidth / base.width });
+  const viewport = page.getViewport({ scale: Math.min(width / base.width, height / base.height) });
   canvas.width = viewport.width;
   canvas.height = viewport.height;
   await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
-  return viewport;
 }
 
 /** Rend une page PDF dans un nouveau canvas, ou null si `isCurrent` devient faux. */
 async function renderPdfPage(filename, pageNum, isCurrent) {
+  const box = _screenBox();
   let waited = 0;
   while (!window.pdfjsLib && waited < 5000) {
     await new Promise(r => setTimeout(r, 50));
@@ -243,7 +244,11 @@ async function renderPdfPage(filename, pageNum, isCurrent) {
 
   const canvas = document.createElement('canvas');
   canvas.className = 'proj-pdf';
-  const targetWidth = Math.max(window.screen.width, 1920) * (window.devicePixelRatio || 1);
-  await _renderPdfPageToCanvas(page, canvas, targetWidth);
+  await _renderPdfPageToCanvas(page, canvas, box.width, box.height);
   return canvas;
+}
+
+function _screenBox() {
+  const ratio = window.devicePixelRatio || 1;
+  return { width: Math.max(window.screen.width, 1920) * ratio, height: Math.max(window.screen.height, 1080) * ratio };
 }
