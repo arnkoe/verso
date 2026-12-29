@@ -116,7 +116,7 @@ async function pickImportFiles() {
   let field = null;
   if (_importFormat(paths) === 'other') {
     field = kind === 'bibles' ? await _readZefania(paths[0]) : _suggestSongbookName(paths);
-    if (_import.kind !== kind) return;
+    if (field === undefined) return;
   }
   _import.paths = field || _importFormat(paths) !== 'other' ? paths : [];
   _renderContentImport();
@@ -140,7 +140,8 @@ function _suggestSongbookName(paths) {
 }
 
 // Lit un fichier Zefania et propose le nom et le code qu'il contient. Renvoie le
-// champ à remplir, ou null si la lecture échoue ou si la boîte a été fermée.
+// champ à remplir, null si la lecture échoue, ou undefined si la boîte a été fermée
+// entre-temps (elle peut être déjà rouverte, avec un autre choix).
 async function _readZefania(path) {
   const reading = _import.reading = {};
   _import.paths = [];
@@ -149,7 +150,7 @@ async function _readZefania(path) {
   let candidate, error = '';
   try { candidate = await apiZefaniaCandidate(path); }
   catch (err) { error = t('zefania.readError', { err: String(err) }); }
-  if (_import.reading !== reading) return null;
+  if (_import.reading !== reading) return undefined;
   _import.reading = null;
   _setImportStatus(error, error && 'error');
   if (!candidate) return null;
