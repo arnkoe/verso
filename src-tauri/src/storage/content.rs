@@ -234,7 +234,7 @@ pub fn import_content(
         }
         _ => {
             let name = sanitize_filename(orig).ok_or_else(|| msg!("Nom de fichier invalide", "Invalid file name"))?;
-            fs::copy(src, content_dir(app, kind).join(&name)).map_err(|e| msg!("Copie : {e}", "Copy error: {e}"))?;
+            copy_atomic(src, &content_dir(app, kind).join(&name))?;
         }
     }
     invalidate_caches(state, kind);

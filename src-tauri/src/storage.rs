@@ -30,6 +30,7 @@ mod songs;
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 
 use serde::Serialize;
@@ -199,7 +200,7 @@ fn files_with_ext(dir: &Path, exts: &[&str]) -> Vec<PathBuf> {
             entries
                 .flatten()
                 .map(|entry| entry.path())
-                .filter(|path| has_ext(path_name(path), exts))
+                .filter(|path| has_ext(path_name(path), exts) && path.is_file())
                 .collect()
         })
         .unwrap_or_default()
@@ -219,10 +220,32 @@ fn to_json<T: Serialize>(value: &T) -> Result<Vec<u8>, String> {
 
 /// Écriture atomique : écrit dans un fichier temporaire puis renomme.
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
-    let tmp = path.with_extension("tmp");
-    fs::write(&tmp, bytes).map_err(|e| msg!("Écriture : {e}", "Write error: {e}"))?;
-    fs::rename(&tmp, path).map_err(|e| msg!("Renommage : {e}", "Rename error: {e}"))?;
-    Ok(())
+    replace_atomic(path, |tmp| {
+        fs::write(tmp, bytes).map_err(|e| msg!("Écriture : {e}", "Write error: {e}"))
+    })
+}
+
+/// Copie atomique : `dest` garde son contenu si la copie échoue, y compris quand
+/// `src` est ce même fichier (une copie directe le viderait).
+fn copy_atomic(src: &Path, dest: &Path) -> Result<(), String> {
+    replace_atomic(dest, |tmp| {
+        fs::copy(src, tmp).map(|_| ()).map_err(|e| msg!("Copie : {e}", "Copy error: {e}"))
+    })
+}
+
+/// Remplace `path` par le fichier temporaire que remplit `fill`. Son nom est
+/// propre à chaque écriture : deux écritures simultanées ne se mélangent pas. Il
+/// est retiré en cas d'échec.
+fn replace_atomic(path: &Path, fill: impl FnOnce(&Path) -> Result<(), String>) -> Result<(), String> {
+    static COUNT: AtomicU64 = AtomicU64::new(0);
+    let count = COUNT.fetch_add(1, Ordering::Relaxed);
+    let tmp = path.with_file_name(format!(".verso-{}-{count}.tmp", std::process::id()));
+    let done = fill(&tmp)
+        .and_then(|()| fs::rename(&tmp, path).map_err(|e| msg!("Renommage : {e}", "Rename error: {e}")));
+    if done.is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
+    done
 }
 
 /// Empêche les noms de fichiers d'échapper le dossier (path traversal).
@@ -264,5 +287,103 @@ mod test_support {
 
     pub fn list_bibles_in(dir: &Path, hidden: &BTreeSet<String>) -> Vec<ContentEntry> {
         list_content_in(dir, "bibles", BIBLE_EXTS, hidden, |_| None)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::test_support::test_dir;
+    use super::*;
+
+    fn names(dir: &Path) -> Vec<String> {
+        let mut names: Vec<_> = fs::read_dir(dir).unwrap().flatten().map(|e| e.file_name().into_string().unwrap()).collect();
+        names.sort();
+        names
+    }
+
+    #[test]
+    fn failed_writes_leave_nothing_behind() {
+        let dir = test_dir("atomic-fail");
+        fs::create_dir(dir.join("pris.json")).unwrap();
+        assert!(write_atomic(&dir.join("pris.json"), b"{}").is_err());
+        assert!(write_atomic(&dir.join("absent/x.json"), b"{}").is_err());
+        fs::write(dir.join("a.png"), "image").unwrap();
+        assert!(copy_atomic(&dir.join("absent.png"), &dir.join("a.png")).is_err());
+        assert_eq!(fs::read(dir.join("a.png")).unwrap(), b"image");
+        assert_eq!(names(&dir), ["a.png", "pris.json"]);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn simultaneous_writes_never_mix() {
+        let dir = test_dir("atomic-race");
+        let path = dir.join("x.json");
+        std::thread::scope(|scope| {
+            for i in 0..8u8 {
+                let path = &path;
+                scope.spawn(move || {
+                    for _ in 0..20 {
+                        write_atomic(path, &vec![i; 100_000 + i as usize]).unwrap();
+                        let read = fs::read(path).unwrap();
+                        assert!(read.len() == 100_000 + read[0] as usize && read.iter().all(|b| *b == read[0]));
+                    }
+                });
+            }
+        });
+        assert_eq!(names(&dir), ["x.json"]);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// Une image du dossier Verso, glissée sur la fenêtre, est ajoutée sur
+    /// elle-même.
+    #[test]
+    fn copying_a_file_onto_itself_keeps_it() {
+        let dir = test_dir("self-copy");
+        let image = dir.join("a.png");
+        fs::write(&image, vec![7; 5000]).unwrap();
+        copy_atomic(&image, &image).unwrap();
+        assert_eq!(fs::read(&image).unwrap(), vec![7; 5000]);
+        #[cfg(unix)]
+        {
+            let link = dir.join("lien.png");
+            std::os::unix::fs::symlink(&image, &link).unwrap();
+            copy_atomic(&link, &image).unwrap();
+            assert_eq!(fs::read(&image).unwrap(), vec![7; 5000]);
+        }
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn listing_keeps_visible_files_of_the_right_type() {
+        let dir = test_dir("listing");
+        for name in ["B.PNG", "a.jpeg", "é.webp", "c.gif", ".d.png", "._B.PNG", "e.png.bak", "png", "f.pdf"] {
+            fs::write(dir.join(name), "x").unwrap();
+        }
+        fs::create_dir(dir.join("dossier.png")).unwrap();
+        let mut expected = vec!["B.PNG", "a.jpeg", "é.webp"];
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(dir.join("B.PNG"), dir.join("lien.png")).unwrap();
+            std::os::unix::fs::symlink(dir.join("absent"), dir.join("casse.png")).unwrap();
+            expected.push("lien.png");
+        }
+        let mut found: Vec<_> = files_with_ext(&dir, IMAGE_EXTS).iter().map(|p| path_name(p).to_string()).collect();
+        found.sort();
+        expected.sort();
+        assert_eq!(found, expected);
+        assert!(files_with_ext(&dir.join("absent"), IMAGE_EXTS).is_empty());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn file_names_cannot_leave_their_folder() {
+        for (raw, clean) in [("../../a.png", Some("a.png")), ("/etc/passwd", Some("passwd")), ("a/..", None), ("..", None), ("", None), ("/", None)] {
+            assert_eq!(sanitize_filename(raw).as_deref(), clean, "{raw}");
+        }
+        #[cfg(windows)]
+        assert_eq!(sanitize_filename(r"..\..\a.png").as_deref(), Some("a.png"));
+        for (code, file) in [("../../X", "songbook-x.json"), ("CON", "songbook-con.json"), (" Été 2_b ", "songbook-t-2-b.json"), (r#"a/\:*?"<>|b"#, "songbook-ab.json"), ("é", "songbook-sans-recueil.json")] {
+            assert_eq!(songbook_file_name(code), file);
+        }
     }
 }
