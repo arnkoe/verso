@@ -151,6 +151,34 @@ check('ajout : nom et code déjà pris ou invalides', async p => {
   equal(p.d.querySelectorAll('.ol-input.error').length, 0);
 });
 
+// Deux codes qui donnent le même nom de fichier sont le même code (`slug`, storage.rs).
+for (const [kind, label, file, taken] of [['songbooks', 'Mon recueil', '/a/x.xml', 'Un recueil porte déjà le code A B.'],
+  ['bibles', 'Martin', '/a/martin.xml', 'Une Bible porte déjà le code A B.']]) {
+  check(`codes de même nom de fichier : ${kind}`, { setup: (w, h) => {
+    const list = h.list_content;
+    h.list_content = a => {
+      const items = list(a);
+      if (!items.some(it => it.label === label)) return items;
+      return [...items.map(it => (it.label === label ? { ...it, code: 'A B' } : it)), { filename: 'autre.json', label: 'Autre', code: 'ZZ' }];
+    };
+  } }, async p => {
+    const same = ['A-B', 'a_b', ' A B ', 'AÉ-B', 'A.-B'];
+    const free = ['AB', 'A--B', 'A-B2', 'A', 'À-A-B'];
+    const say = (id, code) => { p.type(id + 'Code', code); return [p.text(id + 'Error'), p.$(id === 'edit' ? 'editSaveBtn' : 'importBtn').disabled]; };
+    await openAdd(p, kind);
+    await p.pick(file);
+    p.type('importName', 'Nouveau');
+    for (const code of same) equal(say('import', code), [taken, true], code);
+    for (const code of free) equal(say('import', code), ['', false], code);
+    p.key('Escape');
+    openEdit(p, 'Autre');
+    equal(say('edit', 'a-b'), [taken, true], 'Modifier');
+    p.key('Escape');
+    openEdit(p, label);
+    equal(say('edit', 'A-B'), ['', false], 'son propre code');
+  });
+}
+
 check('ajout : vérifié contre la bonne rubrique', { setup: (w, h) => {
   const list = h.list_content;
   h.list_content = async args => { if (args.kind === 'bibles') await w.__late.promise; return list(args); };

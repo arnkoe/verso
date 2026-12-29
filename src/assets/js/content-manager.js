@@ -315,17 +315,24 @@ function _setEditStatus(text) {
   el.className = 'settings-update-status' + (text ? ' error' : '');
 }
 
+// Partie du nom de fichier tirée d'un code, comme `slug` (storage.rs) : deux codes qui
+// donnent le même fichier (« A B » et « a-b ») sont le même code.
+function _codeSlug(code) {
+  return (code || '').trim().toLowerCase().replace(/[ _]/g, '-').replace(/[^a-z0-9-]/g, '');
+}
+
 // Vérifie le nom et le code saisis, avec les mêmes règles que côté Rust : ni l'un
-// ni l'autre déjà pris parmi `others` (sans casse), et un code qui contient une
-// lettre ou un chiffre ASCII. Marque les champs fautifs, remplit la ligne d'erreur
-// et renvoie son texte. Ce qui est resté comme dans `current` est accepté.
+// ni l'autre déjà pris parmi `others` (nom sans casse, code par son fichier), et un
+// code qui contient une lettre ou un chiffre ASCII. Marque les champs fautifs,
+// remplit la ligne d'erreur et renvoie son texte. Ce qui est resté comme dans
+// `current` est accepté.
 function _checkNameAndCode(kind, others, nameInput, codeInput, errorLine, current = {}) {
   const name = nameInput.value.trim();
   const code = codeInput.value.trim();
-  const same = (a, b) => (a || '').toLowerCase() === b.toLowerCase();
-  const nameTaken = !!name && name !== current.label && others.some(it => same(it.label, name));
-  const codeTaken = code && code !== current.code ? others.find(it => same(it.code, code))?.code : '';
+  const nameTaken = !!name && name !== current.label && others.some(it => (it.label || '').toLowerCase() === name.toLowerCase());
   const invalid = !!code && !/[A-Za-z0-9]/.test(code);
+  const codeTaken = code && !invalid && code !== current.code
+    ? others.find(it => _codeSlug(it.code) === _codeSlug(code))?.code : '';
   nameInput.classList.toggle('error', nameTaken);
   codeInput.classList.toggle('error', !!codeTaken || invalid);
   const keys = CONTENT_IMPORTS[kind].keys;
