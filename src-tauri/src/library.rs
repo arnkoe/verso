@@ -34,7 +34,8 @@ use crate::sync;
 type SeedFile = (&'static str, &'static str);
 
 /// Sources en ligne : type de contenu, fichiers officiels, dépôt, dossier. Ces
-/// dépôts sont publics : une Bible sous licence n'y figure jamais.
+/// dépôts sont publics : une Bible sous licence n'y figure que chiffrée
+/// (`.vblic`), jamais en JSON.
 const SOURCES: &[(&str, &[SeedFile], &str, &str)] = &[
     ("songbooks", SONGBOOK_SEED_FILES, "arnkoe/verso-songbooks", ""),
     ("bibles", BIBLE_SEED_FILES, "arnkoe/verso", "src-tauri/resources/bibles"),
@@ -551,7 +552,7 @@ mod tests {
     }
 
     #[test]
-    fn licensed_bibles_are_read_only_and_never_looked_up_online() {
+    fn licensed_bibles_are_read_only_but_can_be_hidden() {
         assert!(is_official("bible-fac.vblic"));
         assert!(check_deletable("bible-fac.vblic").is_err());
         assert!(check_deletable("BIBLE-FAC.VBLIC").is_err());
@@ -561,9 +562,27 @@ mod tests {
         assert!(read_state(&data).hidden.contains("bible-fac.vblic"));
         set_visible_in(&data, "bible-fac.vblic", true).unwrap();
         assert!(read_state(&data).hidden.is_empty());
+    }
 
-        for (_, files, ..) in SOURCES {
-            assert!(!files.iter().any(|f| licensed::is_licensed_file(f.0) || licensed::is_licensed_file(f.1)));
+    /// Même contrôle que pour les autres contenus, sur le fichier chiffré : seul
+    /// un fichier intact, à la clé de ce build et au bon nom, remplace l'ancien.
+    #[test]
+    fn licensed_download_is_checked_before_it_replaces_a_file() {
+        use crate::licensed::{test_key, tests::{install, FIXTURE, KEY}};
+        let (_, data) = setup("licensed-download");
+        let good = fs::read(install(&data, FIXTURE)).unwrap();
+        let check = |name: &str, bytes: &[u8]| check_download(name, &blob_sha(bytes), bytes);
+
+        test_key::set(Some(KEY));
+        check("bible-fac.vblic", &good).unwrap();
+        assert!(check_download("bible-fac.vblic", &blob_sha(b"autre"), &good).is_err());
+        assert!(check("bible-lsg.vblic", &good).is_err(), "code d'une autre Bible");
+        assert!(check("bible-fac.vblic", &good[..good.len() - 1]).is_err(), "tronqué");
+        assert!(check("bible-fac.vblic", FIXTURE.as_bytes()).is_err(), "JSON en clair");
+        assert!(check("bible-fac.json", &good).is_err(), "fichier chiffré sous un nom de JSON");
+        for key in [None, Some([8; 32])] {
+            test_key::set(key);
+            assert!(check("bible-fac.vblic", &good).is_err());
         }
     }
 

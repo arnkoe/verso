@@ -5,11 +5,12 @@
 //! Fichier `bible-<slug>.vblic`, au nom canonique imposé par le code de la Bible :
 //!
 //! ```text
-//! "VBLIC" | version (1 octet) | nonce (12 octets) | texte chiffré | tag (16 octets)
+//! "VBLIC" | version (1 octet) | identifiant de clé (4 octets) | nonce (12 octets)
+//!         | texte chiffré | tag (16 octets)
 //! ```
 //!
 //! Le contenu clair est le JSON `Bible` habituel, compressé (zlib), puis chiffré
-//! en ChaCha20-Poly1305. L'en-tête et le nonce sont authentifiés. Le statut
+//! en ChaCha20-Poly1305. Tout ce qui précède le texte est authentifié. Le statut
 //! « sous licence » vient de ce format, jamais d'un champ du JSON.
 //!
 //! La clé (32 octets, 64 chiffres hexadécimaux) est lue à la compilation dans
@@ -17,6 +18,12 @@
 //! Bibles sont absentes des listes. La clé se trouve forcément dans le binaire :
 //! ce format empêche la copie du fichier et sa lecture par un autre logiciel,
 //! pas l'extraction par une personne qui analyse l'application.
+//!
+//! La clé doit rester la même d'une version de Verso à l'autre : les versions
+//! installées ne lisent un fichier mis à jour que s'il est chiffré avec la leur.
+//! L'identifiant de clé, tiré de son empreinte, permettra à une version future de
+//! choisir entre plusieurs clés. Une version qui ne connaît pas la clé d'un
+//! fichier téléchargé le refuse et garde celui qu'elle a.
 
 use std::fs;
 use std::io::{Read, Write};
@@ -24,6 +31,7 @@ use std::path::{Path, PathBuf};
 
 use flate2::{read::ZlibDecoder, write::ZlibEncoder, Compression};
 use ring::aead::{Aad, LessSafeKey, Nonce, UnboundKey, CHACHA20_POLY1305, NONCE_LEN};
+use ring::digest::{digest, SHA256};
 use ring::rand::{SecureRandom, SystemRandom};
 
 use crate::lang::msg;
@@ -36,7 +44,8 @@ pub const EXTENSION: &str = ".vblic";
 const KEY_VAR: &str = "VERSO_BIBLE_KEY";
 
 const MAGIC: &[u8; 6] = b"VBLIC\x01";
-const HEADER_LEN: usize = MAGIC.len() + NONCE_LEN;
+const KEY_ID_LEN: usize = 4;
+const HEADER_LEN: usize = MAGIC.len() + KEY_ID_LEN + NONCE_LEN;
 
 type Key = [u8; 32];
 
@@ -112,21 +121,33 @@ pub fn file_name(code: &str) -> String {
     format!("bible-{}{EXTENSION}", storage::bible_slug(code))
 }
 
-/// Déchiffre en mémoire la Bible sous licence `path`. Un fichier renommé est
-/// refusé : son nom doit correspondre au code de la Bible.
+/// Déchiffre en mémoire la Bible sous licence `path`.
 pub fn read(path: &Path) -> Result<Bible, String> {
-    let key = key().ok_or_else(|| msg!("Bible sous licence indisponible dans cette version de Verso.", "This licensed Bible is not available in this version of Verso."))?;
     let bytes = fs::read(path).map_err(|e| msg!("Lecture : {e}", "Read error: {e}"))?;
-    let bible = decrypt(&bytes, &key)?;
-    if path.file_name().and_then(|n| n.to_str()) != Some(file_name(&bible.bible_code).as_str()) {
+    decode(path.file_name().and_then(|n| n.to_str()).unwrap_or_default(), &bytes)
+}
+
+/// Déchiffre le contenu du fichier `filename`, installé ou téléchargé. Un fichier
+/// renommé est refusé : son nom doit correspondre au code de la Bible.
+pub fn decode(filename: &str, bytes: &[u8]) -> Result<Bible, String> {
+    let key = key().ok_or_else(|| msg!("Bible sous licence indisponible dans cette version de Verso.", "This licensed Bible is not available in this version of Verso."))?;
+    let bible = decrypt(bytes, &key)?;
+    if filename != file_name(&bible.bible_code) {
         return Err(unreadable());
     }
     Ok(bible)
 }
 
-/// Même message pour toutes les causes (clé, altération, format).
+/// Fichier altéré, tronqué ou d'un autre format.
 fn unreadable() -> String {
     msg!("Bible sous licence illisible.", "This licensed Bible cannot be read.")
+}
+
+/// Début de l'empreinte SHA-256 de la clé, qui ne permet pas de la retrouver.
+fn key_id(key: &Key) -> [u8; KEY_ID_LEN] {
+    let mut id = [0; KEY_ID_LEN];
+    id.copy_from_slice(&digest(&SHA256, key).as_ref()[..KEY_ID_LEN]);
+    id
 }
 
 fn cipher(key: &Key) -> Result<LessSafeKey, String> {
@@ -138,7 +159,11 @@ fn decrypt(bytes: &[u8], key: &Key) -> Result<Bible, String> {
         return Err(unreadable());
     }
     let (header, sealed) = bytes.split_at(HEADER_LEN);
-    let nonce = Nonce::try_assume_unique_for_key(&header[MAGIC.len()..]).map_err(|_| unreadable())?;
+    let (id, nonce) = header[MAGIC.len()..].split_at(KEY_ID_LEN);
+    if id != key_id(key) {
+        return Err(msg!("Bible sous licence chiffrée avec une autre clé.", "This licensed Bible is encrypted with another key."));
+    }
+    let nonce = Nonce::try_assume_unique_for_key(nonce).map_err(|_| unreadable())?;
     let mut sealed = sealed.to_vec();
     let packed = cipher(key)?
         .open_in_place(nonce, Aad::from(header), &mut sealed)
@@ -160,7 +185,7 @@ fn encrypt(bible: &Bible, key: &Key) -> Result<Vec<u8>, String> {
     let failed = |_| msg!("Chiffrement impossible.", "Encryption failed.");
     let mut nonce = [0u8; NONCE_LEN];
     SystemRandom::new().fill(&mut nonce).map_err(failed)?;
-    let mut out = [MAGIC.as_slice(), &nonce].concat();
+    let mut out = [MAGIC.as_slice(), &key_id(key), &nonce].concat();
     cipher(key)?
         .seal_in_place_append_tag(Nonce::assume_unique_for_key(nonce), Aad::from(&out), &mut sealed)
         .map_err(failed)?;
@@ -210,6 +235,11 @@ pub mod tests {
         dest
     }
 
+    /// Chiffre `json` avec `KEY`, sans les contrôles de l'outil d'encodage.
+    pub fn seal(json: &str) -> Vec<u8> {
+        encrypt(&serde_json::from_str(json).unwrap(), &KEY).unwrap()
+    }
+
     fn fixture() -> Bible {
         serde_json::from_str(FIXTURE).unwrap()
     }
@@ -230,8 +260,12 @@ pub mod tests {
     #[test]
     fn altered_file_or_wrong_key_is_refused() {
         let sealed = encrypt(&fixture(), &KEY).unwrap();
-        assert!(decrypt(&sealed, &[8; 32]).is_err());
-        // Chaque octet est authentifié : en-tête, nonce, texte et tag.
+        assert!(decrypt(&sealed, &[8; 32]).unwrap_err().contains("another key"));
+        // L'identifiant n'est qu'une indication : la clé elle-même est vérifiée.
+        let mut relabelled = sealed.clone();
+        relabelled[MAGIC.len()..][..KEY_ID_LEN].copy_from_slice(&key_id(&[8; 32]));
+        assert!(decrypt(&relabelled, &[8; 32]).is_err());
+        // Chaque octet est vérifié : en-tête, nonce, texte et tag.
         for i in 0..sealed.len() {
             let mut altered = sealed.clone();
             altered[i] ^= 1;

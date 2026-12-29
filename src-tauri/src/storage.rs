@@ -522,6 +522,10 @@ fn write_songbook(path: &Path, songs: &[Song], file: &str) -> Result<(), String>
 // ─── Bibles ─────────────────────────────────────────────────────────────────
 
 pub fn load_bible(app: &AppHandle, state: &AppState, bible_code: &str) -> Result<Bible, String> {
+    load_bible_in(&bibles_dir(app), state, bible_code)
+}
+
+fn load_bible_in(dir: &Path, state: &AppState, bible_code: &str) -> Result<Bible, String> {
     {
         let cache = state.bibles.lock().unwrap();
         if let Some(b) = cache.get(bible_code) {
@@ -531,7 +535,7 @@ pub fn load_bible(app: &AppHandle, state: &AppState, bible_code: &str) -> Result
     // Privilégie le nom canonique, mais accepte aussi les fichiers plus anciens
     // ou déposés directement par l'utilisateur sous un autre nom. Le code
     // interne de la Bible reste la source de vérité.
-    let bible = read_bible_by_code(&bibles_dir(app), bible_code)?;
+    let bible = read_bible_by_code(dir, bible_code)?;
     state
         .bibles
         .lock()
@@ -688,13 +692,17 @@ pub fn export_content(app: &AppHandle, kind: &str, filename: &str, dest: &str) -
 }
 
 /// Vérifie qu'un fichier officiel téléchargé est un recueil ou une Bible
-/// lisible, non vide, et porte le code attendu d'après son nom.
+/// lisible, non vide, et porte le code attendu d'après son nom. Une Bible sous
+/// licence doit se déchiffrer avec la clé de ce build.
 pub fn check_official_file(filename: &str, bytes: &[u8]) -> Result<(), String> {
     let invalid = |e: serde_json::Error| format!("Fichier illisible : {e}");
     let (expected, filled) = if filename.starts_with("songbook-") {
         let book: Songbook = serde_json::from_slice(bytes).map_err(invalid)?;
         let code = book_code(&book).unwrap_or_default();
         (format!("songbook-{}.json", book_slug(&code)), !book.songs.is_empty())
+    } else if crate::licensed::is_licensed_file(filename) {
+        let bible = crate::licensed::decode(filename, bytes)?;
+        (crate::licensed::file_name(&bible.bible_code), !bible.books.is_empty())
     } else {
         let bible: Bible = serde_json::from_slice(bytes).map_err(invalid)?;
         (format!("bible-{}.json", bible_slug(&bible.bible_code)), !bible.books.is_empty())
@@ -1573,7 +1581,7 @@ mod tests {
         bible_content_name, bible_export_bytes, bible_files_named, check_format, find_bible_path,
         import_zefania_into, merge_settings_file, parse_songbook, read_settings_file, read_songbook_files, rename_content_in,
         songbook_code, songbook_content_name, songbook_export_bytes, write_songbook, write_unless_taken, zefania_candidate, Bible,
-        content_kind, is_licensed_bible_in, list_content_in, projection_state_to_save, read_bible_by_code, retain_visible, ContentEntry,
+        content_kind, is_licensed_bible_in, list_content_in, check_official_file, invalidate_caches, load_bible_in, projection_state_to_save, write_atomic, AppState, read_bible_by_code, retain_visible, ContentEntry,
         BIBLE_FORMAT, SONGBOOK_FORMAT,
     };
 
@@ -1910,6 +1918,36 @@ mod tests {
         assert!(bible_files_named(&dir).is_empty());
 
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// Mise à jour en ligne : remplacer le fichier chiffré puis vider le cache,
+    /// comme `library::update_online`, suffit à lire la nouvelle version.
+    #[test]
+    fn newer_licensed_file_is_loaded_after_the_cache_is_cleared() {
+        test_key::set(Some(licensed::KEY));
+        let (dir, online) = (test_dir("licensed-installed"), test_dir("licensed-online"));
+        let path = licensed::install(&dir, licensed::FIXTURE);
+        let newer = licensed::install(&online, &licensed::FIXTURE.replace("Premier verset inventé", "Premier verset corrigé"));
+        let state = AppState::default();
+        let first_verse = || load_bible_in(&dir, &state, "FAC").unwrap().books[0].chapters[0][0].clone();
+        assert_eq!(first_verse(), "Premier verset inventé.");
+
+        let bytes = fs::read(newer).unwrap();
+        check_official_file("bible-fac.vblic", &bytes).unwrap();
+        write_atomic(&path, &bytes).unwrap();
+        assert_eq!(first_verse(), "Premier verset inventé.", "encore en cache");
+        invalidate_caches(&state, "bibles");
+        assert_eq!(first_verse(), "Premier verset corrigé.");
+        assert_eq!(bible_files_named(&dir).len(), 1);
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 1, "aucun autre fichier écrit");
+
+        let empty = licensed::FIXTURE.split_once("\"books\"").unwrap().0.to_string() + r#""books":[]}"#;
+        assert!(serde_json::from_str::<Bible>(&empty).is_ok());
+        let empty = licensed::seal(&empty);
+        assert!(check_official_file("bible-fac.vblic", &empty).unwrap_err().contains("vide"));
+
+        fs::remove_dir_all(dir).unwrap();
+        fs::remove_dir_all(online).unwrap();
     }
 
     #[test]
