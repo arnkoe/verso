@@ -10,45 +10,19 @@ function hideProjection() {
 
 // ─── PRÉVISUALISATION ────────────────────────────────────────────────────────
 
+// L'aperçu passe par le rendu de la projection : même contenu, mêmes règles quand un
+// média tarde ou se révèle illisible.
 function updatePreview(s) {
-  const el = document.getElementById('previewContent');
-  el.classList.remove('preview-fullbleed');
-  if (!s || s.type === 'blank') {
-    el.innerHTML = '';
-    scalePreview();
-    return;
-  }
-  if (s.type === 'song' || s.type === 'bible') {
-    renderProjectionContent(s, el);
-    scalePreview();
-    return;
-  }
-  if (s.type === 'pdf') {
-    el.innerHTML = '';
-    el.classList.add('preview-fullbleed');
-    const canvas = document.createElement('canvas');
-    canvas.style.cssText = 'width:100%;height:100%;object-fit:contain;display:block;';
-    el.appendChild(canvas);
-    renderPreviewPdf(canvas, s.filename, s.page);
-    scalePreview();
-    return;
-  }
-  if (s.type === 'image') {
-    el.innerHTML = '';
-    el.classList.add('preview-fullbleed');
-    mediaUrl('images', s.filename).then(url => {
-      el.innerHTML = `<img src="${esc(url)}" style="width:100%;height:100%;object-fit:contain;display:block;">`;
-    });
-    scalePreview();
-    return;
-  }
-  el.innerHTML = '';
+  renderProjectionContent(s, document.getElementById('previewContent'), PREVIEW_PDF_BOX);
   scalePreview();
 }
 
 // Taille de référence du slide, comme --ref-w et --ref-h dans projection.html.
 const SLIDE_REF_W = 1600;
 const SLIDE_REF_H = 900;
+
+// Place donnée à une page PDF, en pixels : bien assez pour le cadre de l'aperçu.
+const PREVIEW_PDF_BOX = { width: SLIDE_REF_W, height: SLIDE_REF_H };
 
 function scalePreview() {
   const mon = document.getElementById('previewMonitor');
@@ -64,22 +38,6 @@ function scalePreview() {
 }
 
 window.addEventListener('resize', scalePreview);
-
-const _previewPdfCache = new Map();
-let _previewPdfSeq = 0;
-async function renderPreviewPdf(canvas, filename, pageNum) {
-  const seq = ++_previewPdfSeq;
-  if (!window.pdfjsLib) return;
-  try {
-    const doc = await _loadPdfDoc(filename, _previewPdfCache);
-    if (seq !== _previewPdfSeq) return;
-    const page = await doc.getPage(pageNum);
-    if (seq !== _previewPdfSeq) return;
-    await _renderPdfPageToCanvas(page, canvas, 1470);
-  } catch (e) {
-    console.error('Preview PDF render failed', e);
-  }
-}
 
 // Met à jour les items d'une liste : marque comme live celui qui matche et
 // démarque les autres, puis fait défiler la sélection à vue. Le scroll est

@@ -8,7 +8,8 @@
 // Numéro du dernier contenu demandé : un média prêt trop tard est abandonné.
 let _contentSeq = 0;
 
-function renderProjectionContent(state, container) {
+// `pdfBox` : place maximale d'une page PDF en pixels, l'écran entier par défaut.
+function renderProjectionContent(state, container, pdfBox) {
   const seq = ++_contentSeq;
   const isActive = state && state.type && state.type !== 'blank';
 
@@ -19,7 +20,7 @@ function renderProjectionContent(state, container) {
   }
 
   if (state.type === 'pdf') {
-    showMedia(container, seq, isCurrent => renderPdfPage(state.filename, state.page, isCurrent));
+    showMedia(container, seq, isCurrent => renderPdfPage(state.filename, state.page, isCurrent, pdfBox));
     return;
   }
   if (state.type === 'image') {
@@ -228,8 +229,7 @@ async function _renderPdfPageToCanvas(page, canvas, width, height = Infinity) {
 }
 
 /** Rend une page PDF dans un nouveau canvas, ou null si `isCurrent` devient faux. */
-async function renderPdfPage(filename, pageNum, isCurrent) {
-  const box = _screenBox();
+async function renderPdfPage(filename, pageNum, isCurrent, box = _screenBox()) {
   let waited = 0;
   while (!window.pdfjsLib && waited < 5000) {
     await new Promise(r => setTimeout(r, 50));
