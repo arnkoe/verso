@@ -419,9 +419,12 @@ function renderVerseList() {
   const song = state.song;
   if (!song) return;
   const verseList = document.getElementById('verseList');
+  // songVerse garde la dernière strophe projetée, même masquée ou remplacée à
+  // l'écran par un autre contenu.
+  const songOnScreen = state.projection?.type === 'song';
   verseList.innerHTML = song.verses.map((verse, i) => {
     const shortLabel = verseShortLabel(verse.type, verse.number);
-    const isLive = i === state.songVerse;
+    const isLive = songOnScreen && i === state.songVerse;
     return `<div class="list-item strophe-item${isLive ? ' active' : ''}" data-verse="${i}" data-action="projectVerse">
       <div class="strophe-index">
         <div class="strophe-action">${isLive ? livePill() : ''}</div>
@@ -1293,20 +1296,18 @@ function syncList(selector, matchFn) {
   if (target) target.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
+// Une seule liste porte le repère : celle du contenu à l'écran. songVerse et
+// bibleVerse valent -1 si le chant ou le chapitre ouvert n'est pas celui projeté.
 function syncActiveItems(s) {
   if (!s) return;
-  if (s.type === 'blank') {
-    document.querySelectorAll('.list-item').forEach(el => el.classList.remove('active'));
-    document.querySelectorAll('.strophe-action').forEach(el => { el.innerHTML = ''; });
-  } else if (s.type === 'song') {
-    syncList('#verseList .strophe-item', el => parseInt(el.dataset.verse) === s.verse);
-  } else if (s.type === 'bible') {
-    syncList('#bibleVerseList .bible-verse-item', el => parseInt(el.dataset.verse) === s.verse);
-  } else if (s.type === 'pdf') {
-    syncList('#pdfPageList .pdf-page-item', el => parseInt(el.dataset.page) === s.page);
-  } else if (s.type === 'image') {
-    syncList('#imagePreview .strophe-item', el => el.dataset.imagePreview === s.filename);
-  }
+  syncList('#verseList .strophe-item', el =>
+    s.type === 'song' && s.verse === state.songVerse && parseInt(el.dataset.verse) === s.verse);
+  syncList('#bibleVerseList .bible-verse-item', el =>
+    s.type === 'bible' && s.verse === state.bibleVerse && parseInt(el.dataset.verse) === s.verse);
+  syncList('#pdfPageList .pdf-page-item', el =>
+    s.type === 'pdf' && parseInt(el.dataset.page) === s.page);
+  syncList('#imagePreview .strophe-item', el =>
+    s.type === 'image' && el.dataset.imagePreview === s.filename);
 }
 
 // ─── NAVIGATION CLAVIER DANS LES LISTES ──────────────────────────────────────
