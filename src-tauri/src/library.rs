@@ -27,12 +27,15 @@ use sha1::{Digest, Sha1};
 use tauri::{AppHandle, Manager};
 
 use crate::lang::msg;
+use crate::licensed;
 use crate::storage::{self, AppState, BIBLE_SEED_FILES, SONGBOOK_SEED_FILES};
 use crate::sync;
 
 type SeedFile = (&'static str, &'static str);
 
-/// Sources en ligne : type de contenu, fichiers officiels, dépôt, dossier.
+/// Sources en ligne : type de contenu, fichiers officiels, dépôt, dossier. Ces
+/// dépôts sont publics : une Bible sous licence n'y figure que chiffrée
+/// (`.vblic`), jamais en JSON.
 const SOURCES: &[(&str, &[SeedFile], &str, &str)] = &[
     ("songbooks", SONGBOOK_SEED_FILES, "arnkoe/verso-songbooks", ""),
     ("bibles", BIBLE_SEED_FILES, "arnkoe/verso", "src-tauri/resources/bibles"),
@@ -81,18 +84,23 @@ fn seed_name(file: &SeedFile) -> &'static str {
     file.1.rsplit('/').next().unwrap_or(file.1)
 }
 
-/// Vrai si ce nom de fichier est celui d'un contenu officiel. La casse est
-/// ignorée, comme sur les systèmes de fichiers de macOS et de Windows.
+/// Vrai si ce nom de fichier est celui d'un contenu officiel, Bibles sous
+/// licence comprises. La casse est ignorée, comme sur les systèmes de fichiers
+/// de macOS et de Windows.
 pub fn is_official(filename: &str) -> bool {
     official_name(filename).is_some()
 }
 
-fn official_name(filename: &str) -> Option<&'static str> {
+fn official_name(filename: &str) -> Option<String> {
+    if licensed::is_licensed_file(filename) {
+        return Some(filename.to_ascii_lowercase());
+    }
     SONGBOOK_SEED_FILES
         .iter()
         .chain(BIBLE_SEED_FILES)
         .map(seed_name)
         .find(|name| name.eq_ignore_ascii_case(filename))
+        .map(str::to_string)
 }
 
 /// Vrai si l'utilisateur ne peut pas modifier ce fichier sur ce poste.
@@ -109,9 +117,12 @@ pub fn check_writable(app: &AppHandle, filename: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Refuse la suppression d'un contenu officiel, y compris sur un poste
-/// synchronisé : la publication suivante le retirerait à tout le monde.
-pub fn check_deletable(filename: &str) -> Result<(), String> {
+/// Réserve une action aux contenus de l'utilisateur : renommer, remplacer ou
+/// supprimer un recueil ou une Bible, exporter une Bible. Un contenu fourni avec
+/// Verso peut seulement être masqué, y compris sur un poste synchronisé : la
+/// publication suivante le retirerait à tout le monde (`check_writable` y permet
+/// de corriger un chant).
+pub fn check_personal(filename: &str) -> Result<(), String> {
     if is_official(filename) {
         return Err(read_only_error());
     }
@@ -129,7 +140,7 @@ pub fn hidden_files(app: &AppHandle) -> BTreeSet<String> {
 pub fn installed_at(app: &AppHandle, path: &Path) -> Option<String> {
     let name = official_name(path.file_name()?.to_str()?)?;
     let by_sync = name.starts_with("songbook-") && sync::is_configured(app);
-    installed_at_in(&storage::data_dir(app), path, name, by_sync)
+    installed_at_in(&storage::data_dir(app), path, &name, by_sync)
 }
 
 fn installed_at_in(data_dir: &Path, path: &Path, name: &str, by_sync: bool) -> Option<String> {
@@ -156,9 +167,9 @@ fn set_visible_in(data_dir: &Path, filename: &str, visible: bool) -> Result<(), 
     let _guard = STATE_LOCK.lock().unwrap();
     let mut state = read_state(data_dir);
     if visible {
-        state.hidden.remove(name);
+        state.hidden.remove(&name);
     } else {
-        state.hidden.insert(name.to_string());
+        state.hidden.insert(name);
     }
     write_state(data_dir, &state)
 }
@@ -422,10 +433,10 @@ mod tests {
     fn official_files_are_recognised_and_cannot_be_deleted() {
         for name in ["songbook-hec.json", "songbook-ref.json", "bible-lsg.json", "BIBLE-DRB.JSON"] {
             assert!(is_official(name), "{name}");
-            assert!(check_deletable(name).is_err(), "{name}");
+            assert!(check_personal(name).is_err(), "{name}");
         }
         assert!(!is_official("songbook-abc.json"));
-        assert!(check_deletable("songbook-abc.json").is_ok());
+        assert!(check_personal("songbook-abc.json").is_ok());
     }
 
     #[test]
@@ -541,6 +552,41 @@ mod tests {
         assert!(check_download("bible-lsg.json", &blob_sha(good), good).is_err());
         let empty = br#"{"songbook_code":"HEC","songs":[]}"#;
         assert!(check_download("songbook-hec.json", &blob_sha(empty), empty).is_err());
+    }
+
+    #[test]
+    fn licensed_bibles_are_read_only_but_can_be_hidden() {
+        assert!(is_official("bible-fac.vblic"));
+        assert!(check_personal("bible-fac.vblic").is_err());
+        assert!(check_personal("BIBLE-FAC.VBLIC").is_err());
+
+        let (_, data) = setup("licensed");
+        set_visible_in(&data, "bible-fac.vblic", false).unwrap();
+        assert!(read_state(&data).hidden.contains("bible-fac.vblic"));
+        set_visible_in(&data, "bible-fac.vblic", true).unwrap();
+        assert!(read_state(&data).hidden.is_empty());
+    }
+
+    /// Même contrôle que pour les autres contenus, sur le fichier chiffré : seul
+    /// un fichier intact, à la clé de ce build et au bon nom, remplace l'ancien.
+    #[test]
+    fn licensed_download_is_checked_before_it_replaces_a_file() {
+        use crate::licensed::{test_key, tests::{install, FIXTURE, KEY}};
+        let (_, data) = setup("licensed-download");
+        let good = fs::read(install(&data, FIXTURE)).unwrap();
+        let check = |name: &str, bytes: &[u8]| check_download(name, &blob_sha(bytes), bytes);
+
+        test_key::set(Some(KEY));
+        check("bible-fac.vblic", &good).unwrap();
+        assert!(check_download("bible-fac.vblic", &blob_sha(b"autre"), &good).is_err());
+        assert!(check("bible-lsg.vblic", &good).is_err(), "code d'une autre Bible");
+        assert!(check("bible-fac.vblic", &good[..good.len() - 1]).is_err(), "tronqué");
+        assert!(check("bible-fac.vblic", FIXTURE.as_bytes()).is_err(), "JSON en clair");
+        assert!(check("bible-fac.json", &good).is_err(), "fichier chiffré sous un nom de JSON");
+        for key in [None, Some([8; 32])] {
+            test_key::set(key);
+            assert!(check("bible-fac.vblic", &good).is_err());
+        }
     }
 
     /// Les fichiers livrés passent le contrôle appliqué aux téléchargements.

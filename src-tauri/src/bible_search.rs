@@ -172,6 +172,8 @@ fn parse_ref(q: &str) -> Option<ParsedRef> {
     })
 }
 
+/// Versets du premier livre de `candidates` qui a ce chapitre : une recherche ne
+/// renvoie jamais plus d'un chapitre, même si la saisie désigne plusieurs livres.
 fn collect_verses(
     bible: &Bible,
     candidates: &[String],
@@ -181,6 +183,9 @@ fn collect_verses(
 ) -> Vec<BibleVerse> {
     let mut out = vec![];
     for cand in candidates {
+        if !out.is_empty() {
+            break;
+        }
         let Some(book) = bible.books.iter().find(|b| &b.name == cand) else {
             continue;
         };
@@ -374,6 +379,24 @@ mod tests {
                 assert!(books.contains(&"Genèse".to_string()));
             }
             _ => panic!("attendu une liste de livres"),
+        }
+    }
+
+    /// « e 1 » désigne tous les livres dont le nom contient un « e ».
+    #[test]
+    fn ambiguous_book_returns_a_single_chapter() {
+        let mut b = fixture();
+        b.books[2].chapters[0] = vec!["Au commencement était la Parole…".into()];
+        match search(&b, "e 1").unwrap() {
+            BibleSearchResult::Verses { verses, .. } => {
+                assert!(!verses.is_empty() && verses.iter().all(|v| v.book == verses[0].book));
+            }
+            _ => panic!("attendu des versets"),
+        }
+        // Le premier livre trouvé n'a pas ce chapitre : le suivant répond.
+        match search(&b, "e 3").unwrap() {
+            BibleSearchResult::Verses { verses, .. } => assert_eq!(verses[0].book, "Jean"),
+            _ => panic!("attendu des versets"),
         }
     }
 

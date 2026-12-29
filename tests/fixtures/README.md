@@ -47,8 +47,9 @@ simule des fichiers déposés sur la fenêtre (`enter` et `leave` pour le survol
 chemin qui contient `lourd` est refusé comme trop volumineux.
 
 Rubriques Recueils et Bibles : la section « Fournis avec Verso » montre la date de
-mise à jour et la case « Afficher », sans Exporter ni Supprimer ; sous un filet qui
-traverse le volet, « Vos recueils » garde la date d'ajout et les boutons, ou
+mise à jour et la case « Afficher », sans Exporter ni Supprimer (« Bible factice »,
+sous licence, s'y affiche comme les autres ; ses versets portent un crédit) ; sous un
+filet qui traverse le volet, « Vos recueils » garde la date d'ajout et les boutons, ou
 « Aucun recueil ajouté. ». « Ajouter un recueil… », sous la liste (centré sous le
 message quand elle est vide), ouvre la boîte « Ajouter un recueil ». Le pied du
 volet n'apparaît qu'avec un message d'état.
