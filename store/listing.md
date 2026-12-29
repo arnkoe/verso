@@ -21,9 +21,8 @@ Points à garder en tête :
   SmartScreen.
 - La version Store télécharge en revanche au lancement, comme les autres, les
   corrections des recueils et Bibles fournis avec Verso (`src-tauri/src/library.rs`).
-- « Nouveautés de cette version » vaut pour les 0.10.0, 0.10.1 (retouches de
-  style) et 0.10.2 (écran de projection mémorisé), par rapport à la 0.9.0,
-  publiée sur le Store le 2026-11-30 ; à réécrire pour chaque nouvelle version soumise.
+- « Nouveautés de cette version » vaut pour la 0.11.0, par rapport à la 0.10.2,
+  présente sur le Store au 2026-12-29 ; à réécrire pour chaque nouvelle version soumise.
 
 ---
 
@@ -107,15 +106,17 @@ Un problème, une idée ? Dans Verso, choisissez Signaler un problème… ou Sug
 ### Nouveautés de cette version (1 500 caractères au plus)
 
 ```text
-Les recueils et les Bibles fournis avec Verso restent désormais à jour tout seuls, et la gestion des contenus est plus claire.
+Verso se pilote maintenant aussi bien à la souris qu'au clavier, et l'affichage projeté se règle selon votre salle.
 
-- Recueils et Bibles fournis avec Verso : ils sont maintenant en lecture seule, et leurs corrections s'installent automatiquement au lancement, avec une connexion Internet. Vos propres recueils et Bibles ne sont pas concernés.
-- Une faute dans un chant fourni avec Verso ? Cliquez sur Signaler une erreur : une fois publiée, la correction profite à tout le monde.
-- Nouvelle case Afficher, dans Réglages, rubrique Contenus : décochez-la pour masquer un recueil ou une Bible dont vous ne vous servez pas.
-- Verso demande confirmation avant de remplacer un recueil ou une Bible qui a le même code.
-- Les fenêtres de gestion des contenus sont plus claires : les contenus fournis avec Verso y sont séparés des vôtres.
-- L'écran de projection choisi reste mémorisé, même quand il est débranché.
-- Les boutons, les onglets et les champs ont un style harmonisé dans toute l'application.
+- Projection : choisissez l'alignement et la position verticale du texte, une police avec ou sans serif, et un thème clair ou sombre.
+- Thème sombre également pour la fenêtre opérateur, réglé séparément.
+- Souris : parcourez les recueils et les livres de la Bible par simple clic, passez d'une strophe ou d'un verset à l'autre avec Précédent et Suivant, et fermez la projection depuis l'aperçu.
+- Les Réglages s'ouvrent dans la fenêtre principale, avec une rubrique par type de contenu.
+- Modifiez le nom et le code de vos recueils et de vos Bibles.
+- Le contenu projeté ressort mieux dans la liste : les autres lignes sont atténuées.
+- Le plan du chant est mieux séparé du titre à l'écran.
+- Signaler un problème et Suggérer une idée sont directement dans le menu Aide.
+- Correction : un chant reste trouvable par la recherche après avoir été modifié.
 ```
 
 ### Fonctionnalités (20 au plus, 200 caractères chacune)
@@ -212,15 +213,17 @@ A problem, an idea? In Verso, choose Report a Problem… or Suggest an Idea… i
 ### What's new in this version (1,500 characters max)
 
 ```text
-The songbooks and Bibles included with Verso now stay up to date on their own, and managing your content is clearer.
+Verso now works as well with the mouse as with the keyboard, and you can adapt the projected text to your room.
 
-- Songbooks and Bibles included with Verso: they are now read-only, and corrections to them are installed automatically at startup, with an Internet connection. Your own songbooks and Bibles are not affected.
-- A mistake in a song included with Verso? Click Report an error: once published, the correction benefits everyone.
-- New Show checkbox in Settings, under Content: clear it to hide a songbook or a Bible you don't use.
-- Verso asks for confirmation before replacing a songbook or a Bible that has the same code.
-- The content management windows are clearer: content included with Verso is listed separately from your own.
-- The chosen projection screen is now remembered, even while it is unplugged.
-- Buttons, tabs and text fields now share a consistent style throughout the app.
+- Projection: choose the alignment and vertical position of the text, a serif or sans serif font, and a light or dark theme.
+- A dark theme for the operator window too, set separately.
+- Mouse: browse songbooks and Bible books with a click, step through verses with Previous and Next, and close the projection from the preview.
+- Settings open inside the main window, with one section per type of content.
+- Edit the name and code of your own songbooks and Bibles.
+- The projected item stands out better in the list: the other rows are dimmed.
+- The song plan is set apart more clearly from the title on screen.
+- Report a Problem and Suggest an Idea are now directly in the Help menu.
+- Fix: a song can still be found by searching after it has been edited.
 ```
 
 ### Product features (20 max, 200 characters each)
