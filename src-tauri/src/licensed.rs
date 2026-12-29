@@ -1,6 +1,7 @@
 //! Bibles sous licence : traductions protégées, fournies avec l'accord de leur
-//! ayant droit. Leur texte n'est jamais écrit en clair sur le disque ; il n'est
-//! déchiffré qu'en mémoire, à la lecture.
+//! ayant droit. Leur texte complet n'est jamais stocké en clair ; il n'est
+//! déchiffré qu'en mémoire, à la lecture. Seul le dernier verset projeté est
+//! enregistré dans l'état de projection, comme pour toute autre Bible.
 //!
 //! Fichier `bible-<slug>.vblic`, au nom canonique imposé par le code de la Bible :
 //!
