@@ -134,17 +134,16 @@ function searchSongs(q) {
   if (!songCache) return;
   const isNumeric = /^\d+$/.test(q.trim());
   const num       = isNumeric ? parseInt(q, 10) : NaN;
-  // Recherche par phrase insensible aux accents : la requête (espaces normalisés)
-  // doit apparaître telle quelle dans le titre OU dans la 1re ligne d'une strophe.
-  // Chaque candidat est testé séparément pour éviter un match à cheval.
-  const needle = foldAccents(q).replace(/\s+/g, ' ').trim();
-  const norm = s => foldAccents(s).replace(/\s+/g, ' ').trim();
+  // Recherche par phrase (voir searchKey) : la requête doit apparaître dans le
+  // titre OU dans la 1re ligne d'une strophe. Chaque candidat est testé séparément
+  // pour éviter un match à cheval.
+  const needle = searchKey(q);
   let hits = isNumeric
     ? songCache.filter(s => s.source_number === num)
-    : songCache.filter(s =>
-        norm(s.title).includes(needle) ||
-        (s.incipits || []).some(line => norm(line).includes(needle))
-      );
+    : songCache.filter(s => needle && (
+        searchKey(s.title).includes(needle) ||
+        (s.incipits || []).some(line => searchKey(line).includes(needle))
+      ));
   // Recueil ouvert : la recherche s'y limite, dans l'ordre de sa liste.
   if (state.openSongbook !== null) {
     hits = hits.filter(s => (s.songbook_code || '') === state.openSongbook).sort(bySourceNumber);

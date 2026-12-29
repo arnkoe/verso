@@ -5,25 +5,25 @@
  * Chargé avant operator.js.
  */
 
-// Retire les accents en conservant les espaces (pour la recherche multi-mots,
-// titres de chants…). La variante `stripAccents` colle les espaces : adaptée aux
-// références bibliques ("1 chr" → "1chr") mais pas aux titres.
+// Minuscules sans accents ni ligatures (« Cœur » → « coeur »).
 function foldAccents(s) {
   return s.toLowerCase()
     .normalize('NFD').replace(/[̀-ͯ]/g, '')
-    // Unifie les apostrophes typographiques (’ ‘ ʼ) avec l'apostrophe droite.
-    .replace(/[’‘ʼ]/g, "'");
+    .replace(/œ/g, 'oe').replace(/æ/g, 'ae');
 }
 
-function stripAccents(s) {
-  return foldAccents(s).replace(/\s+/g, '');
+// Forme comparée par les recherches de chants et de livres : lettres et chiffres
+// seulement. « l’ami », « l ami » et « lami » se valent, comme « 1 Chr. » et « 1chr ».
+function searchKey(s) {
+  return foldAccents(s).replace(/[^\p{L}\p{N}]/gu, '');
 }
 
 function findBooks(books, needle, requiresLeadingDigit = false) {
-  const n = stripAccents(needle);
+  const n = searchKey(needle);
+  if (!n) return [];
   const exact = [], prefix = [], contains = [];
   for (const book of books) {
-    const b = stripAccents(book);
+    const b = searchKey(book);
     if (requiresLeadingDigit && !/^\d/.test(b)) continue;
     if (b === n) exact.push(book);
     else if (b.startsWith(n)) prefix.push(book);

@@ -58,6 +58,14 @@ test('la recherche de livres ignore accents, espaces et forme des apostrophes', 
   assert.deepEqual(find('jean'), ['Jean']);
 });
 
+test('ligatures, apostrophes et ponctuation ne comptent pas dans une recherche', () => {
+  const key = s => run('searchKey(s)', { s });
+  assert.equal(key('Ô Cœur, Ægypte !'), 'ocoeuraegypte');
+  for (const s of ["l'ami", 'l’ami', 'l ami', 'lami', 'L‘AMI']) assert.equal(key(s), 'lami', s);
+  assert.equal(key('<b>« … »</b>'), 'bb');
+  assert.deepEqual(run('findBooks(books, needle)', { books, needle: ' !' }), []);
+});
+
 test('un livre se retrouve dans une autre traduction par son nom, sinon par son rang', () => {
   const bookIn = (books, name, rank, total) => run('bookIn(books, from)', { books, from: { name, rank, total } });
   assert.equal(bookIn(['Genesis', 'Exodus'], 'Exode', 1, 2), 'Exodus');
