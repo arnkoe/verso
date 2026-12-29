@@ -111,6 +111,11 @@ pub mod test_key {
     }
 }
 
+/// Vrai si ce build peut lire des Bibles sous licence.
+pub fn has_key() -> bool {
+    key().is_some()
+}
+
 /// Vrai si ce nom de fichier est celui d'une Bible sous licence. La casse est
 /// ignorée, comme sur les systèmes de fichiers de macOS et de Windows.
 pub fn is_licensed_file(filename: &str) -> bool {

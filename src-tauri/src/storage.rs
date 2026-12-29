@@ -278,6 +278,11 @@ pub const BIBLE_SEED_FILES: &[(&str, &str)] = &[
     ("resources/bibles/bible-lsg.json", "bibles/bible-lsg.json"),
 ];
 
+/// Bibles sous licence fournies avec Verso : fichiers chiffrés `bible-<slug>.vblic`
+/// (voir `licensed`), rangés à côté des autres. Vide tant qu'aucun accord n'est
+/// signé. Un build sans clé les ignore.
+pub const LICENSED_BIBLE_SEED_FILES: &[(&str, &str)] = &[];
+
 const IMAGE_SEED_FILES: &[(&str, &str)] = &[
     ("resources/images/cene.png", "images/cene.png"),
     ("resources/images/ciel.png", "images/ciel.png"),
