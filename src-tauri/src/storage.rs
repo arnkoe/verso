@@ -1406,6 +1406,7 @@ const SETTING_KEYS: &[&str] = &[
     "language",
     "projection_align",
     "projection_valign",
+    "projection_font",
     "operator_theme",
     "projection_theme",
 ];

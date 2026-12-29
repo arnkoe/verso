@@ -70,7 +70,7 @@ It contains four folders:
 - **`pdf`**: the PDF documents to project.
 - **`images`**: the images to project.
 
-It also contains the **`settings.json`** file, where Verso saves the projection screen, the default Bible (the last one chosen), the language, the layout of the projected text and the light or dark themes. These settings are kept when Verso is updated.
+It also contains the **`settings.json`** file, where Verso saves the projection screen, the default Bible (the last one chosen), the language, the layout and font of the projected text and the light or dark themes. These settings are kept when Verso is updated.
 
 The easiest way to add PDFs or images is to drag them onto the operator window, whatever tab is shown, or to click the **+** button to the right of the search field in the **PDF** and **Images** tabs. Verso copies them into the `pdf` or `images` folder, shows the tab of the first file added and selects it, without changing what is projected. Files of any other type are ignored. A file with the same name as one already present replaces it. You can also put them directly into the `pdf` or `images` folder.
 
@@ -141,7 +141,7 @@ Keyboard shortcuts let you switch tabs, search and project without the mouse. Th
 Open Settings from **Verso → Settings…** (`⌘,`) on macOS, **File → Settings…** (`Ctrl+,`) on Windows, or the **Help** menu on Linux. They open on top of the main window, with their sections on the left:
 
 - **General**: the interface language; the light or dark theme of the operator (main window and Shortcuts); access to the Verso folder; and updates, with the installed version, the manual check and the installation of a new version.
-- **Projection**: the screen used for projection, chosen from the drop-down menu. The choice is remembered, even while the screen is unplugged: Verso uses another screen in the meantime, then returns to the chosen one once it is plugged back in and you click **Project**. You can also choose the layout of songs and verses: **Text alignment** (left or centered) applies to the reference, the text and the credit; **Vertical text position** (top or middle) places the text in the space below the reference. The light or dark **Projection theme** is chosen separately from the operator's: the dark theme shows songs and verses in white on black; PDFs and images keep their own colors, on a black background. These changes show immediately on the projector and in the preview, even while projecting.
+- **Projection**: the screen used for projection, chosen from the drop-down menu. The choice is remembered, even while the screen is unplugged: Verso uses another screen in the meantime, then returns to the chosen one once it is plugged back in and you click **Project**. You can also choose the layout of songs and verses: **Text alignment** (left or centered) applies to the reference, the text and the credit; **Vertical text position** (top or middle) places the text in the space below the reference. The light or dark **Projection theme** is chosen separately from the operator's: the dark theme shows songs and verses in white on black; PDFs and images keep their own colors, on a black background. **Text font** offers two choices, **Sans serif** (Figtree, the default) and **Serif** (Source Serif 4); both are bundled with Verso, so the text looks the same on macOS and Windows. These changes show immediately on the projector and in the preview, even while projecting.
 - **Songbooks**, **Bibles**, **PDF** and **Images**: each section shows the list of your items: you can **Delete** them, and add more with the button below the list (**Add a songbook…**, **Add a Bible…**, **Add PDFs…** or **Add images…**). You can also **Edit** the name and code of your own collections and Bibles. Each of your collections shows the date it was added. The collections and Bibles [included with Verso](#content-included-with-verso) have their own section, with the date they were last updated on your computer; you can only choose whether to **Show** them. Collections and Bibles are added and exported in Verso format (`.vsongs` and `.vbible` files), collections can also be imported and exported in OpenLyrics format, and Bibles in Zefania XML format (see below).
 
 Settings close with their close button, with **Esc** or with a click outside. While they are open, the projection stays as it is: the main window's shortcuts, including `Cmd/Ctrl P` and `Cmd/Ctrl M`, have no effect.
@@ -382,6 +382,7 @@ src/                       frontend (HTML/JS, no build step)
   assets/js/updates.js     update check and installation
   assets/js/utility.js     lightweight utility-window logic
   assets/js/i18n.js        interface translations (English/French)
+  assets/fonts/            projection fonts and their licenses (SIL OFL)
   vendor/pdfjs/            pdf.js bundled locally
 
 src-tauri/                 Rust backend
