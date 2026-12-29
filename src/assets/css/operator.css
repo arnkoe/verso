@@ -1363,74 +1363,54 @@ html[data-window-mode="shortcuts"] .main.card {
   color: var(--ink);
 }
 
-/* À propos : une colonne centrée sous l'en-tête de la modale. */
+/* À propos : une fiche centrée, sans barre de titre. Seule la croix reste, en
+   haut à droite. */
 #aboutDialog {
-  width: min(440px, 90vw);
+  position: relative;
+  width: min(360px, 90vw);
   max-height: 85vh;
   outline: none; /* reçoit le focus à l'ouverture, sans être un contrôle */
+}
+#aboutDialog > .settings-close {
+  position: absolute;
+  top: var(--sp-3);
+  right: var(--sp-3);
+  margin: 0;
 }
 .content-modal-body.about-body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: var(--sp-5) var(--sp-5) var(--sp-6);
+  padding: var(--sp-7) var(--sp-5) var(--sp-5);
   text-align: center;
   color: var(--ink);
 }
 .about-logo {
-  width: 56px;
-  height: 56px;
-  border-radius: 12px;
-  margin-bottom: var(--sp-3);
+  width: 72px;
+  height: 72px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  margin-bottom: var(--sp-4);
 }
 .about-desc {
-  font-size: var(--fs-lg);
-  line-height: 1.55;
-  color: var(--ink);
-  max-width: 460px;
-  margin: var(--sp-2) 0 var(--sp-1);
+  font-size: var(--fs-md);
+  color: var(--ink-2);
+  margin-top: var(--sp-1);
 }
 .about-version {
-  font-size: var(--fs-lg);
+  font-size: var(--fs-sm);
   color: var(--mute);
   margin-top: var(--sp-3);
 }
-.about-update { margin-top: var(--sp-2); }
-.about-update-link {
-  appearance: none;
-  border: 0;
-  padding: 0;
-  background: none;
-  font-family: inherit;
-  font-size: var(--fs-lg);
-  font-weight: 400;
-  color: var(--accent);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  cursor: pointer;
-  transition: opacity 0.15s;
-}
-.about-update-link:hover { opacity: 0.75; }
-.about-update-link:disabled {
-  cursor: default;
-  color: var(--mute);
-  opacity: 0.5;
-}
-.about-meta {
-  font-size: var(--fs-md);
+/* Masqué tant qu'aucune mise à jour n'est disponible. */
+#aboutUpdateBtn { margin-top: var(--sp-5); }
+.about-legal {
+  font-size: var(--fs-sm);
   color: var(--mute-2);
-  margin-top: var(--sp-4);
+  margin-top: var(--sp-5);
 }
-.about-meta + .about-meta { margin-top: var(--sp-1); }
-.about-meta a { color: var(--mute); }
-.about-feedback {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--sp-1) var(--sp-4);
-  margin-top: var(--sp-4);
-}
-.about-update-link.about-feedback-link { font-size: var(--fs-md); }
+.about-legal a { color: inherit; text-decoration: none; }
+.about-legal a:hover { text-decoration: underline; }
 
 /* En-tête de section de la page Aide et des listes de contenus des Réglages.
    Toutes sont bâties pareil - des sections de rangées séparées par des filets -
@@ -1995,7 +1975,7 @@ html[data-window-mode="shortcuts"] .utility-section + .utility-section {
 
 /* Focus clavier commun à tous les contrôles interactifs. */
 :where(.tab, .hdr-btn, .settings-select, .filter-btn, .settings-close, .settings-nav-item,
-  .screen-modal__item, .about-update-link, .empty-state-update,
+  .screen-modal__item, .empty-state-update,
   .fb-tile-add, .fb-tile-remove):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;

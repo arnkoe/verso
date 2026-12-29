@@ -816,6 +816,8 @@ const MENU_SETTINGS: &str = "settings";
 const MENU_SHORTCUTS: &str = "shortcuts";
 const MENU_ABOUT: &str = "about-verso";
 const MENU_ABOUT_HELP: &str = "about-verso-help";
+const MENU_REPORT_PROBLEM: &str = "report-problem";
+const MENU_SUGGEST_IDEA: &str = "suggest-idea";
 
 /// Construit explicitement le menu natif pour que tous ses titres suivent la
 /// langue choisie dans Verso. Les commandes système restent des éléments
@@ -836,6 +838,20 @@ fn build_app_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         app,
         MENU_ABOUT_HELP,
         "À propos de Verso",
+        true,
+        None::<&str>,
+    )?;
+    let report_problem = MenuItem::with_id(
+        app,
+        MENU_REPORT_PROBLEM,
+        "Signaler un problème…",
+        true,
+        None::<&str>,
+    )?;
+    let suggest_idea = MenuItem::with_id(
+        app,
+        MENU_SUGGEST_IDEA,
+        "Suggérer une idée…",
         true,
         None::<&str>,
     )?;
@@ -931,6 +947,9 @@ fn build_app_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         &[
             &shortcuts,
             &PredefinedMenuItem::separator(app)?,
+            &report_problem,
+            &suggest_idea,
+            &PredefinedMenuItem::separator(app)?,
             &help_about,
         ],
     )?;
@@ -943,6 +962,9 @@ fn build_app_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         true,
         &[
             &shortcuts,
+            &PredefinedMenuItem::separator(app)?,
+            &report_problem,
+            &suggest_idea,
             &PredefinedMenuItem::separator(app)?,
             &help_about,
         ],
@@ -958,6 +980,9 @@ fn build_app_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
             &settings,
             &PredefinedMenuItem::separator(app)?,
             &shortcuts,
+            &PredefinedMenuItem::separator(app)?,
+            &report_problem,
+            &suggest_idea,
             &PredefinedMenuItem::separator(app)?,
             &help_about,
         ],
@@ -1125,6 +1150,16 @@ fn set_menu_language(
     } else {
         "About Verso"
     };
+    let report_problem_text = if french {
+        "Signaler un problème…"
+    } else {
+        "Report a Problem…"
+    };
+    let suggest_idea_text = if french {
+        "Suggérer une idée…"
+    } else {
+        "Suggest an Idea…"
+    };
 
     if let Some(menu) = app.menu() {
         let submenu_titles = [
@@ -1161,6 +1196,12 @@ fn set_menu_language(
             }
             if let Some(MenuItemKind::MenuItem(item)) = submenu.get(MENU_ABOUT_HELP) {
                 item.set_text(about_text).map_err(|e| e.to_string())?;
+            }
+            if let Some(MenuItemKind::MenuItem(item)) = submenu.get(MENU_REPORT_PROBLEM) {
+                item.set_text(report_problem_text).map_err(|e| e.to_string())?;
+            }
+            if let Some(MenuItemKind::MenuItem(item)) = submenu.get(MENU_SUGGEST_IDEA) {
+                item.set_text(suggest_idea_text).map_err(|e| e.to_string())?;
             }
         }
 
@@ -1316,6 +1357,10 @@ pub fn run() {
                 let _ = open_shortcuts_window(app);
             } else if event.id() == MENU_ABOUT || event.id() == MENU_ABOUT_HELP {
                 let _ = open_operator_modal(app, "open-about");
+            } else if event.id() == MENU_REPORT_PROBLEM {
+                let _ = open_operator_modal(app, "open-feedback-bug");
+            } else if event.id() == MENU_SUGGEST_IDEA {
+                let _ = open_operator_modal(app, "open-feedback-idea");
             }
         })
         .setup(|app| {

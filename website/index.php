@@ -169,7 +169,7 @@
 
     <section class="feedback" id="contact" aria-labelledby="fb-title">
       <h2 id="fb-title">A question, a problem, an idea?</h2>
-      <p>Write to the author with the form below. If Verso is installed, you can also open <strong>About Verso</strong> from the <strong>Help</strong> menu, then click <strong>Report a problem</strong> or <strong>Suggest an idea</strong>.</p>
+      <p>Write to the author with the form below. If Verso is installed, you can also choose <strong>Report a Problem…</strong> or <strong>Suggest an Idea…</strong> in the <strong>Help</strong> menu.</p>
 
       <form class="contact-form" id="contact-form" action="feedback.php" method="post" enctype="multipart/form-data" novalidate>
         <fieldset class="kinds">

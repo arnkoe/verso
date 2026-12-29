@@ -131,8 +131,8 @@ dependency.
 
 ## Bug reports, suggestions and contact form
 
-The **Report a problem** and **Suggest an idea** links of the app's About
-window post a form to `https://verso.akurba.com/feedback.php`
+The **Report a Problem…** and **Suggest an Idea…** entries of the app's Help
+menu post a form to `https://verso.akurba.com/feedback.php`
 (`apiSendFeedback` in `src/assets/js/api.js`; the URL is also allowed in the
 CSP `connect-src` of `src-tauri/tauri.conf.json`). The script e-mails it to
 `verso@akurba.com` with PHP `mail()`, sender `verso@akurba.com` (covered by the

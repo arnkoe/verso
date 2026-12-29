@@ -34,7 +34,7 @@ Points à garder en tête :
 | Catégorie | **Productivité** (pas de sous-catégorie) |
 | Alternative | Style de vie → Centres d'intérêt particuliers (*Lifestyle → Special interest*), si l'on préfère mettre en avant l'usage en église. À choisir dans la liste réelle de Partner Center. |
 | Site web | https://verso.akurba.com |
-| Coordonnées du support | https://verso.akurba.com (et le formulaire **Signaler un problème** de la fenêtre **À propos de Verso**) |
+| Coordonnées du support | https://verso.akurba.com (et le formulaire **Signaler un problème…** du menu **Aide**) |
 | Politique de confidentialité | https://verso.akurba.com/privacy.html (version française : https://verso.akurba.com/fr/privacy.html). Page rédigée par une autre session : vérifier qu'elle est en ligne avant de soumettre. Elle est nécessaire car le formulaire de retour peut transmettre une adresse e-mail. |
 | Copyright (les deux langues) | `© 2026 AKurba` |
 | Prix | Gratuit |
@@ -101,7 +101,7 @@ Les recueils s'importent et s'exportent au format OpenLyrics, et les Bibles au f
 GRATUIT ET SANS COMPTE
 Verso est gratuit, sans compte et sans publicité. Vos chants, Bibles et documents restent sur votre ordinateur, et la projection fonctionne sans connexion Internet. L'interface est disponible en français et en anglais.
 
-Un problème, une idée ? Dans Verso, ouvrez À propos de Verso depuis le menu Aide, puis cliquez sur Signaler un problème ou Suggérer une idée. Un court formulaire envoie votre message à l'auteur, avec des captures d'écran si vous le souhaitez (connexion Internet nécessaire pour l'envoi).
+Un problème, une idée ? Dans Verso, choisissez Signaler un problème… ou Suggérer une idée… dans le menu Aide. Un court formulaire envoie votre message à l'auteur, avec des captures d'écran si vous le souhaitez (connexion Internet nécessaire pour l'envoi).
 ```
 
 ### Nouveautés de cette version (1 500 caractères au plus)
@@ -206,7 +206,7 @@ Songbooks are imported and exported in OpenLyrics format and Bibles in Zefania X
 FREE, NO ACCOUNT
 Verso is free, with no account and no advertising. Your songs, Bibles and documents stay on your computer, and projection works without an Internet connection. The interface is available in English and French.
 
-A problem, an idea? In Verso, open About Verso from the Help menu, then click Report a problem or Suggest an idea. A short form sends your message to the author, with screenshots if you like (an Internet connection is needed to send it).
+A problem, an idea? In Verso, choose Report a Problem… or Suggest an Idea… in the Help menu. A short form sends your message to the author, with screenshots if you like (an Internet connection is needed to send it).
 ```
 
 ### What's new in this version (1,500 characters max)

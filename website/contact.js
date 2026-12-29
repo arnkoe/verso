@@ -1,5 +1,5 @@
 // Contact form (home page, #contact): sends the message to
-// feedback.php, the same endpoint as the app's About window, and shows the
+// feedback.php, the same endpoint as the app's report form, and shows the
 // result without leaving the page.
 (function () {
   const STRINGS = {
