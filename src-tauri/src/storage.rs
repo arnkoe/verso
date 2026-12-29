@@ -67,7 +67,7 @@ pub type Extra = serde_json::Map<String, serde_json::Value>;
 /// Sérialise les modifications des recueils et des Bibles : elles relisent un
 /// fichier puis le réécrivent, et une autre s'y perdrait. À prendre avant les
 /// verrous d'`AppState`.
-fn lock_content() -> MutexGuard<'static, ()> {
+pub(crate) fn lock_content() -> MutexGuard<'static, ()> {
     static LOCK: Mutex<()> = Mutex::new(());
     // Rien n'est protégé par la valeur : un verrou empoisonné reste utilisable.
     LOCK.lock().unwrap_or_else(PoisonError::into_inner)
@@ -263,7 +263,7 @@ fn json_bytes(bytes: &[u8]) -> Cow<'_, [u8]> {
 }
 
 /// Lit un JSON écrit par l'utilisateur, avec une erreur qui dit où regarder.
-fn from_user_json<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T, String> {
+pub(crate) fn from_user_json<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T, String> {
     serde_json::from_slice(&json_bytes(bytes)).map_err(|e| {
         let (line, column) = (e.line(), e.column());
         let detail = e.to_string();

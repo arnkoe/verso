@@ -191,7 +191,7 @@ fn set_visible_in(data_dir: &Path, filename: &str, visible: bool) -> Result<(), 
 // ─── Fichiers du build ──────────────────────────────────────────────────────
 
 /// Empreinte Git d'un fichier (`git hash-object`), telle que GitHub la publie.
-fn blob_sha(bytes: &[u8]) -> String {
+pub(crate) fn blob_sha(bytes: &[u8]) -> String {
     let mut hasher = Sha1::new();
     hasher.update(format!("blob {}\0", bytes.len()));
     hasher.update(bytes);
