@@ -2,9 +2,9 @@
 
 Branche `claude/tests-reglages-9bf8da`, base `57ab080`.
 
-**Résultat.** 200 contrôles automatiques écrits et exécutés : 156 dans la vraie page opérateur (API simulée), 35 sur `feedback.php` servi en local, 9 sur les traductions. 18 anomalies corrigées, un commit chacune.
+**Résultat.** 202 contrôles automatiques écrits et exécutés : 158 dans la vraie page opérateur (API simulée), 35 sur `feedback.php` servi en local, 9 sur les traductions. 19 anomalies corrigées, un commit chacune.
 Aucune perte de données trouvée ; les plus gênantes : journaux texte refusés par le serveur de signalement, installation d'une mise à jour qui pouvait être relancée pendant qu'elle tournait, suppression annoncée en échec alors qu'elle avait réussi.
-À transmettre : 2. À décider : 8. Aucun envoi réel, aucun fichier Rust ni `operator.css` modifié.
+Transmis : 2, repris par d'autres conversations. À décider : 8. Aucun envoi réel, aucun fichier Rust ni `operator.css` modifié.
 
 ## Méthode
 
@@ -25,7 +25,7 @@ Aucune perte de données trouvée ; les plus gênantes : journaux texte refusés
 | Ajout : OpenLyrics, Verso (`.vsongs`, `.vbible`, `.json`, majuscules, chemin Windows), Zefania | Page | OK |
 | Ajout : bilans au singulier et au pluriel, aucun chant, mélange, contenu fourni refusé, Remplacer (annulé, confirmé) | Page | OK |
 | Ajout : sélecteur annulé ou en erreur, choix successifs, nom tapé gardé | Page | OK |
-| Ajout : nom ou code pris, invalides, espaces, casse | Page | 1 corrigée (6) |
+| Ajout et Modifier : nom ou code pris, invalides, espaces, casse, codes de même nom de fichier | Page | 2 corrigées (6, 19) |
 | Ajout : double clic sur Choisir ou Ajouter, fermeture pendant l'ajout ou la lecture, réouverture | Page | 2 corrigées (4, 5) |
 | PDF et images : un, plusieurs, échecs partiels ou complets, rubrique changée en cours de route | Page | 1 corrigée (5) |
 | Listes vides, longues, illisibles, réponse en retard, noms contenant du HTML | Page | OK |
@@ -78,13 +78,14 @@ Chaque cas a échoué avant la correction et passe après, sauf la 18 pour ses t
 | 16 | Faible | Langue changée pendant l'installation : bouton d'À propos non traduit | Texte posé sans sa clé | `af45eab` |
 | 17 | Faible | Envoi en échec : focus perdu | Bouton désactivé pendant l'envoi | `3aa53f8` |
 | 18 | Faible | « Search a PDF », « Search an image », guillemets droits, deux textes de repli périmés | Textes | `7c0a74b` |
+| 19 | Faible | Recueil ou Bible de code `A B`, ajouter ou renommer en `A-B` : Ajouter ou Enregistrer reste actif, puis Rust refuse (trouvée par la conversation « formats ») | Code comparé sans la casse seulement, pas comme `slug` (`storage.rs`, branche `claude/tests-formats-d39b36`) | `0259947` |
 
 Les anomalies 4 à 6 demandent d'agir pendant une boîte du système ou un chargement : rares dans l'app réelle, où cette boîte bloque en principe la fenêtre.
 
-## À transmettre
+## Transmis
 
-- **T1 - `src/assets/js/projection-window.js:14`** (projection) : `_savedScreen()` rend telle quelle une valeur illisible. Avec `"projection_screen": "abc"` (ou `{}`, `[]`, `3`) dans `settings.json`, les Réglages affichent « Écran principal (non connecté) ». Un nouveau choix répare. Proposition : renvoyer `null` sauf pour un objet dont `x`, `y`, `width` et `height` sont des nombres.
-- **T2 - `src/assets/js/api.js:200`** (fichier sans propriétaire dans la campagne) : `fetch` sans délai maximal. Si le serveur ne répond pas, le formulaire reste sur « Envoi… », ne peut pas être fermé, et les raccourcis de projection restent inactifs. Proposition : `signal: AbortSignal.timeout(60000)`, traité comme « hors ligne ». Lié à D2.
+- **T1 - `src/assets/js/projection-window.js:14`** (repris par la conversation « projection ») : `_savedScreen()` rend telle quelle une valeur illisible. Avec `"projection_screen": "abc"` (ou `{}`, `[]`, `3`) dans `settings.json`, les Réglages affichent « Écran principal (non connecté) ». Un nouveau choix répare. Proposition : renvoyer `null` sauf pour un objet dont `x`, `y`, `width` et `height` sont des nombres.
+- **T2 - `src/assets/js/api.js:200`** (repris par la conversation « opérateur ») : `fetch` sans délai maximal. Si le serveur ne répond pas, le formulaire reste sur « Envoi… », ne peut pas être fermé, et les raccourcis de projection restent inactifs. Proposition : `signal: AbortSignal.timeout(60000)`, traité comme « hors ligne ». Lié à D2.
 
 ## À décider
 
