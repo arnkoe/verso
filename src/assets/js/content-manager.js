@@ -20,12 +20,21 @@ const CONTENT_ADD_KEY = {
   images:    'settings.addImages',
 };
 
-// Boîte de fichiers du système (`null` si elle est annulée). Sur macOS, sa
-// fermeture ne rend pas le focus au bouton `btn` qui l'a ouverte.
+// Boîte de fichiers du système (`null` si elle est annulée, ou si une autre est déjà
+// ouverte : double clic). Sur macOS, sa fermeture ne rend pas le focus au bouton
+// `btn` qui l'a ouverte.
+let _systemDialogOpen = false;
 async function _systemDialog(open, btn) {
+  if (_systemDialogOpen) return null;
+  _systemDialogOpen = true;
+  // Retenue avant l'attente : le bouton peut avoir quitté la page entre-temps.
+  const modal = btn.closest('.content-modal');
   try { return await open(); }
   catch (_) { return null; }
-  finally { _restoreModalFocus(btn.closest('.content-modal'), btn); }
+  finally {
+    _systemDialogOpen = false;
+    _restoreModalFocus(modal, btn);
+  }
 }
 
 // « Annuler » et la croix d'une boîte, inactifs pendant un enregistrement.
