@@ -24,16 +24,15 @@ function setMedia(o, { pdf = [], images = [] }) {
 async function openScreen(o, size = [1920, 1080]) {
   const frame = document.createElement('iframe');
   [frame.width, frame.height] = size;
-  frame.src = `projection.html?${new URLSearchParams({ projection: JSON.stringify(o.handlers.get_projection_state()) })}`;
+  window.__screenHandlers = Object.fromEntries(['get_projection_state', 'set_projection_state', 'media_path']
+    .map(cmd => [cmd, args => (o.handlers[cmd] ? o.handlers[cmd](args) : null)]));
+  frame.src = 'projection.html';
   document.body.append(frame);
   const w = frame.contentWindow;
   for (let i = 0; ; i++) {
     try { if (w.document.readyState === 'complete' && w.eval('typeof applyState') === 'function') break; } catch (_) { /* pas encore chargée */ }
     if (i > 300) throw new Error('projection non chargée');
     await sleep(10);
-  }
-  for (const cmd of ['get_projection_state', 'set_projection_state', 'media_path']) {
-    w.__fixtureHandlers[cmd] = args => o.handlers[cmd](args);
   }
   for (const name of ['projection-update', 'projection-layout-changed', 'theme-changed']) {
     o.w.__TAURI__.event.listen(name, e => { if (frame.isConnected) w.__TAURI__.event.emit(name, structuredClone(e.payload)); });
@@ -210,6 +209,279 @@ check('écran : réglage mémorisé illisible', async o => {
   await o.click('#btnProject');
   same(o.calls('open_projection').at(-1), { x: 1920, y: 0, width: 1280, height: 720 });
   same(JSON.parse(o.w.localStorage.getItem('verso.projectionMonitor')).name, 'Epson', 'écran externe mémorisé');
+});
+
+// ─── PDF PROJETÉS ────────────────────────────────────────────────────────────
+
+const PDFS = ['une-page.pdf', 'melange.pdf', 'nombreuses.pdf', 'restreint.pdf', 'police-absente.pdf', 'rotation.pdf',
+  'mot-de-passe.pdf', 'vide.pdf', 'faux.pdf', 'tronque.pdf'];
+
+// Projette une page et attend qu'elle remplace le contenu de la projection et de l'aperçu.
+async function showPage(o, s, filename, page) {
+  const before = [s.el.firstElementChild, preview(o).firstElementChild];
+  o.get(`project({ type: 'pdf', filename: ${JSON.stringify(filename)}, page: ${page} })`);
+  await until(() => s.el.firstElementChild !== before[0] && preview(o).firstElementChild !== before[1], `${filename} page ${page}`);
+}
+
+// Le canvas ou l'image tient entier dans le slide, sans être déformé.
+function mediaFits(el, what) {
+  const [w, h] = [el.naturalWidth ?? el.width, el.naturalHeight ?? el.height];
+  const box = el.getBoundingClientRect(), parent = el.parentElement.getBoundingClientRect();
+  ok(box.width <= parent.width + 1 && box.height <= parent.height + 1, `${what} : déborde`);
+  same(el.ownerDocument.defaultView.getComputedStyle(el).objectFit, 'contain', what);
+  ok(w > 0 && h > 0, `${what} : vide`);
+}
+
+check('PDF projeté : toutes les tailles de page, sur chaque écran', async o => {
+  setMedia(o, { pdf: PDFS });
+  const s = await openScreen(o);
+  const ratios = { 1: 595 / 842, 2: 842 / 595, 3: 1280 / 720, 4: 200 / 1600, 5: 1600 / 100 };
+  for (const [page, ratio] of Object.entries(ratios)) {
+    await showPage(o, s, 'melange.pdf', page);
+    for (const [where, el] of [['projection', s.el], ['aperçu', preview(o)]]) {
+      const canvas = el.querySelector('canvas');
+      mediaFits(canvas, `${where} page ${page}`);
+      ok(Math.abs(canvas.width / canvas.height / ratio - 1) < 0.02, `${where} page ${page} : ${canvas.width} × ${canvas.height}`);
+      ok(isColor(pixel(canvas, 0.02, 0.98), [217, 230, 255]), `${where} page ${page} : fond absent`);
+      ok(canvas.width <= 8192 && canvas.height <= 8192, `${where} page ${page} : canvas de ${canvas.width} × ${canvas.height}`);
+    }
+    // Aussi nette que l'écran : au moins un pixel de canvas par pixel affiché.
+    const canvas = s.el.querySelector('canvas'), box = canvas.getBoundingClientRect();
+    ok(canvas.width >= Math.min(box.width, box.height * ratio) * 0.98, `page ${page} : floue (${canvas.width})`);
+  }
+  await showPage(o, s, 'rotation.pdf', 2);
+  const turned = s.el.querySelector('canvas');
+  ok(turned.width < turned.height, 'page tournée ignorée');
+  await showPage(o, s, 'restreint.pdf', 1);
+  same(shown(s.el), 'pdf');
+  await showPage(o, s, 'nombreuses.pdf', 120);
+  same(shown(s.el), 'pdf');
+});
+
+// Part de pixels foncés : le texte de la page.
+function ink(canvas) {
+  const small = Object.assign(document.createElement('canvas'), { width: 200, height: 140 });
+  const ctx = small.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, 200, 140);
+  ctx.drawImage(canvas, 0, 0, 200, 140);
+  const data = ctx.getImageData(0, 0, 200, 140).data;
+  let dark = 0;
+  for (let i = 0; i < data.length; i += 4) if (data[i] < 120) dark++;
+  return dark / (200 * 140);
+}
+
+check('PDF projeté : polices non incluses', async o => {
+  setMedia(o, { pdf: PDFS });
+  const s = await openScreen(o);
+  await showPage(o, s, 'police-absente.pdf', 1);
+  ok(ink(s.el.querySelector('canvas')) > 0.01, 'Helvetica : texte absent');
+  await showPage(o, s, 'police-absente.pdf', 2);
+  ok(ink(s.el.querySelector('canvas')) > 0.01, 'chinois : texte absent');
+});
+
+check('PDF projeté : fichier illisible, puis lisible', async o => {
+  setMedia(o, { pdf: PDFS });
+  const s = await openScreen(o);
+  for (const name of ['mot-de-passe.pdf', 'vide.pdf', 'faux.pdf']) {
+    await showPage(o, s, 'une-page.pdf', 1);
+    o.get(`project({ type: 'pdf', filename: '${name}', page: 1 })`);
+    await until(() => shown(s.el) === 'vide' && shown(preview(o)) === 'vide', `${name} : écran et aperçu vides`);
+  }
+  await showPage(o, s, 'une-page.pdf', 1);
+  same([shown(s.el), shown(preview(o))], ['pdf', 'pdf']);
+});
+
+check('PDF projeté : pages défilées très vite', async o => {
+  setMedia(o, { pdf: PDFS });
+  await o.tab('pdf');
+  await openPdf(o, 'nombreuses.pdf', 120);
+  await o.key('Enter');
+  const s = await openScreen(o);
+  await until(() => shown(s.el) === 'pdf', 'première page');
+  const [onScreen, onPreview] = [watch(s.el), watch(preview(o))];
+  for (let i = 0; i < 40; i++) {
+    o.w.document.body.dispatchEvent(new o.w.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+    if (i % 8 === 0) await sleep(30);
+  }
+  same([o.projected().page, o.live('#pdfPageList')], [41, [41]]);
+  // La page 41 est celle qu'on voit, comparée à un rendu isolé.
+  await sleep(600);
+  const reference = await s.get(`renderPdfPage('nombreuses.pdf', 41, () => true).then(c => c.toDataURL())`);
+  same(s.el.querySelector('canvas').toDataURL() === reference, true, 'page affichée');
+  ok(onScreen.length && !onScreen.includes('vide'), `projection vide pendant le défilement : ${onScreen}`);
+  ok(onPreview.length && !onPreview.includes('vide'), `aperçu vide pendant le défilement : ${onPreview}`);
+  same(s.el.children.length, 1);
+});
+
+check('PDF projeté : documents gardés en mémoire', async o => {
+  setMedia(o, { pdf: PDFS });
+  for (const w of [o.w]) {
+    w.__docs = [];
+    w.eval(`{ const open = pdfjsLib.getDocument; Object.defineProperty(window, 'pdfjsLib', { value: { ...pdfjsLib, getDocument(p) {
+      const task = open(p); task.promise.then(d => window.__docs.push(d), () => {}); return task; } } }); }`);
+  }
+  // Même document demandé deux fois de suite : lu une seule fois.
+  o.get(`project({ type: 'pdf', filename: 'une-page.pdf', page: 1 }); project({ type: 'pdf', filename: 'une-page.pdf', page: 1 })`);
+  await until(() => shown(preview(o)) === 'pdf', 'aperçu');
+  await sleep(100);
+  same(o.w.__docs.length, 1, 'lectures');
+  for (const name of ['melange.pdf', 'restreint.pdf', 'une-page.pdf', 'rotation.pdf', 'police-absente.pdf', 'nombreuses.pdf']) {
+    o.get(`project({ type: 'pdf', filename: '${name}', page: 1 })`);
+    await sleep(120);
+  }
+  const alive = o.w.__docs.filter(d => !d.loadingTask.destroyed).length;
+  same([alive <= 3, o.get('_pdfDocCache.size') <= 3], [true, true], `${alive} documents ouverts`);
+});
+
+check('PDF : vignettes abandonnées et libérées', async o => {
+  setMedia(o, { pdf: PDFS });
+  o.w.__docs = [];
+  o.get(`{ const open = pdfjsLib.getDocument; Object.defineProperty(window, 'pdfjsLib', { value: { ...pdfjsLib, getDocument(p) {
+    const task = open(p); task.promise.then(d => window.__docs.push(d), () => {}); return task; } } }); }`);
+  await o.tab('pdf');
+  // Refermé, puis un autre ouvert, pendant le rendu des vignettes.
+  openPdf(o, 'nombreuses.pdf');
+  o.get("closeMedia('pdf')");
+  await sleep(300);
+  same([o.text('#pdfPageList'), o.visible('#pdfHeader')], ['', false], 'refermé pendant la lecture');
+  await openPdf(o, 'nombreuses.pdf', 120);
+  await openPdf(o, 'melange.pdf', 5);
+  await until(() => o.$$('.pdf-page-thumb canvas').length === 5, 'vignettes');
+  await sleep(100);
+  same(o.w.__docs.filter(d => !d.loadingTask.destroyed).length, 0, 'documents encore ouverts');
+  // Vignette d'une page tournée ou très haute : dans son cadre.
+  for (const thumb of o.$$('.pdf-page-thumb')) ok(thumb.scrollWidth <= thumb.clientWidth + 1, 'vignette trop large');
+});
+
+// ─── IMAGES PROJETÉES ────────────────────────────────────────────────────────
+
+const IMAGES = ['paysage.jpg', 'exif-6.jpg', 'majuscules.JPEG', 'cmjn.jpg', 'transparent.png', 'simple.webp', 'anime.webp',
+  'allongee.png', 'haute.png', 'geante.png', 'minuscule.png', 'tronquee.jpg', 'vide.png', 'fausse.png'];
+
+async function showImage(o, s, filename) {
+  const before = [s.el.firstElementChild, preview(o).firstElementChild];
+  o.get(`project({ type: 'image', filename: ${JSON.stringify(filename)} })`);
+  await until(() => s.el.firstElementChild !== before[0] && preview(o).firstElementChild !== before[1], filename);
+}
+
+for (const theme of ['light', 'dark']) {
+  check(`images projetées : tous les formats, thème ${theme}`, async o => {
+    setMedia(o, { images: IMAGES });
+    o.get(`setTheme('projection_theme', '${theme}')`);
+    const s = await openScreen(o);
+    for (const name of IMAGES.slice(0, 11)) {
+      await showImage(o, s, name);
+      for (const [where, el] of [['projection', s.el], ['aperçu', preview(o)]]) {
+        same(shown(el), 'image', `${where} ${name}`);
+        mediaFits(el.querySelector('img'), `${where} ${name}`);
+      }
+    }
+    // Un quart de tour : le rouge est en haut.
+    await showImage(o, s, 'exif-6.jpg');
+    const img = s.el.querySelector('img');
+    ok(img.naturalWidth === 300 && isColor(pixel(img, 0.5, 0.1), RED) && isColor(pixel(img, 0.5, 0.9), BLUE), 'orientation EXIF ignorée');
+    // Le fond du slide se voit à travers une image transparente.
+    await showImage(o, s, 'transparent.png');
+    for (const [win, el] of [[s.w, s.el], [o.w, o.$('#previewStage')]]) {
+      same(win.getComputedStyle(el).backgroundColor, theme === 'dark' ? 'rgb(0, 0, 0)' : 'rgb(255, 255, 255)', 'fond');
+    }
+    for (const name of ['vide.png', 'fausse.png']) {
+      await showImage(o, s, 'paysage.jpg');
+      o.get(`project({ type: 'image', filename: '${name}' })`);
+      await until(() => shown(s.el) === 'vide' && shown(preview(o)) === 'vide' && !preview(o).children.length, `${name} : écran et aperçu vides`);
+    }
+  });
+}
+
+for (const [lang, broken] of [['fr', 'Fichier illisible'], ['en', 'Unreadable file']]) {
+  check(`images : fichiers illisibles (${lang})`, { lang }, async o => {
+    setMedia(o, { images: ['paysage.jpg', 'vide.png', 'fausse.png'] });
+    o.handlers.list_content = ({ kind }) => (kind === 'images' ? ['absente.png', 'fausse.png', 'paysage.jpg', 'vide.png'].map(filename => ({ filename })) : []);
+    await o.tab('images');
+    await openImage(o, 'paysage.jpg');
+    await until(() => o.text('#imageSubtitle') === '400 × 300 px', 'dimensions');
+    for (const name of ['absente.png', 'fausse.png', 'vide.png']) {
+      await openImage(o, name);
+      await until(() => o.text('#imagePreview') === broken, `message de ${name}`);
+      same([o.text('#imageTitle'), o.text('#imageSubtitle')], [name, '']);
+      await o.key('Enter');
+      same(o.projected(), undefined, `${name} projetée`);
+    }
+    o.get("setLang(currentLang() === 'fr' ? 'en' : 'fr', _retranslateDynamic)");
+    same(o.text('#imagePreview'), lang === 'fr' ? 'Unreadable file' : 'Fichier illisible', 'langue changée');
+  });
+}
+
+// ─── TRANSITIONS ─────────────────────────────────────────────────────────────
+
+const VERSE = { type: 'bible', bibleCode: 'DRB', bibleName: 'Darby', translationLabel: 'Traduction : Darby', book: 'Jean', chapter: 3, verse: 0, reference: 'Jean 3:16', text: 'Car Dieu a tant aimé le monde' };
+const PDF1 = { type: 'pdf', filename: 'une-page.pdf', page: 1 };
+const PDF2 = { type: 'pdf', filename: 'melange.pdf', page: 2 };
+const IMAGE = { type: 'image', filename: 'paysage.jpg' };
+const TEXT = { type: 'song', title: 'Chant', songbook_code: 'HEC', source_number: 1, verse: 0, verseLabels: ['S1'], verseText: 'Une strophe' };
+
+const kindShown = el => { const seen = shown(el); return ['vide', 'pdf', 'image'].includes(seen) ? seen : seen.includes('strophe') ? 'song' : 'bible'; };
+
+check('transitions : entre tous les types, sans écran vide', async o => {
+  setMedia(o, { pdf: PDFS, images: IMAGES });
+  const s = await openScreen(o);
+  const states = [TEXT, VERSE, PDF1, PDF2, IMAGE];
+  const go = async state => {
+    o.get(`project(${JSON.stringify(state)})`);
+    await until(() => kindShown(s.el) === state.type && kindShown(preview(o)) === state.type, `${state.type} affiché`);
+  };
+  await go(TEXT);
+  const [onScreen, onPreview] = [watch(s.el), watch(preview(o))];
+  for (const from of states) for (const to of states) if (from !== to) {
+    await go(from);
+    await go(to);
+    await sleep(20);
+    same([s.el.children.length, preview(o).children.length], [1, 1], `${from.type} puis ${to.type}`);
+    const media = ['pdf', 'image'].includes(to.type);
+    same(s.el.classList.contains('media-mode'), media, `${from.type} puis ${to.type} : media-mode`);
+  }
+  ok(!onScreen.includes('vide'), `projection vide entre deux contenus`);
+  ok(!onPreview.includes('vide'), `aperçu vide entre deux contenus`);
+});
+
+check('transitions : média lent, puis autre contenu ou masquage', async o => {
+  setMedia(o, { pdf: PDFS, images: IMAGES });
+  const s = await openScreen(o);
+  const slow = { value: 0 };
+  for (const w of [o, s]) w.delay.media_path = () => slow.value;
+  const fresh = () => { for (const w of [o, s]) w.get('_mediaUrlCache.clear(); _pdfDocCache.clear()'); };
+  for (const media of [PDF2, IMAGE]) {
+    for (const [next, expected] of [[TEXT, 'song'], [VERSE, 'bible'], [{ type: 'blank' }, 'vide'], [media === IMAGE ? PDF1 : IMAGE, media === IMAGE ? 'pdf' : 'image']]) {
+      fresh();
+      slow.value = 80;
+      o.get(`project(${JSON.stringify(TEXT)}); project(${JSON.stringify(media)})`);
+      await until(() => kindShown(s.el) === 'song', 'strophe');
+      await sleep(20);
+      same([kindShown(s.el), kindShown(preview(o))], ['song', 'song'], `${media.type} en cours : ancien contenu gardé`);
+      slow.value = 5;
+      o.get(`project(${JSON.stringify(next)})`);
+      await sleep(350);
+      same([kindShown(s.el), kindShown(preview(o))], [expected, expected], `${media.type} lent, puis ${next.type}`);
+      same(s.el.classList.contains('active'), expected !== 'vide');
+    }
+  }
+});
+
+check('transitions : strophes et versets défilés très vite', async o => {
+  await o.addSongs({ title: 'Long', verses: Array.from({ length: 20 }, (_, i) => ({ type: 'verse', number: i + 1, text: `Strophe numéro ${i + 1}\n${'Texte assez long pour être réduit '.repeat(i % 4 + 1)}` })) });
+  await o.openSong(500);
+  await o.key('Enter');
+  const s = await openScreen(o);
+  const [onScreen, onPreview] = [watch(s.el), watch(preview(o))];
+  for (const key of [...Array(25).fill('ArrowDown'), ...Array(7).fill('ArrowUp'), 'ArrowDown']) {
+    o.w.document.body.dispatchEvent(new o.w.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  }
+  await sleep(100);
+  same([o.projected().verse, o.live('#verseList')], [13, [13]]);
+  for (const el of [s.el, preview(o)]) ok(shown(el).startsWith('Strophe numéro 14 '), shown(el));
+  ok(!onScreen.includes('vide') && !onPreview.includes('vide'), 'écran vide');
+  same(o.calls('set_projection_state').length, 28);
 });
 
 // ─── LANCEMENT ───────────────────────────────────────────────────────────────

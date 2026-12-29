@@ -38,7 +38,15 @@ endstream endobj
 trailer<</Root 1 0 R/Size 12>>
 %%EOF
 PDF
-{ page 842 595 A; page 842 595 B; } | pdf rotation.pdf -c "[/Page 2 /Rotate 90 /PAGE pdfmark" -f
+cat > rotation.pdf <<'PDF'
+%PDF-1.4
+1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj
+2 0 obj<</Type/Pages/Kids[3 0 R 4 0 R]/Count 2>>endobj
+3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 842 595]>>endobj
+4 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 842 595]/Rotate 90>>endobj
+trailer<</Root 1 0 R/Size 5>>
+%%EOF
+PDF
 : > vide.pdf
 head -c 700 une-page.pdf > tronque.pdf
 echo "ceci n'est pas un PDF" > faux.pdf
