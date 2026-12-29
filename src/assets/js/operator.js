@@ -900,7 +900,7 @@ async function fetchBibleChapter(ref, show = true) {
 function renderBibleSubtitle() {
   const { bibleCode, copyright } = state.bible;
   document.getElementById('bibleSubtitle').textContent =
-    'Traduction ' + bibleName(bibleCode) + (copyright ? ' - ' + copyright : '');
+    t('bible.subtitle', { name: bibleName(bibleCode) }) + (copyright ? ' - ' + copyright : '');
 }
 
 function renderBibleVerses(verses) {
@@ -1953,6 +1953,7 @@ function _applyRenamedCode(kind, { from, to }) {
 
 function _retranslateDynamic() {
   if (state.song) renderVerseList();
+  if (state.bible) renderBibleSubtitle();
   if (state.bible?.verses?.length) renderBibleTranslations();
 }
 
