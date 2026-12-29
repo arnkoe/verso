@@ -187,18 +187,21 @@ async function addCurrentContent() {
   await _importPaths(kind, Array.isArray(selected) ? selected : [selected]);
 }
 
-// Case « Afficher » : enregistrée aussitôt ; rétablie si l'enregistrement échoue.
+// Case « Afficher » : enregistrée aussitôt ; si l'enregistrement échoue, elle reprend
+// la dernière valeur enregistrée, même après plusieurs clics rapides.
 async function _setContentVisible(box) {
   const kind = _contentKind;
   if (!kind) return;
   const visible = box.checked;
+  const item = _contentItems.find(it => it.filename === box.dataset.showFile);
   try {
     await apiSetContentVisible(box.dataset.showFile, visible);
   } catch (err) {
-    box.checked = !visible;
+    box.checked = item.visible;
     _setContentStatus(t('common.error', { err: String(err) }), 'error', kind);
     return;
   }
+  box.checked = item.visible = visible;
   _setContentStatus('', '', kind);
   applyContentChange(kind);
 }
