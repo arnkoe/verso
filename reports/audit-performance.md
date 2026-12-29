@@ -7,7 +7,7 @@
 Sur la machine de test, presque toutes les actions tiennent sous 60 ms : chants, versets et recherche sont déjà rapides. Trois points méritent un travail, dans cet ordre :
 
 1. **Projection d'un PDF ou d'une image** : l'écran est vidé avant que le nouveau contenu soit prêt, jusqu'à 215 ms. C'est la seule lenteur que l'assemblée peut voir.
-2. **Liste des Bibles** (démarrage, Réglages) : chaque Bible est lue et analysée en entier pour en tirer son nom, par une commande synchrone.
+2. **Liste des Bibles** (Réglages surtout) : chaque Bible est lue et analysée en entier pour en tirer son nom, par une commande synchrone. Au démarrage, le gain serait imperceptible sur cette machine.
 3. **Recherche de chants** : fluide avec 624 chants, lente à partir de plusieurs milliers.
 
 ## Méthode
@@ -56,6 +56,25 @@ Avec 6240 chants :
 | Liste des chants + noms des recueils (Rust) | 25 + 32 ms | 29 + 36 ms | 20 |
 
 En arrière-plan, sans bloquer l'interface : `git fetch` sans nouveauté 499 ms (pire 611, n=5), commandes git locales d'un pull 39 ms (pire 44, n=5), consultation des deux dépôts GitHub 510 ms (pire 1390, n=3). Mesuré sur le dépôt public des recueils, pas sur celui du poste synchronisé.
+
+### Démarrage réel
+
+Complément mesuré le 29 décembre dans l'app elle-même : version de test compilée en release, identifiant et données séparés (7 Bibles, 2 recueils, sans synchronisation), binaire non empaqueté. Temps écoulé depuis le lancement du processus, médiane et pire cas de 8 lancements, hors le tout premier.
+
+| Étape | Médiane | Pire cas |
+|---|---|---|
+| Tauri, menus et fenêtre créés (début de `setup`) | 273 ms | 625 ms |
+| Moteur web prêt, premier script exécuté | 653 ms | 1040 ms |
+| Liste des chants construite | 718 ms | 1080 ms |
+| Bibles prêtes | 775 ms | 1137 ms |
+| **Liste des chants visible** | **809 ms** | **1161 ms** |
+
+- Environ 650 ms sur 809 se passent avant le premier script de Verso : création de la fenêtre et du moteur web. Le reste, scripts et données de Verso compris, prend environ 150 ms.
+- L'installation des contenus fournis (dans `setup`) prend 1 ms quand la version de l'app n'a pas changé.
+- `list_bibles` prend 50 ms. Avec la lecture de l'en-tête seul, elle tombe à 12 ms, mais la liste des chants n'est visible que 13 ms plus tôt (796 ms, n=6), un écart de l'ordre du bruit.
+- Le tout premier lancement du binaire a pris 2968 ms (n=1), dont 1917 avant `setup` : contrôles de macOS et caches froids probables, non vérifié.
+
+**Conclusion : rien d'important à optimiser dans le code de Verso au démarrage sur cette machine.**
 
 ## 2. Causes des points lents
 
@@ -108,7 +127,7 @@ La priorité 3 ne se justifie que pour des bibliothèques de plusieurs milliers 
 
 ## 5. Ce qui n'a pas été mesuré
 
-- **Vraie app** : lancement complet, échanges IPC, création de la fenêtre de projection, délai réel entre le clic et le projecteur. Il aurait fallu quitter le Verso installé.
+- **Vraie app** : création de la fenêtre de projection et délai réel entre le clic et le projecteur. Le lancement est mesuré en section 1, avec un binaire non empaqueté : l'ouverture depuis le Finder peut différer.
 - **Changement d'écran de projection** : `lib.rs:721` attend la fermeture de l'ancienne fenêtre, jusqu'à 500 ms. Lu dans le code.
 - **Windows et machines modestes** : tous les chiffres viennent d'un M2. Un ancien PC sera plus lent, dans une proportion inconnue ; c'est là que les priorités 1 et 2 compteraient le plus.
 - **PDF numérisés** : les 2 PDF testés sont légers. Un scan en haute résolution serait plus long.
