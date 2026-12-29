@@ -344,7 +344,11 @@ _feedbackDialog.addEventListener('paste', e => {
 });
 
 document.getElementById('fbMessage')?.addEventListener('input', _renderFeedback);
-document.getElementById('fbEmail')?.addEventListener('input', e => e.target.classList.remove('error'));
+document.getElementById('fbEmail')?.addEventListener('input', e => {
+  if (!e.target.classList.contains('error')) return;
+  e.target.classList.remove('error');
+  _setFeedbackStatus('', '');
+});
 
 async function sendFeedback() {
   // Cmd/Ctrl+Entrée suit les mêmes règles que le bouton (voir _renderFeedback).
