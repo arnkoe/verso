@@ -1085,10 +1085,11 @@ html[data-window-mode="shortcuts"] .main.card {
    .has-live est posée par syncLiveList (operator.js) et non déduite par :has(),
    que les WebView des anciens macOS (avant Safari 15.4) ne connaissent pas. */
 .has-live .list-item:not(.active) :is(.strophe-text, .bible-verse-text) { color: var(--mute); }
-/* Semi-gras simulé par un contour. Ne pas passer par font-weight : un vrai
-   semi-gras élargit le texte, change la césure de certains versets à la
-   sélection et fait sauter la liste. Le contour n'occupe aucune place. */
-.list-item.active :is(.strophe-text, .bible-verse-text) { -webkit-text-stroke: 0.4px currentColor; }
+/* Gras simulé par un contour. Ne pas passer par font-weight : un vrai gras
+   élargit le texte, change la césure de certains versets à la sélection et
+   fait sauter la liste. Le contour n'occupe aucune place. Son épaisseur a été
+   choisie à l'œil dans l'app, après des essais à 0,4 et 0,6 px. */
+.list-item.active :is(.strophe-text, .bible-verse-text) { -webkit-text-stroke: 0.8px currentColor; }
 
 .strophe-action {
   display: flex;
