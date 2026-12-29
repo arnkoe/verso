@@ -27,6 +27,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
 use crate::lang::msg;
+use crate::library::{check_allowed, Action};
 
 // ─── Modèles ────────────────────────────────────────────────────────────────
 
@@ -159,9 +160,6 @@ pub struct AppState {
     pub bibles: Mutex<std::collections::HashMap<String, Bible>>,
     /// Cache du recueil de chants.
     pub songs: Mutex<Option<Vec<Song>>>,
-    /// Dernier état projeté depuis le lancement. Le fichier peut en différer :
-    /// voir `projection_state_to_save`.
-    pub projection: Mutex<Option<serde_json::Value>>,
     /// Sérialise les écritures de `settings.json` (plusieurs fenêtres).
     pub settings: Mutex<()>,
 }
@@ -535,7 +533,9 @@ fn load_bible_in(dir: &Path, state: &AppState, bible_code: &str) -> Result<Bible
     // Privilégie le nom canonique, mais accepte aussi les fichiers plus anciens
     // ou déposés directement par l'utilisateur sous un autre nom. Le code
     // interne de la Bible reste la source de vérité.
-    let bible = read_bible_by_code(dir, bible_code)?;
+    let path = find_bible_path(dir, bible_code)
+        .ok_or_else(|| format!("Bible « {bible_code} » introuvable"))?;
+    let bible = read_bible_file(&path).map_err(|e| format!("Parse {bible_code} : {e}"))?;
     state
         .bibles
         .lock()
@@ -544,37 +544,24 @@ fn load_bible_in(dir: &Path, state: &AppState, bible_code: &str) -> Result<Bible
     Ok(bible)
 }
 
-fn read_bible_by_code(dir: &Path, bible_code: &str) -> Result<Bible, String> {
-    let path = find_bible_path(dir, bible_code)
-        .ok_or_else(|| format!("Bible « {bible_code} » introuvable"))?;
-    read_bible_file(&path).map_err(|e| format!("Parse {bible_code} : {e}"))
-}
-
-/// Vrai si ce fichier du dossier `bibles/` est une Bible sous licence, d'après
-/// son nom.
-fn is_licensed_path(path: &Path) -> bool {
-    path.file_name()
-        .and_then(|name| name.to_str())
-        .is_some_and(crate::licensed::is_licensed_file)
+fn path_name(path: &Path) -> &str {
+    path.file_name().and_then(|name| name.to_str()).unwrap_or_default()
 }
 
 /// Lit une Bible installée : JSON en clair, ou Bible sous licence déchiffrée en
 /// mémoire.
 fn read_bible_file(path: &Path) -> Result<Bible, String> {
-    if is_licensed_path(path) {
+    if crate::licensed::is_licensed_file(path_name(path)) {
         return crate::licensed::read(path);
     }
     let bytes = fs::read(path).map_err(|e| msg!("Lecture : {e}", "Read error: {e}"))?;
     serde_json::from_slice(&bytes).map_err(|e| msg!("Bible invalide : {e}", "Invalid Bible: {e}"))
 }
 
-/// Vrai si le code désigne une Bible sous licence installée et lisible par ce
-/// build. Codes comparés par nom de fichier (`BDS` et `bds` sont équivalents).
-fn is_licensed_bible_in(dir: &Path, bible_code: &str) -> bool {
-    crate::licensed::read(&dir.join(crate::licensed::file_name(bible_code))).is_ok()
-}
-
 // ─── Gestion des contenus (ajout / suppression depuis la modale) ─────────────
+
+/// Fichiers du dossier `bibles/` : JSON en clair, ou Bible sous licence chiffrée.
+const BIBLE_EXTS: &[&str] = &[".json", crate::licensed::EXTENSION];
 
 /// Type de contenu géré par la modale Paramètres → (sous-dossier, extensions
 /// autorisées). `songbooks` et `bibles` sont des JSON, sauf les Bibles sous
@@ -583,7 +570,7 @@ fn is_licensed_bible_in(dir: &Path, bible_code: &str) -> bool {
 fn content_kind(kind: &str) -> Option<(&'static str, &'static [&'static str])> {
     match kind {
         "songbooks" => Some(("songbooks", &[".json"])),
-        "bibles" => Some(("bibles", &[".json", crate::licensed::EXTENSION])),
+        "bibles" => Some(("bibles", BIBLE_EXTS)),
         "pdf" => Some(("pdf", &[".pdf"])),
         "images" => Some(("images", &[".jpg", ".jpeg", ".png", ".webp"])),
         _ => None,
@@ -670,18 +657,17 @@ fn bible_export_bytes(bytes: &[u8]) -> Result<Vec<u8>, String> {
     with_format_header(BIBLE_FORMAT, &bible)
 }
 
-/// Refuse l'export d'une Bible sous licence, désignée par son fichier ou par son
-/// code (`BDS`, `bible-bds`, `bible-bds.json`). Un JSON de même code, ajouté par
-/// l'utilisateur, reste exportable : ce n'est pas le texte sous licence.
-fn check_exportable(dir: &Path, name: &str) -> Result<(), String> {
-    let stem = name.strip_suffix(".json").unwrap_or(name);
-    let code = stem.strip_prefix("bible-").unwrap_or(stem);
-    if crate::licensed::is_licensed_file(name)
-        || (!dir.join(name).is_file() && is_licensed_bible_in(dir, code))
-    {
-        return Err(msg!("Cette Bible est sous licence : son texte ne peut pas être exporté.", "This Bible is licensed: its text cannot be exported."));
+/// JSON de la Bible à exporter, désignée par son fichier ou par son code.
+fn read_exportable_bible(dir: &Path, filename: &str) -> Result<Vec<u8>, String> {
+    let name = sanitize_filename(filename).ok_or_else(|| msg!("Nom de fichier invalide", "Invalid file name"))?;
+    let mut path = dir.join(&name);
+    if !path.is_file() {
+        let stem = name.strip_suffix(".json").unwrap_or(&name);
+        path = bible_with_code(dir, stem.strip_prefix("bible-").unwrap_or(stem), None)
+            .ok_or_else(|| msg!("Fichier introuvable", "File not found"))?;
     }
-    Ok(())
+    check_allowed(path_name(&path), Action::Export)?;
+    fs::read(&path).map_err(|e| msg!("Lecture : {e}", "Read error: {e}"))
 }
 
 /// Exporte un recueil ou une Bible installés (nom de fichier du dossier) au
@@ -692,17 +678,15 @@ pub fn export_content(app: &AppHandle, kind: &str, filename: &str, dest: &str) -
 }
 
 fn export_content_in(dir: &Path, kind: &str, filename: &str, dest: &str) -> Result<(), String> {
-    let name = sanitize_filename(filename).ok_or_else(|| msg!("Nom de fichier invalide", "Invalid file name"))?;
-    if kind == "bibles" {
-        check_exportable(dir, &name)?;
-    }
-    if !name.to_lowercase().ends_with(".json") {
-        return Err(msg!("Nom de fichier invalide", "Invalid file name"));
-    }
-    let bytes = fs::read(dir.join(&name)).map_err(|e| msg!("Lecture : {e}", "Read error: {e}"))?;
     let out = match kind {
-        "songbooks" => songbook_export_bytes(&bytes)?,
-        "bibles" => bible_export_bytes(&bytes)?,
+        "songbooks" => {
+            let name = sanitize_filename(filename)
+                .filter(|name| name.to_lowercase().ends_with(".json"))
+                .ok_or_else(|| msg!("Nom de fichier invalide", "Invalid file name"))?;
+            let bytes = fs::read(dir.join(name)).map_err(|e| msg!("Lecture : {e}", "Read error: {e}"))?;
+            songbook_export_bytes(&bytes)?
+        }
+        "bibles" => bible_export_bytes(&read_exportable_bible(dir, filename)?)?,
         _ => return Err(msg!("Type de contenu invalide", "Invalid content type")),
     };
     fs::write(dest, out).map_err(|e| msg!("Écriture : {e}", "Write error: {e}"))
@@ -772,8 +756,6 @@ pub struct ContentEntry {
     pub installed_at: Option<String>,
     /// Faux si l'utilisateur a masqué ce contenu officiel.
     pub visible: bool,
-    /// Bible sous licence (fichier chiffré) : toujours `official`.
-    pub licensed: bool,
 }
 
 /// Liste les contenus d'un type donné pour la modale (triés par libellé).
@@ -824,20 +806,19 @@ fn list_content_in(
                     None if book.is_some() => backfill_added_at(&path),
                     None => None,
                 };
-                out.push(ContentEntry { filename: name, label, code, added_at, official, installed_at, visible, licensed: false });
+                out.push(ContentEntry { filename: name, label, code, added_at, official, installed_at, visible });
                 continue;
             }
-            let licensed = kind == "bibles" && crate::licensed::is_licensed_file(&name);
             let (label, code) = match kind {
                 "bibles" => match bible_content_name(&entry.path()) {
                     Some(bible) => (bible.name, Some(bible.code)),
                     // Sans la bonne clé, une Bible sous licence n'apparaît pas.
-                    None if licensed => continue,
+                    None if crate::licensed::is_licensed_file(&name) => continue,
                     None => (name.strip_suffix(".json").unwrap_or(&name).to_string(), None),
                 },
                 _ => (name.clone(), None),
             };
-            out.push(ContentEntry { filename: name, label, code, added_at: None, official, installed_at, visible, licensed });
+            out.push(ContentEntry { filename: name, label, code, added_at: None, official, installed_at, visible });
         }
     }
     out.sort_by(|a, b| a.label.to_lowercase().cmp(&b.label.to_lowercase()));
@@ -895,44 +876,45 @@ fn bible_code(path: &Path) -> Option<String> {
     Some(bible.bible_code).filter(|s| !s.is_empty())
 }
 
-/// Liste tous les fichiers bibliques d'un dossier, triés par nom, Bibles sous
-/// licence en tête : elles l'emportent sur un JSON de même code. Le nom d'un JSON
-/// n'est pas une contrainte : les fichiers historiques `DRB.json`/`LSG.json` et
-/// ceux déposés directement par l'utilisateur doivent être utilisables au même
-/// titre que les noms canoniques `bible-*.json`.
+/// Liste tous les fichiers bibliques d'un dossier. Priorité entre deux Bibles de
+/// même code, réglée ici et nulle part ailleurs : celle fournie avec Verso
+/// d'abord, puis l'ordre des noms. Le fichier de l'utilisateur reste en place et
+/// dans les Réglages. Le nom d'un JSON n'est pas une contrainte : les fichiers
+/// historiques `DRB.json`/`LSG.json` et ceux déposés directement par
+/// l'utilisateur doivent être utilisables au même titre que les noms canoniques
+/// `bible-*.json`.
 fn bible_files(dir: &Path) -> Vec<PathBuf> {
     let mut files: Vec<PathBuf> = fs::read_dir(dir)
         .map(|it| {
             it.flatten()
                 .map(|entry| entry.path())
                 .filter(|path| {
-                    path.file_name()
-                        .and_then(|name| name.to_str())
-                        .map(|name| {
-                            !is_hidden(name)
-                                && (name.to_lowercase().ends_with(".json")
-                                    || crate::licensed::is_licensed_file(name))
-                        })
-                        .unwrap_or(false)
+                    let name = path_name(path).to_lowercase();
+                    !is_hidden(&name) && BIBLE_EXTS.iter().any(|ext| name.ends_with(ext))
                 })
                 .collect()
         })
         .unwrap_or_default();
-    files.sort_by_key(|path| (!is_licensed_path(path), path.clone()));
+    files.sort_by_key(|path| (!crate::library::is_official(path_name(path)), path.clone()));
     files
 }
 
+/// Fichier de la Bible de code `code`. Les noms canoniques sont essayés d'abord,
+/// pour ne pas lire toutes les Bibles.
 fn find_bible_path(dir: &Path, code: &str) -> Option<PathBuf> {
-    for name in [crate::licensed::file_name(code), format!("bible-{}.json", bible_slug(code))] {
-        let canonical = dir.join(name);
-        if bible_code(&canonical).as_deref() == Some(code) {
-            return Some(canonical);
-        }
-    }
+    let canonical = format!("bible-{}", bible_slug(code));
+    let mut files = bible_files(dir);
+    files.sort_by_key(|path| !path.file_stem().is_some_and(|stem| stem.eq_ignore_ascii_case(&canonical)));
+    files.into_iter().find(|path| bible_code(path).as_deref() == Some(code))
+}
 
+/// Bible qui a déjà pris ce code, autre que `current`. Deux codes qui donnent le
+/// même nom de fichier (`BDS`, `bds`, `B.D.S`) n'en font qu'un.
+fn bible_with_code(dir: &Path, code: &str, current: Option<&Path>) -> Option<PathBuf> {
     bible_files(dir)
         .into_iter()
-        .find(|path| bible_code(path).as_deref() == Some(code))
+        .filter(|path| Some(path.as_path()) != current)
+        .find(|path| bible_code(path).is_some_and(|c| bible_slug(&c) == bible_slug(code)))
 }
 
 /// Code interne d'un recueil (`songbook_code` du wrapper, ou du premier chant).
@@ -950,8 +932,6 @@ fn songbook_code(path: &Path) -> Option<String> {
 pub struct ContentName {
     pub code: String,
     pub name: String,
-    /// Bible sous licence (fichier chiffré).
-    pub licensed: bool,
 }
 
 /// Code et nom d'une bible lus en une seule passe. Les fichiers bibliques sont
@@ -967,14 +947,14 @@ fn bible_content_name(path: &Path) -> Option<ContentName> {
         .bible_name
         .filter(|name| !name.is_empty())
         .unwrap_or_else(|| code.clone());
-    Some(ContentName { code, name, licensed: is_licensed_path(path) })
+    Some(ContentName { code, name })
 }
 
 /// Code et nom d'un recueil, `None` s'il est illisible ou sans code.
 fn songbook_content_name(path: &Path) -> Option<ContentName> {
     let code = songbook_code(path)?;
     let name = songbook_label(path).unwrap_or_else(|| code.clone());
-    Some(ContentName { code, name, licensed: false })
+    Some(ContentName { code, name })
 }
 
 /// Recueils présents : `{ code, nom lisible }`, triés par nom.
@@ -1006,20 +986,14 @@ pub fn list_bibles_named(app: &AppHandle) -> Vec<ContentName> {
     // Masquage par code : un ancien fichier du même code (`LSG.json`) ne doit
     // pas faire réapparaître la traduction masquée.
     let hidden = crate::library::hidden_files(app);
-    retain_visible(&mut out, &hidden);
+    out.retain(|b| !is_code_hidden(&b.code, &hidden));
     out.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
     out
 }
 
-fn retain_visible(bibles: &mut Vec<ContentName>, hidden: &BTreeSet<String>) {
-    bibles.retain(|b| {
-        let file = if b.licensed {
-            crate::licensed::file_name(&b.code)
-        } else {
-            format!("bible-{}.json", bible_slug(&b.code))
-        };
-        !hidden.contains(&file)
-    });
+fn is_code_hidden(code: &str, hidden: &BTreeSet<String>) -> bool {
+    let canonical = format!("bible-{}", bible_slug(code));
+    BIBLE_EXTS.iter().any(|ext| hidden.contains(&format!("{canonical}{ext}")))
 }
 
 fn bible_files_named(dir: &Path) -> Vec<ContentName> {
@@ -1113,7 +1087,7 @@ pub fn import_content(
 }
 
 /// Installe la Bible au format Verso `bytes` dans `dir` (voir `import_content`).
-/// Refuse le code d'une Bible fournie avec Verso, sous licence ou non.
+/// Un code déjà pris désigne la Bible à remplacer, si l'utilisateur en a le droit.
 fn import_bible_into(dir: &Path, bytes: &[u8], replace: bool) -> Result<Option<ContentName>, String> {
     check_format(bytes, BIBLE_FORMAT)?;
     // Nom canonique d'après le code de Bible contenu dans le fichier ; le parse
@@ -1121,12 +1095,11 @@ fn import_bible_into(dir: &Path, bytes: &[u8], replace: bool) -> Result<Option<C
     // réécrite d'après sa structure, ce qui retire l'en-tête.
     let bible: Bible =
         serde_json::from_slice(bytes).map_err(|e| msg!("Bible invalide : {e}", "Invalid Bible: {e}"))?;
-    let fname = format!("bible-{}.json", bible_slug(&bible.bible_code));
-    if crate::library::is_official(&fname) || is_licensed_bible_in(dir, &bible.bible_code) {
-        return Err(crate::library::read_only_error());
-    }
+    let dest = bible_with_code(dir, &bible.bible_code, None)
+        .unwrap_or_else(|| dir.join(format!("bible-{}.json", bible_slug(&bible.bible_code))));
+    check_allowed(path_name(&dest), Action::Change)?;
     let json = serde_json::to_vec(&bible).map_err(|e| msg!("Sérialisation : {e}", "Serialization error: {e}"))?;
-    write_unless_taken(&dir.join(fname), &json, replace, &bible.bible_code, bible_content_name)
+    write_unless_taken(&dest, &json, replace, &bible.bible_code, bible_content_name)
 }
 
 /// Écrit `json` dans `dest`, sauf si le fichier existe et que `replace` est
@@ -1143,7 +1116,6 @@ fn write_unless_taken(
         return Ok(Some(read_name(dest).unwrap_or_else(|| ContentName {
             code: code.to_string(),
             name: code.to_string(),
-            licensed: false,
         })));
     }
     write_atomic(dest, json)?;
@@ -1208,7 +1180,6 @@ pub fn import_zefania(
     name: &str,
     code: &str,
 ) -> Result<(), String> {
-    crate::library::check_writable(app, &format!("bible-{}.json", bible_slug(code)))?;
     import_zefania_into(&bibles_dir(app), source, name, code)?;
     invalidate_caches(state, "bibles");
     Ok(())
@@ -1223,19 +1194,14 @@ fn import_zefania_into(dir: &Path, source: &str, name: &str, code: &str) -> Resu
     if !is_valid_code(code) {
         return Err(msg!("Le code doit contenir au moins une lettre ou un chiffre sans accent.", "The code must contain at least one unaccented letter or digit."));
     }
-    for bible in bible_files_named(dir) {
-        if bible.code.eq_ignore_ascii_case(code) {
-            return Err(msg!("Une Bible porte déjà le code {code}.", "A Bible already uses the code {code}."));
-        }
-        if bible.name.to_lowercase() == name.to_lowercase() {
-            return Err(msg!("Une Bible porte déjà le nom « {name} ».", "A Bible is already named “{name}”."));
-        }
-    }
-    // Codes comparés aussi par nom de fichier : « B.D.S » désigne `bible-bds`.
-    if is_licensed_bible_in(dir, code) {
+    if bible_with_code(dir, code, None).is_some() {
         return Err(msg!("Une Bible porte déjà le code {code}.", "A Bible already uses the code {code}."));
     }
+    if bible_files_named(dir).iter().any(|b| b.name.to_lowercase() == name.to_lowercase()) {
+        return Err(msg!("Une Bible porte déjà le nom « {name} ».", "A Bible is already named “{name}”."));
+    }
     let path = dir.join(format!("bible-{}.json", bible_slug(code)));
+    check_allowed(path_name(&path), Action::Change)?;
     if path.exists() {
         return Err(msg!("Le fichier {} existe déjà.", "The file {} already exists.", path.display()));
     }
@@ -1341,12 +1307,7 @@ pub fn export_zefania(app: &AppHandle, filename: &str, dest: &str) -> Result<(),
 }
 
 fn export_zefania_in(dir: &Path, filename: &str, dest: &str) -> Result<(), String> {
-    let fname = sanitize_filename(filename).ok_or_else(|| msg!("Nom de fichier invalide", "Invalid file name"))?;
-    check_exportable(dir, &fname)?;
-    if !fname.starts_with("bible-") || !fname.ends_with(".json") {
-        return Err(msg!("Ce n'est pas une Bible.", "This is not a Bible."));
-    }
-    let bytes = fs::read(dir.join(&fname)).map_err(|e| msg!("Lecture : {e}", "Read error: {e}"))?;
+    let bytes = read_exportable_bible(dir, filename)?;
     let bible: Bible = serde_json::from_slice(&bytes).map_err(|e| msg!("Bible invalide : {e}", "Invalid Bible: {e}"))?;
     fs::write(dest, crate::zefania::to_xml(&bible)).map_err(|e| msg!("Écriture : {e}", "Write error: {e}"))
 }
@@ -1367,7 +1328,7 @@ pub fn rename_content(
         return Err(msg!("Type de contenu invalide", "Invalid content type"));
     }
     let file = sanitize_filename(filename).ok_or_else(|| msg!("Nom de fichier invalide", "Invalid file name"))?;
-    crate::library::check_deletable(&file)?;
+    check_allowed(&file, Action::Change)?;
     let renamed = rename_content_in(&content_dir(app, kind), kind, &file, name, code)?;
     invalidate_caches(state, kind);
     Ok(renamed)
@@ -1418,8 +1379,11 @@ fn rename_content_in(dir: &Path, kind: &str, file: &str, name: &str, code: &str)
     } else {
         bible_files(dir).iter().filter(|p| **p != path).filter_map(|p| bible_content_name(p)).collect()
     };
-    let taken = others.iter().any(|c| c.code.eq_ignore_ascii_case(code))
-        || (!songbooks && is_licensed_bible_in(dir, code));
+    let taken = if songbooks {
+        others.iter().any(|c| c.code.eq_ignore_ascii_case(code))
+    } else {
+        bible_with_code(dir, code, Some(&path)).is_some()
+    };
     if code != old_code && taken {
         return Err(if songbooks {
             msg!("Un recueil porte déjà le code {code}.", "A songbook already uses the code {code}.")
@@ -1445,7 +1409,7 @@ fn rename_content_in(dir: &Path, kind: &str, file: &str, name: &str, code: &str)
         write_atomic(&path, &json)?;
         return Ok(file.to_string());
     }
-    crate::library::check_deletable(&target)?;
+    check_allowed(&target, Action::Change)?;
     let dest = dir.join(&target);
     if dest.exists() {
         return Err(msg!("Le fichier {} existe déjà.", "The file {} already exists.", dest.display()));
@@ -1470,7 +1434,7 @@ pub fn delete_content(
     let (sub, _) = content_kind(kind).ok_or_else(|| msg!("Type de contenu invalide", "Invalid content type"))?;
     let name = sanitize_filename(filename).ok_or_else(|| msg!("Nom de fichier invalide", "Invalid file name"))?;
     if matches!(kind, "songbooks" | "bibles") {
-        crate::library::check_deletable(&name)?;
+        check_allowed(&name, Action::Change)?;
     }
     let path = content_dir(app, sub).join(&name);
     if !path.exists() {
@@ -1491,10 +1455,7 @@ pub fn delete_content(
 
 // ─── État de projection ─────────────────────────────────────────────────────
 
-pub fn read_projection_state(app: &AppHandle, state: &AppState) -> serde_json::Value {
-    if let Some(current) = state.projection.lock().unwrap().as_ref() {
-        return current.clone();
-    }
+pub fn read_projection_state(app: &AppHandle) -> serde_json::Value {
     let path = projection_state_path(app);
     fs::read(&path)
         .ok()
@@ -1502,29 +1463,10 @@ pub fn read_projection_state(app: &AppHandle, state: &AppState) -> serde_json::V
         .unwrap_or(serde_json::Value::Null)
 }
 
-pub fn write_projection_state(
-    app: &AppHandle,
-    state: &AppState,
-    payload: &serde_json::Value,
-) -> Result<(), String> {
-    *state.projection.lock().unwrap() = Some(payload.clone());
+pub fn write_projection_state(app: &AppHandle, state: &serde_json::Value) -> Result<(), String> {
     let path = projection_state_path(app);
-    let json = serde_json::to_vec(&projection_state_to_save(&bibles_dir(app), payload))
-        .map_err(|e| format!("Sérialisation état : {e}"))?;
+    let json = serde_json::to_vec(state).map_err(|e| format!("Sérialisation état : {e}"))?;
     write_atomic(&path, &json)
-}
-
-/// État à écrire sur le disque : le texte d'une Bible sous licence n'y va jamais
-/// en clair, l'écran est donc vide au lancement suivant. `previous` est l'état
-/// masqué par l'opérateur. Seule la présence du fichier chiffré est vérifiée, car
-/// le déchiffrer à chaque verset ralentirait la projection.
-fn projection_state_to_save(bibles_dir: &Path, payload: &serde_json::Value) -> serde_json::Value {
-    let licensed = [Some(payload), payload.get("previous")].into_iter().flatten().any(|shown| {
-        shown["bibleCode"]
-            .as_str()
-            .is_some_and(|code| bibles_dir.join(crate::licensed::file_name(code)).exists())
-    });
-    if licensed { serde_json::json!({ "type": "blank" }) } else { payload.clone() }
 }
 
 // ─── Réglages ───────────────────────────────────────────────────────────────
@@ -1611,7 +1553,7 @@ mod tests {
         bible_content_name, bible_export_bytes, bible_files_named, check_format, find_bible_path,
         export_content_in, export_zefania_in, import_bible_into, import_zefania_into, merge_settings_file, parse_songbook, read_settings_file, read_songbook_files, rename_content_in,
         songbook_code, songbook_content_name, songbook_export_bytes, write_songbook, write_unless_taken, zefania_candidate, Bible,
-        content_kind, is_licensed_bible_in, list_content_in, check_official_file, invalidate_caches, load_bible_in, projection_state_to_save, write_atomic, AppState, read_bible_by_code, retain_visible, ContentEntry,
+        content_kind, bible_with_code, is_code_hidden, list_content_in, check_official_file, invalidate_caches, load_bible_in, write_atomic, AppState, ContentEntry,
         BIBLE_FORMAT, SONGBOOK_FORMAT,
     };
 
@@ -1889,20 +1831,17 @@ mod tests {
         assert_eq!(path, dir.join("bible-fac.vblic"));
         fs::write(dir.join("bible-lsg.json"), r#"{"bible_code":"LSG","books":[]}"#).unwrap();
 
-        let listed: Vec<_> = bible_files_named(&dir).into_iter().map(|b| (b.code, b.name, b.licensed)).collect();
-        assert_eq!(listed, [("FAC".into(), "Bible factice".into(), true), ("LSG".into(), "LSG".into(), false)]);
+        let listed: Vec<_> = bible_files_named(&dir).into_iter().map(|b| (b.code, b.name)).collect();
+        assert_eq!(listed, [("FAC".into(), "Bible factice".into()), ("LSG".into(), "LSG".into())]);
 
         let entries = list_bibles_in(&dir, &BTreeSet::new());
         let entry = entries.iter().find(|e| e.filename == "bible-fac.vblic").unwrap();
-        assert!(entry.licensed && entry.official && entry.visible);
+        assert!(entry.official && entry.visible);
         assert_eq!((entry.label.as_str(), entry.code.as_deref()), ("Bible factice", Some("FAC")));
-        assert!(!entries.iter().find(|e| e.filename == "bible-lsg.json").unwrap().licensed);
 
-        let bible = read_bible_by_code(&dir, "FAC").unwrap();
+        let bible = load_bible_in(&dir, &AppState::default(), "FAC").unwrap();
         assert_eq!(bible.books[0].chapters[0][1], "Deuxième verset inventé.");
         assert_eq!(bible.bible_copyright.as_deref(), Some("Texte factice de démonstration"));
-        assert!(is_licensed_bible_in(&dir, "FAC") && is_licensed_bible_in(&dir, "fac"));
-        assert!(!is_licensed_bible_in(&dir, "LSG"));
 
         let mut files: Vec<_> = fs::read_dir(&dir).unwrap().flatten().map(|e| e.path()).collect();
         files.sort();
@@ -1920,33 +1859,62 @@ mod tests {
             test_key::set(key);
             assert!(bible_files_named(&dir).is_empty());
             assert!(list_bibles_in(&dir, &BTreeSet::new()).is_empty());
-            assert!(read_bible_by_code(&dir, "FAC").is_err());
-            assert!(!is_licensed_bible_in(&dir, "FAC"));
+            assert!(load_bible_in(&dir, &AppState::default(), "FAC").is_err());
+            assert!(bible_with_code(&dir, "FAC", None).is_none());
         }
         fs::remove_dir_all(dir).unwrap();
     }
 
-    /// Le fichier chiffré l'emporte sur un JSON de même code, et un fichier
-    /// renommé est ignoré.
+    /// Une Église a sa propre Bible FAC avant que Verso ne la fournisse : celle de
+    /// Verso l'emporte, le fichier personnel reste intact, dans les Réglages.
     #[test]
-    fn licensed_bible_wins_over_a_json_and_keeps_its_name() {
+    fn provided_bible_wins_over_a_personal_one_of_the_same_code() {
         test_key::set(Some(licensed::KEY));
         let dir = test_dir("licensed-duplicate");
+        let own = dir.join("bible-fac.json");
+        let personal = r#"{"bible_code":"FAC","bible_name":"La nôtre","books":[]}"#;
+        fs::write(&own, personal).unwrap();
+        assert_eq!(find_bible_path(&dir, "FAC"), Some(own.clone()));
+
         let path = licensed::install(&dir, licensed::FIXTURE);
-        fs::write(dir.join("bible-fac.json"), r#"{"bible_code":"FAC","bible_name":"Autre","books":[]}"#).unwrap();
+        assert_eq!(find_bible_path(&dir, "FAC"), Some(path.clone()));
+        assert_eq!(bible_with_code(&dir, "FAC", None), Some(path.clone()));
+        let listed: Vec<_> = bible_files_named(&dir).into_iter().map(|b| b.name).collect();
+        assert_eq!(listed, ["Bible factice"]);
+        assert_eq!(fs::read_to_string(&own).unwrap(), personal);
 
-        let mut listed = bible_files_named(&dir);
-        assert_eq!((listed.len(), listed[0].name.as_str(), listed[0].licensed), (1, "Bible factice", true));
-        assert_eq!(read_bible_by_code(&dir, "FAC").unwrap().books.len(), 1);
-        retain_visible(&mut listed, &BTreeSet::from(["bible-fac.vblic".to_string()]));
-        assert!(listed.is_empty(), "masquée par son propre nom de fichier");
+        // Les Réglages montrent les deux ; seule la personnelle peut être changée.
+        let entries = list_bibles_in(&dir, &BTreeSet::new());
+        let official: Vec<_> = entries.iter().map(|e| (e.label.as_str(), e.official)).collect();
+        assert_eq!(official, [("Bible factice", true), ("La nôtre", false)]);
 
-        fs::remove_file(dir.join("bible-fac.json")).unwrap();
+        // Masquer celle de Verso ne fait pas réapparaître la personnelle, mais lui
+        // donner un autre code la rend utilisable.
+        let hidden = BTreeSet::from(["bible-fac.vblic".to_string()]);
+        assert!(is_code_hidden("FAC", &hidden) && !is_code_hidden("LSG", &hidden));
+        assert_eq!(rename_content_in(&dir, "bibles", "bible-fac.json", "La nôtre", "NOUS").unwrap(), "bible-nous.json");
+        assert_eq!(bible_files_named(&dir).len(), 2);
+
+        // Même règle pour une Bible fournie en clair, face à un ancien fichier.
+        for (file, name) in [("LSG.json", "Ancienne"), ("bible-lsg.json", "Fournie")] {
+            fs::write(dir.join(file), format!(r#"{{"bible_code":"LSG","bible_name":"{name}","books":[]}}"#)).unwrap();
+        }
+        let listed = bible_files_named(&dir);
+        assert_eq!(listed.iter().find(|b| b.code == "LSG").unwrap().name, "Fournie");
+
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// Un fichier chiffré renommé est ignoré, même sous un nom de JSON.
+    #[test]
+    fn renamed_licensed_file_is_ignored() {
+        test_key::set(Some(licensed::KEY));
+        let dir = test_dir("licensed-renamed");
+        let path = licensed::install(&dir, licensed::FIXTURE);
         fs::rename(&path, dir.join("bible-autre.vblic")).unwrap();
         assert!(bible_files_named(&dir).is_empty());
         fs::rename(dir.join("bible-autre.vblic"), dir.join("bible-fac.json")).unwrap();
         assert!(bible_files_named(&dir).is_empty());
-
         fs::remove_dir_all(dir).unwrap();
     }
 
@@ -2037,7 +2005,7 @@ mod tests {
         for code in ["FAC", "fac", "F.A.C"] {
             for replace in [false, true] {
                 let err = import_bible_into(&dir, vbible(code).as_bytes(), replace).unwrap_err();
-                assert_eq!(err, crate::library::read_only_error(), "{code}");
+                assert!(err.contains("included with Verso"), "{code}: {err}");
             }
             assert!(import_zefania_into(&dir, xml, "Autre", code).unwrap_err().contains("already uses"), "{code}");
             let err = rename_content_in(&dir, "bibles", "bible-mar.json", "Martin", code).unwrap_err();
@@ -2052,24 +2020,16 @@ mod tests {
         assert!(import_bible_into(&dir, vbible("ZZ").as_bytes(), false).unwrap().is_none());
         assert!(dir.join("bible-zz.json").exists());
 
+        // Un code pris par une Bible personnelle désigne le fichier à remplacer,
+        // même sous un nom historique, après confirmation.
+        fs::rename(dir.join("bible-zz.json"), dir.join("ZZ.json")).unwrap();
+        assert_eq!(import_bible_into(&dir, vbible("zz").as_bytes(), false).unwrap().unwrap().code, "ZZ");
+        assert!(import_bible_into(&dir, vbible("zz").as_bytes(), true).unwrap().is_none());
+        assert_eq!(bible_with_code(&dir, "ZZ", None), Some(dir.join("ZZ.json")));
+        assert!(!dir.join("bible-zz.json").exists());
+
         fs::remove_dir_all(dir).unwrap();
         fs::remove_dir_all(src).unwrap();
-    }
-
-    #[test]
-    fn projected_licensed_text_is_not_saved() {
-        let dir = test_dir("licensed-projection");
-        licensed::install(&dir, licensed::FIXTURE);
-        let verse = |code: &str| serde_json::json!({ "type": "bible", "bibleCode": code, "text": "Un verset" });
-        let hidden = |code: &str| serde_json::json!({ "type": "blank", "previous": verse(code) });
-        let blank = serde_json::json!({ "type": "blank" });
-
-        assert_eq!(projection_state_to_save(&dir, &verse("FAC")), blank);
-        assert_eq!(projection_state_to_save(&dir, &hidden("FAC")), blank);
-        for free in [verse("LSG"), hidden("LSG"), serde_json::json!({ "type": "image", "filename": "a.png" })] {
-            assert_eq!(projection_state_to_save(&dir, &free), free);
-        }
-        fs::remove_dir_all(dir).unwrap();
     }
 
     fn list_bibles_in(dir: &Path, hidden: &BTreeSet<String>) -> Vec<ContentEntry> {

@@ -9,7 +9,7 @@
   ];
   const bibles = [
     { filename: 'bible-lsg.json', label: 'Louis Segond 1910', code: 'LSG', official: true, visible: true, installed_at: '2026-12-14T08:12:00Z' },
-    { filename: 'bible-fac.vblic', label: 'Bible factice', code: 'FAC', official: true, licensed: true, visible: true, installed_at: '2026-12-14T08:12:00Z' },
+    { filename: 'bible-fac.vblic', label: 'Bible factice', code: 'FAC', official: true, visible: true, installed_at: '2026-12-14T08:12:00Z' },
     { filename: 'bible-mar.json', label: 'Martin', code: 'MAR' },
   ];
   // PDF et images de l'utilisateur, assez nombreux pour défiler avec `?many`.
@@ -52,7 +52,7 @@
       [...books, ...bibles].find(c => c.filename === filename).visible = visible;
       return null;
     },
-    list_bibles: () => bibles.filter(b => b.visible !== false).map(b => ({ code: b.code, name: b.label, licensed: !!b.licensed })),
+    list_bibles: () => bibles.filter(b => b.visible !== false).map(b => ({ code: b.code, name: b.label })),
     async zefania_candidate({ source }) {
       await wait(200);
       if (window.__fixtureFail.zefania) throw "Ce fichier n'est pas une Bible au format Zefania XML (élément racine <song>).";
