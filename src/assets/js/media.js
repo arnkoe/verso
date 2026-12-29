@@ -16,19 +16,25 @@ async function loadMediaList(kind) {
   renderMediaList(kind);
 }
 
-// Affiche les fichiers dont le nom contient la saisie (sans tenir compte de la
-// casse), et marque celui qui est ouvert.
+// Même recherche tolérante que pour les chants. macOS donne aussi des noms dont les
+// accents sont séparés des lettres.
+function mediaMatches(filename, query) {
+  const needle = searchKey(query);
+  return !query || (needle !== '' && searchKey(filename).includes(needle));
+}
+
+// Affiche les fichiers dont le nom contient la saisie, et marque celui qui est ouvert.
 function renderMediaList(kind) {
   const { files, empty, action } = MEDIA[kind];
-  const needle = document.getElementById(TABS[kind].input).value.trim().toLowerCase();
+  const query = document.getElementById(TABS[kind].input).value.trim();
   const open = TABS[kind].content()?.filename;
   document.getElementById(TABS[kind].list).innerHTML = files
-    .filter(f => f.filename.toLowerCase().includes(needle))
+    .filter(f => mediaMatches(f.filename, query))
     .map(f => `
     <div class="content-item${f.filename === open ? ' active' : ''}" data-action="${action}" data-arg="${esc(f.filename)}">
       <span class="item-title">${esc(f.filename)}</span>
     </div>
-  `).join('') || searchPrompt(empty);
+  `).join('') || searchPrompt(files.length ? 'list.noResult' : empty);
 }
 
 for (const kind of Object.keys(MEDIA)) {
@@ -214,7 +220,7 @@ async function importMedia(paths) {
 
   // Un filtre de recherche qui masquerait le fichier ajouté est effacé.
   const input = document.getElementById(TABS[first.kind].input);
-  if (!first.filename.toLowerCase().includes(input.value.trim().toLowerCase())) input.value = '';
+  if (!mediaMatches(first.filename, input.value.trim())) input.value = '';
   await switchSideTab(first.kind);
   if (!MEDIA[first.kind].files.some(f => f.filename === first.filename)) return;
   if (first.kind === 'pdf') selectPdf(first.filename);
