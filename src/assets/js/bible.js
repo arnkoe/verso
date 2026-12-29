@@ -266,7 +266,9 @@ async function selectBibleCode(btn, code) {
   setBibleSegIndex(bibleTranslationsList.findIndex(x => x.code === code));
   state.bibleCode = code;
   _saveDefaultBible(code);
-  await loadBibleBooks(code);
+  // Une traduction illisible est signalée dans la liste par la lecture du chapitre.
+  await loadBibleBooks(code).catch(() => {});
+  if (code !== state.bibleCode) return;
   refreshBibleList();
 
   // Aucun chapitre affiché : rien à recharger.
@@ -284,6 +286,7 @@ async function selectBibleCode(btn, code) {
 async function fetchBibleChapter({ book, chapter, rank, total }, { show = true, reproject = false } = {}) {
   const seq = ++bibleReqSeq;
   const code = state.bibleCode;
+  const q = bibleQuery();
   let ref, data;
   try {
     const books = await loadBibleBooks(code);
@@ -291,7 +294,8 @@ async function fetchBibleChapter({ book, chapter, rank, total }, { show = true, 
     ref = { book: name, chapter, rank: books.indexOf(name), total: books.length };
     data = await apiBibleChapter(code, name, chapter);
   } catch (err) {
-    if (seq !== bibleReqSeq) return;
+    // La liste répond déjà à une autre saisie.
+    if (seq !== bibleReqSeq || q !== bibleQuery()) return;
     document.getElementById('bibleList').innerHTML = `<div class="search-empty search-prompt">${esc(String(err))}</div>`;
     return;
   }

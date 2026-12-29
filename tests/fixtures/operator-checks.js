@@ -500,6 +500,15 @@ check('Bible : traduction illisible', async o => {
   same(o.text('#bibleList'), 'LSG : Bible invalide');
 });
 
+check('Bible : erreur arrivée après une autre saisie', async o => {
+  await openBible(o);
+  o.delay.bible_chapter = 40;
+  await o.type('#bibleSearchInput', 'jean 99');
+  await o.type('#bibleSearchInput', 'ruth');
+  await o.settle(60);
+  same(o.texts(BIBLE_ROWS), ['Ruth']);
+});
+
 check('Bible : onglet changé avant la réponse', async o => {
   await openBible(o);
   o.delay.bible_chapter = 40;
