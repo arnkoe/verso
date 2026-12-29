@@ -380,9 +380,10 @@ for (const [what, reply, message] of [
     await feedback(p);
     p.type('fbMessage', 'x');
     await attach(p, p.file('a.txt'));
-    p.w.__fixtureFeedback.reply = reply;
+    p.w.__fixtureFeedback.reply = async () => { await sleep(60); return reply(); };
     p.$('fbSendBtn').focus();
     p.click(p.$('fbSendBtn'));
+    p.d.activeElement.blur(); // un bouton désactivé perd le focus au rendu suivant
     await until(() => p.text('fbStatus') !== 'Envoi…' && p.text('fbStatus'));
     equal([p.text('fbStatus'), p.$('fbMessage').value, tiles(p), p.$('fbSendBtn').disabled], [message, 'x', 1, false]);
     ok(p.$('feedbackModal').contains(p.d.activeElement), 'focus dans la boîte, pas ' + p.focused());
@@ -532,6 +533,72 @@ check('langue changée pendant une installation', { query: 'lang=fr&update=1.2.3
   equal(update(p), { status: 'Installing…', btn: 'Install and restart', off: true });
   await p.emit('open-about');
   equal(p.text('aboutUpdateBtn'), 'Installing…');
+});
+
+// ─── RACCOURCIS ─────────────────────────────────────────────────────────────
+
+const shortcuts = p => [...p.d.querySelectorAll('.info-keys li')].map(li => [li.firstElementChild.textContent,
+  li.querySelector('.keys').textContent.replace(/\s+/g, ' ').trim()]);
+const KEYS = {
+  'fr MacIntel': ['⇥', '⇧⇥', '/ ou ⌘F', '↓', '↑', '⏎', 'esc', '↓ ou → ou ⏎', '↑ ou ←', '⌘P', '⌘M', 'esc'],
+  'fr Win32': ['Tab', 'MajTab', '/ ou CtrlF', '↓', '↑', 'Entrée', 'Échap', '↓ ou → ou Entrée', '↑ ou ←', 'CtrlP', 'CtrlM', 'Échap'],
+  'en MacIntel': ['⇥', '⇧⇥', '/ or ⌘F', '↓', '↑', '⏎', 'esc', '↓ or → or ⏎', '↑ or ←', '⌘P', '⌘M', 'esc'],
+  'en Win32': ['Tab', 'ShiftTab', '/ or CtrlF', '↓', '↑', 'Enter', 'Esc', '↓ or → or Enter', '↑ or ←', 'CtrlP', 'CtrlM', 'Esc'],
+};
+for (const [name, keys] of Object.entries(KEYS)) {
+  const [lang, platform] = name.split(' ');
+  check('raccourcis : fenêtre ' + name, { page: 'utility.html', query: `lang=${lang}&platform=${platform}`, width: 540, height: 480 }, async p => {
+    equal(shortcuts(p).map(s => s[1]), keys);
+    equal(p.d.querySelector('h2').textContent, lang === 'fr' ? 'Raccourcis clavier' : 'Keyboard shortcuts');
+    ok(p.d.documentElement.scrollWidth <= 540, 'pas de défilement horizontal');
+  });
+}
+
+check('raccourcis : langue et thème suivis', { page: 'utility.html' }, async p => {
+  await p.emit('language-changed', 'en');
+  equal(p.d.querySelector('h2').textContent, 'Keyboard shortcuts');
+  await p.emit('theme-changed', { name: 'operator_theme', theme: 'dark' });
+  equal(p.d.documentElement.dataset.theme, 'dark');
+  localStorage.setItem('verso.operatorTheme', 'light');
+  await p.emit('utility-opened');
+  equal(p.d.documentElement.dataset.theme, undefined);
+});
+
+for (const mod of ['metaKey', 'ctrlKey']) {
+  check('raccourcis : chacun fait ce qui est annoncé, ' + mod, { query: CLOSED }, async p => {
+    const tab = () => p.ev('state.activeTab');
+    await until(() => p.d.querySelector('#songList .content-item'));
+    p.key('Tab'); equal(tab(), 'bible');
+    p.key('Tab', { shiftKey: true }); equal(tab(), 'cantiques');
+    p.d.activeElement.blur();
+    p.key('/'); equal(p.focused(), 'songSearchInput');
+    p.d.activeElement.blur();
+    p.key('f', { [mod]: true }); equal(p.focused(), 'songSearchInput');
+    const cursor = () => p.ev('state.searchCursor');
+    p.key('ArrowDown'); equal(cursor(), 1);
+    p.key('ArrowUp'); equal(cursor(), 0);
+    p.key('Enter');
+    await until(() => p.ev('state.openSongbook') !== null);
+    p.key('Escape');
+    equal(p.ev('state.openSongbook'), null, 'retour aux recueils');
+    p.type('songSearchInput', 'chant');
+    await until(() => p.d.querySelector('#songList [data-song-id]'));
+    p.key('Enter');
+    await until(() => p.ev('state.song'));
+    const verse = () => p.ev('state.songVerse');
+    for (const [key, expected] of [['Enter', 0], ['ArrowDown', 1], ['ArrowUp', 0], ['ArrowRight', 1], ['ArrowLeft', 0], ['Enter', 1]]) {
+      p.key(key); await sleep(10); equal(verse(), expected, key);
+    }
+    p.key('m', { [mod]: true }); await sleep(10);
+    equal(p.ev('state.projection.type'), 'blank');
+    p.key('p', { [mod]: true });
+    await until(() => p.calls('open_projection').length === 1);
+    equal(p.ev('state.projection.type'), 'song');
+  });
+}
+
+check('réglages : libellé du dossier sous Windows', { query: 'lang=fr&platform=Win32' }, async p => {
+  equal([p.text('btnOpenVersoDir'), p.$('btnOpenVersoDir').title], ["Ouvrir dans l'explorateur", "Ouvrir le dossier Verso dans l'explorateur"]);
 });
 
 // ─── AFFICHAGE ──────────────────────────────────────────────────────────────

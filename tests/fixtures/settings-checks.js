@@ -26,7 +26,7 @@ function deferred() {
 }
 
 // Page chargée dans le cadre, avec de quoi y agir.
-async function open({ query = 'lang=fr', setup, storage = {}, width = 1280, height = 820 } = {}) {
+async function open({ query = 'lang=fr', setup, storage = {}, width = 1280, height = 820, page = 'operator-settings.html' } = {}) {
   const frame = document.getElementById('frame');
   frame.style.width = width + 'px';
   frame.style.height = height + 'px';
@@ -43,9 +43,9 @@ async function open({ query = 'lang=fr', setup, storage = {}, width = 1280, heig
     w.alert = message => errors.push('alert : ' + message);
     setup?.(w, w.__fixtureHandlers);
   };
-  frame.src = 'operator-settings.html?' + query;
+  frame.src = `${page}?${query}`;
   await until(() => win && win.document.readyState === 'complete'
-    && typeof win.checkUpdate === 'function' && win.eval('typeof _settingsReady') === 'object', 'page prête');
+    && (page !== 'operator-settings.html' || (typeof win.checkUpdate === 'function' && win.eval('typeof _settingsReady') === 'object')), 'page prête');
   await sleep(30);
   const d = win.document;
   const $ = id => d.getElementById(id);
@@ -110,7 +110,7 @@ async function runAll() {
   // Le navigateur ne doit pas resservir d'anciens scripts.
   const html = await (await fetch('../../src/operator.html', { cache: 'reload' })).text();
   const files = [...html.matchAll(/(?:src|href)="(assets\/(?:js|css)\/[^"]+)"/g)].map(m => '../../src/' + m[1]);
-  await Promise.all([...files, 'operator-song-stub.js', 'settings-stub.js', 'operator-settings.html']
+  await Promise.all([...files, 'operator-song-stub.js', 'settings-stub.js', 'operator-settings.html', 'utility.html', '../../src/utility.html', '../../src/assets/js/utility.js']
     .map(f => fetch(f, { cache: 'reload' })));
 
   const only = new URLSearchParams(location.search).get('only');
