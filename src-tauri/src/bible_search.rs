@@ -4,6 +4,7 @@
 
 use serde::Serialize;
 
+use crate::lang::msg;
 use crate::storage::Bible;
 
 #[derive(Debug, Serialize)]
@@ -262,12 +263,12 @@ pub fn search(bible: &Bible, q: &str) -> Result<BibleSearchResult, String> {
         };
 
         if candidates.is_empty() {
-            return Err("Référence introuvable".into());
+            return Err(msg!("Référence introuvable", "Reference not found"));
         }
 
         let verses = collect_verses(bible, &candidates, r.chapter, r.v_start, r.v_end);
         if verses.is_empty() {
-            return Err("Référence introuvable".into());
+            return Err(msg!("Référence introuvable", "Reference not found"));
         }
         return Ok(BibleSearchResult::Verses {
             verses,

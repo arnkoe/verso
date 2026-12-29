@@ -67,7 +67,7 @@ fn get_song(app: AppHandle, state: tauri::State<AppState>, id: i64) -> Result<Lo
     let song = storage::with_songs(&app, &state, |songs| {
         songs.iter().find(|s| s.id == id).cloned()
     })?
-    .ok_or("Cantique introuvable")?;
+    .ok_or_else(|| msg!("Chant introuvable", "Song not found"))?;
     let read_only = library::is_read_only(&app, &song.file);
     Ok(LoadedSong { song, read_only })
 }
@@ -80,7 +80,7 @@ fn update_song(
     verses: Vec<Verse>,
 ) -> Result<Song, String> {
     if verses.is_empty() {
-        return Err("Le chant doit avoir au moins une strophe.".into());
+        return Err(msg!("Le chant doit avoir au moins une strophe.", "The song needs at least one verse."));
     }
     storage::update_song(&app, &state, id, verses)
 }
@@ -205,9 +205,9 @@ fn reveal_verso_dir(app: AppHandle) -> Result<(), String> {
 #[tauri::command]
 fn media_path(app: AppHandle, kind: String, filename: String) -> Result<String, String> {
     if kind != "pdf" && kind != "images" {
-        return Err("Type de média invalide".into());
+        return Err(msg!("Type de contenu invalide", "Invalid content type"));
     }
-    let name = storage::sanitize_filename(&filename).ok_or("Nom invalide")?;
+    let name = storage::sanitize_filename(&filename).ok_or_else(|| msg!("Nom de fichier invalide", "Invalid file name"))?;
     let exts: &[&str] = match kind.as_str() {
         "pdf" => &[".pdf"],
         _ => &[".jpg", ".jpeg", ".png", ".webp"],
@@ -633,7 +633,7 @@ fn wchar_to_string(buf: &[u16]) -> String {
 fn list_monitors(app: AppHandle) -> Result<Vec<MonitorInfo>, String> {
     let win = app
         .get_webview_window("operator")
-        .ok_or("Fenêtre opérateur introuvable")?;
+        .ok_or_else(|| msg!("Fenêtre opérateur introuvable", "Operator window not found"))?;
     let monitors = win.available_monitors().map_err(|e| e.to_string())?;
     let primary = win.primary_monitor().map_err(|e| e.to_string())?;
     let primary_pos = primary.as_ref().map(|m| *m.position());

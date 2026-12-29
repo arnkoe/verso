@@ -406,9 +406,9 @@ fn read_songbook_files(files: &[PathBuf]) -> Result<Vec<Song>, String> {
     // `get_song`/`update_song`. Aucun id n'est attendu dans les fichiers.
     let mut next_id: i64 = 0;
     for path in files {
-        let bytes = fs::read(path).map_err(|e| format!("Lecture {} : {e}", path.display()))?;
+        let bytes = fs::read(path).map_err(|e| msg!("Lecture de {} : {e}", "Cannot read {}: {e}", path.display()))?;
         let book: Songbook =
-            parse_songbook(&bytes).map_err(|e| format!("Parse {} : {e}", path.display()))?;
+            parse_songbook(&bytes).map_err(|e| msg!("Recueil {} invalide : {e}", "Invalid songbook {}: {e}", path.display()))?;
         let file = path.file_name().and_then(|n| n.to_str()).unwrap_or_default();
         // Propage le code du recueil (wrapper) vers chaque chant qui ne le porte
         // pas, pour que le filtrage/groupement par code fonctionne. Le nom
@@ -493,7 +493,7 @@ pub fn update_song(
     let song = songs
         .iter_mut()
         .find(|s| s.id == id)
-        .ok_or_else(|| "Cantique introuvable".to_string())?;
+        .ok_or_else(|| msg!("Chant introuvable", "Song not found"))?;
     crate::library::check_writable(app, &song.file)?;
     song.verses = verses;
     let updated = song.clone();
@@ -542,8 +542,8 @@ fn load_bible_in(dir: &Path, state: &AppState, bible_code: &str) -> Result<Bible
     // ou déposés directement par l'utilisateur sous un autre nom. Le code
     // interne de la Bible reste la source de vérité.
     let path = find_bible_path(dir, bible_code)
-        .ok_or_else(|| format!("Bible « {bible_code} » introuvable"))?;
-    let bible = read_bible_file(&path).map_err(|e| format!("Parse {bible_code} : {e}"))?;
+        .ok_or_else(|| msg!("Bible « {bible_code} » introuvable", "Bible “{bible_code}” not found"))?;
+    let bible = read_bible_file(&path).map_err(|e| format!("{bible_code} : {e}"))?;
     state
         .bibles
         .lock()
