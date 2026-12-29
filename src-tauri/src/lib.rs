@@ -441,15 +441,19 @@ fn apply_operator_theme(app: &AppHandle) {
 
 /// État de projection : lu par la fenêtre projection à son ouverture (reprise).
 #[tauri::command]
-fn get_projection_state(app: AppHandle) -> serde_json::Value {
-    storage::read_projection_state(&app)
+fn get_projection_state(app: AppHandle, state: tauri::State<AppState>) -> serde_json::Value {
+    storage::read_projection_state(&app, &state)
 }
 
 /// Pousse un nouvel état : persiste sur disque + émet l'event vers la projection.
 /// Remplace le BroadcastChannel de la version web.
 #[tauri::command]
-fn set_projection_state(app: AppHandle, payload: serde_json::Value) -> Result<(), String> {
-    storage::write_projection_state(&app, &payload)?;
+fn set_projection_state(
+    app: AppHandle,
+    state: tauri::State<AppState>,
+    payload: serde_json::Value,
+) -> Result<(), String> {
+    storage::write_projection_state(&app, &state, &payload)?;
     // Émet vers toutes les fenêtres (la projection écoute "projection-update").
     app.emit("projection-update", &payload)
         .map_err(|e| format!("Émission event : {e}"))?;

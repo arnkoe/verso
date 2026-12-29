@@ -117,26 +117,16 @@ pub fn check_writable(app: &AppHandle, filename: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Ce qu'on peut vouloir faire du fichier d'un recueil ou d'une Bible.
-#[derive(Clone, Copy)]
-pub enum Action {
-    Export,
-    /// Renommer, remplacer ou supprimer.
-    Change,
-}
-
-/// Droits sur un fichier. Un contenu de l'utilisateur permet tout, un contenu
-/// fourni avec Verso ne se change pas, une Bible sous licence ne s'exporte pas non
-/// plus. Vaut aussi sur un poste synchronisé : la publication suivante retirerait
-/// le contenu à tout le monde (`check_writable` y permet de corriger un chant).
-pub fn check_allowed(filename: &str, action: Action) -> Result<(), String> {
-    match action {
-        Action::Export if licensed::is_licensed_file(filename) => {
-            Err(msg!("Cette Bible est sous licence : son texte ne peut pas être exporté.", "This Bible is licensed: its text cannot be exported."))
-        }
-        Action::Change if is_official(filename) => Err(read_only_error()),
-        _ => Ok(()),
+/// Réserve une action aux contenus de l'utilisateur : renommer, remplacer ou
+/// supprimer un recueil ou une Bible, exporter une Bible. Un contenu fourni avec
+/// Verso peut seulement être masqué, y compris sur un poste synchronisé : la
+/// publication suivante le retirerait à tout le monde (`check_writable` y permet
+/// de corriger un chant).
+pub fn check_personal(filename: &str) -> Result<(), String> {
+    if is_official(filename) {
+        return Err(read_only_error());
     }
+    Ok(())
 }
 
 /// Noms des fichiers officiels masqués par l'utilisateur.
@@ -443,10 +433,10 @@ mod tests {
     fn official_files_are_recognised_and_cannot_be_deleted() {
         for name in ["songbook-hec.json", "songbook-ref.json", "bible-lsg.json", "BIBLE-DRB.JSON"] {
             assert!(is_official(name), "{name}");
-            assert!(check_allowed(name, Action::Change).is_err(), "{name}");
+            assert!(check_personal(name).is_err(), "{name}");
         }
         assert!(!is_official("songbook-abc.json"));
-        assert!(check_allowed("songbook-abc.json", Action::Change).is_ok());
+        assert!(check_personal("songbook-abc.json").is_ok());
     }
 
     #[test]
@@ -567,12 +557,8 @@ mod tests {
     #[test]
     fn licensed_bibles_are_read_only_but_can_be_hidden() {
         assert!(is_official("bible-fac.vblic"));
-        for name in ["bible-fac.vblic", "BIBLE-FAC.VBLIC"] {
-            assert!(check_allowed(name, Action::Change).is_err());
-            assert!(check_allowed(name, Action::Export).unwrap_err().contains("licensed"));
-        }
-        // Les autres contenus fournis avec Verso restent exportables.
-        assert!(check_allowed("bible-lsg.json", Action::Export).is_ok());
+        assert!(check_personal("bible-fac.vblic").is_err());
+        assert!(check_personal("BIBLE-FAC.VBLIC").is_err());
 
         let (_, data) = setup("licensed");
         set_visible_in(&data, "bible-fac.vblic", false).unwrap();
