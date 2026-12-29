@@ -76,16 +76,11 @@
     bible_books: ({ bibleCode }) => ({
       bible_code: bibleCode, books: Object.keys(books(bibleCode)), chapter_counts: Object.values(books(bibleCode)),
     }),
-    // Comme search() côté Rust, réduit à « nom chapitre » : nom exact, sinon début.
-    bible_search({ q, bibleCode }) {
-      const [, name, chapter] = q.match(/^(.+) (\d+)$/);
-      const names = Object.keys(books(bibleCode));
-      const book = names.find(b => b === name) || names.find(b => b.startsWith(name) || name.startsWith(b));
-      if (!book) throw 'Référence introuvable';
+    bible_chapter({ bibleCode, book, chapter }) {
+      if (!(chapter <= books(bibleCode)[book])) throw 'Référence introuvable';
       return {
-        bible_code: bibleCode,
-        ...(bibleCode === 'FAC' && { bible_copyright: 'Texte factice - © Éditeur fictif, utilisé avec autorisation' }),
-        verses: [1, 2].map(verse => ({ book, chapter: +chapter, verse, text: `Verset ${verse} (${bibleCode})` })),
+        verses: [1, 2].map(verse => `Verset ${verse} (${bibleCode})`),
+        copyright: bibleCode === 'FAC' ? 'Texte factice - © Éditeur fictif, utilisé avec autorisation' : null,
       };
     },
     list_pdfs: () => [],

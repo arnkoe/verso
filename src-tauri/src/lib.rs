@@ -1,4 +1,3 @@
-mod bible_search;
 mod lang;
 mod library;
 mod licensed;
@@ -17,7 +16,6 @@ use tauri::menu::{
 use tauri::window::Color;
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 
-use bible_search::BibleSearchResult;
 use lang::msg;
 use storage::{AppState, Song, SongSummary, Verse};
 
@@ -117,15 +115,31 @@ fn bible_books(
     })
 }
 
+#[derive(serde::Serialize)]
+struct ChapterResponse {
+    /// Texte des versets, dans l'ordre : `verses[v]` est le verset v+1.
+    verses: Vec<String>,
+    copyright: Option<String>,
+}
+
+/// Chapitre d'un livre désigné par son nom exact, comme le renvoie `bible_books`.
+/// La saisie de l'opérateur est interprétée par l'interface (`bible-refs.js`).
 #[tauri::command]
-fn bible_search(
+fn bible_chapter(
     app: AppHandle,
     state: tauri::State<AppState>,
-    q: String,
     bible_code: String,
-) -> Result<BibleSearchResult, String> {
+    book: String,
+    chapter: usize,
+) -> Result<ChapterResponse, String> {
     let bible = storage::load_bible(&app, &state, &bible_code)?;
-    bible_search::search(&bible, &q)
+    let verses = bible
+        .chapter(&book, chapter)
+        .ok_or_else(|| msg!("Référence introuvable", "Reference not found"))?;
+    Ok(ChapterResponse {
+        verses: verses.to_vec(),
+        copyright: bible.bible_copyright.clone(),
+    })
 }
 
 // ─── PDF & IMAGES ───────────────────────────────────────────────────────────
@@ -1381,7 +1395,7 @@ pub fn run() {
             list_bibles,
             list_songbooks,
             bible_books,
-            bible_search,
+            bible_chapter,
             list_pdfs,
             list_images,
             list_content,

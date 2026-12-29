@@ -42,9 +42,9 @@ async function apiBibleBooks(bibleCode) {
   return await invoke('bible_books', { bibleCode });
 }
 
-async function apiBibleSearch(q, bibleCode) {
-  // Retourne soit {verses, bible_code} soit {books, bible_code}.
-  return await invoke('bible_search', { q, bibleCode });
+async function apiBibleChapter(bibleCode, book, chapter) {
+  // `book` : nom exact du livre dans cette Bible. Retourne {verses: [texte], copyright}.
+  return await invoke('bible_chapter', { bibleCode, book, chapter });
 }
 
 // ─── PDF & IMAGES ────────────────────────────────────────────────────────────

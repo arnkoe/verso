@@ -527,7 +527,7 @@ async function initBibleTranslations() {
   if (!translations.length) {
     state.bibleCode = null;
     refreshBibleList();
-    if (state.bible?.verses?.length) renderBibleTranslations();
+    if (state.bible) renderBibleTranslations();
     return;
   }
 
@@ -540,12 +540,11 @@ async function initBibleTranslations() {
   // bibles) : rafraîchit les boutons de traduction dans son en-tête. Si sa
   // traduction n'est plus proposée, le relit dans la nouvelle, sans changer de
   // panneau ni toucher à la projection.
-  const cur = state.bible?.verses?.[0];
-  if (!cur) return;
+  if (!state.bible) return;
   renderBibleTranslations();
   if (state.bible.bibleCode !== state.bibleCode) {
     reprojectBibleVerse = null;
-    fetchBibleChapter({ book: cur.book, chapter: cur.chapter }, false);
+    fetchBibleChapter(state.bible.ref, false);
   } else renderBibleSubtitle();
 }
 
@@ -696,7 +695,7 @@ function renderChapterGrid(book, chapter) {
 
 // Marque, dans le parcours, le chapitre affiché dans la zone centrale.
 function markActiveChapter() {
-  const cur = state.bible?.verses[0];
+  const cur = state.bible?.ref;
   document.querySelectorAll('#bibleList :is(.chapter-cell, .browse-row)[data-bible-ref]').forEach(el => {
     const ref = JSON.parse(el.dataset.bibleRef);
     el.classList.toggle('active', !!cur && ref.book === cur.book && ref.chapter === cur.chapter);
@@ -709,18 +708,14 @@ function openBibleBook(name) {
   return updateBibleList(false);
 }
 
-// Nom du livre ouvert dans la traduction courante, null si aucun. Il peut changer
-// d'une traduction à l'autre (« Psaume », « Psaumes ») : le retrouve par son nom,
-// sinon par son rang quand les deux Bibles ont autant de livres. À défaut, le
-// livre se referme.
+// Nom du livre ouvert dans la traduction courante, null si aucun. S'il n'y existe
+// pas (voir bookIn), le livre se referme.
 function openBookName(books) {
   const open = state.openBibleBook;
   if (!open) return null;
-  if (!books.includes(open.name)) {
-    const name = findBooks(books, open.name)[0] ?? (books.length === open.total ? books[open.rank] : null);
-    state.openBibleBook = name ? { name, rank: books.indexOf(name), total: books.length } : null;
-  }
-  return state.openBibleBook?.name ?? null;
+  const name = bookIn(books, open);
+  state.openBibleBook = name && { name, rank: books.indexOf(name), total: books.length };
+  return name;
 }
 
 function closeBibleBook() {
@@ -749,8 +744,7 @@ async function selectBibleCode(btn, code) {
   refreshBibleList();
 
   // Aucun chapitre affiché : rien à recharger.
-  const cur = state.bible?.verses[0];
-  if (!cur) return;
+  if (!state.bible) return;
 
   // On recharge le chapitre courant dans la nouvelle traduction depuis l'état
   // (state.bible), pas depuis le champ de recherche qui ne contient souvent
@@ -762,15 +756,20 @@ async function selectBibleCode(btn, code) {
     state.projection?.type === 'bible' && liveVerse
       ? { num: liveVerse.verse, text: liveVerse.text }
       : null;
-  fetchBibleChapter({ book: cur.book, chapter: cur.chapter });
+  fetchBibleChapter(state.bible.ref);
 }
 
-async function fetchBibleChapter(ref, show = true) {
+// Affiche un chapitre dans la traduction courante. `rank` et `total` situent le
+// livre dans la traduction d'où vient la référence, quand ce n'est plus celle-ci.
+async function fetchBibleChapter({ book, chapter, rank, total }, show = true) {
   const seq = ++bibleReqSeq;
-  const q = `${ref.book} ${ref.chapter}`;
-  let data;
+  const code = state.bibleCode;
+  let ref, data;
   try {
-    data = await apiBibleSearch(q, state.bibleCode);
+    const books = await loadBibleBooks(code);
+    const name = bookIn(books, { name: book, rank, total }) ?? book;
+    ref = { book: name, chapter, rank: books.indexOf(name), total: books.length };
+    data = await apiBibleChapter(code, name, chapter);
   } catch (err) {
     if (seq !== bibleReqSeq) return;
     reprojectBibleVerse = null;
@@ -778,23 +777,19 @@ async function fetchBibleChapter(ref, show = true) {
     return;
   }
   if (seq !== bibleReqSeq) return;
-  if (!data.verses || !data.verses.length) { reprojectBibleVerse = null; return; }
 
-  state.bible = { verses: data.verses, bibleCode: data.bible_code, copyright: data.bible_copyright || '' };
+  const verses = data.verses.map((text, i) => ({ verse: i + 1, text }));
+  state.bible = { ref, verses, bibleCode: code, copyright: data.copyright || '' };
   state.bibleVerse = -1;
 
-  const first = data.verses[0];
-  const last  = data.verses[data.verses.length - 1];
-  const title = first.verse === last.verse
-    ? `${first.book} ${first.chapter}:${first.verse}`
-    : `${first.book} ${first.chapter}:${first.verse}-${last.verse}`;
+  const title = `${ref.book} ${chapter}:1` + (verses.length > 1 ? `-${verses.length}` : '');
   document.getElementById('bibleHeader').style.display = '';
   updateEmptyState();
   document.getElementById('bibleTitle').textContent = title;
   renderBibleSubtitle();
   renderBibleTranslations();
   if (show) showPanel('panelBible');
-  renderBibleVerses(data.verses);
+  renderBibleVerses(verses);
   markActiveChapter();
 
   // Reprojection après changement de traduction. On vise le même numéro de
@@ -804,15 +799,15 @@ async function fetchBibleChapter(ref, show = true) {
   if (reprojectBibleVerse) {
     const { num, text } = reprojectBibleVerse;
     reprojectBibleVerse = null;
-    const sameNumIdx = data.verses.findIndex(v => v.verse === num);
+    const sameNumIdx = verses.findIndex(v => v.verse === num);
     // Si le verset au même numéro ressemble fortement à la source, on le garde
     // directement (cas aligné, fréquent) ; sinon on élargit la recherche.
     let idx = sameNumIdx;
     if (sameNumIdx >= 0) {
-      const sim = tokenSimilarity(verseTokens(text), new Set(verseTokens(data.verses[sameNumIdx].text)));
-      if (sim < 0.2) idx = bestVerseMatch(data.verses, num, text);
+      const sim = tokenSimilarity(verseTokens(text), new Set(verseTokens(verses[sameNumIdx].text)));
+      if (sim < 0.2) idx = bestVerseMatch(verses, num, text);
     } else {
-      idx = bestVerseMatch(data.verses, num, text);
+      idx = bestVerseMatch(verses, num, text);
     }
     if (idx >= 0) projectBibleVerse(idx);
   }
@@ -854,7 +849,7 @@ function projectBibleVerse(i) {
     // de repli si la bible n'expose pas de nom).
     bibleName: bibleName(state.bible.bibleCode),
     translationLabel: t('projection.translation', { name: bibleName(state.bible.bibleCode) }),
-    reference: `${v.book} ${v.chapter}:${v.verse}`,
+    reference: `${state.bible.ref.book} ${state.bible.ref.chapter}:${v.verse}`,
     text: v.text,
     copyright: state.bible?.copyright || '',
   });
@@ -1802,7 +1797,7 @@ function _retranslateDynamic() {
   // Pendant l'édition, l'éditeur remplace la liste : exitEditMode() la réaffichera.
   if (state.song && !document.getElementById('songEditArea')) renderVerseList();
   if (state.bible) renderBibleSubtitle();
-  if (state.bible?.verses?.length) renderBibleTranslations();
+  if (state.bible) renderBibleTranslations();
   _retranslateProjection();
 }
 

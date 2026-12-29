@@ -150,6 +150,15 @@ pub struct Bible {
     pub books: Vec<BibleBook>,
 }
 
+impl Bible {
+    /// Versets d'un chapitre (numéroté à partir de 1), s'il existe et n'est pas vide.
+    pub fn chapter(&self, book: &str, chapter: usize) -> Option<&[String]> {
+        let book = self.books.iter().find(|b| b.name == book)?;
+        let verses = book.chapters.get(chapter.checked_sub(1)?)?;
+        (!verses.is_empty()).then_some(verses.as_slice())
+    }
+}
+
 // ─── État partagé ───────────────────────────────────────────────────────────
 
 #[derive(Default)]
@@ -1795,6 +1804,19 @@ mod tests {
         assert!(path.exists());
 
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_chapter_is_found_by_exact_book_name() {
+        let bible: Bible = serde_json::from_value(serde_json::json!({
+            "bible_code": "TST",
+            "books": [{ "name": "Song of Solomon", "chapters": [["Un", "Deux"], []] }],
+        }))
+        .unwrap();
+        assert_eq!(bible.chapter("Song of Solomon", 1).unwrap(), ["Un", "Deux"]);
+        for (book, chapter) in [("Song of Solomon", 0), ("Song of Solomon", 2), ("Song of Solomon", 3), ("Song", 1)] {
+            assert!(bible.chapter(book, chapter).is_none(), "{book} {chapter}");
+        }
     }
 
     #[test]

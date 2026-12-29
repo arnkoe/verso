@@ -34,6 +34,15 @@ function findBooks(books, needle, requiresLeadingDigit = false) {
   return contains;
 }
 
+// Nom, dans une autre traduction, du livre `name` qui occupe le rang `rank` parmi
+// `total` livres dans la sienne. Il peut changer (« Psaume », « Psaumes ») : le
+// retrouve par son nom, sinon par son rang quand les deux Bibles ont autant de
+// livres. À défaut, null.
+function bookIn(books, { name, rank, total }) {
+  if (books.includes(name)) return name;
+  return findBooks(books, name)[0] ?? (books.length === total ? books[rank] : null) ?? null;
+}
+
 // Résout une saisie « livre chapitre » (l'opérateur cible toujours un chapitre,
 // jamais un verset précis ; un éventuel « :verset » est toléré mais ignoré).
 function resolveRef(q, books) {

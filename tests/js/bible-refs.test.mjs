@@ -38,6 +38,16 @@ test('la recherche de livres ignore accents, espaces et forme des apostrophes', 
   assert.deepEqual(find('jean'), ['Jean']);
 });
 
+test('un livre se retrouve dans une autre traduction par son nom, sinon par son rang', () => {
+  const bookIn = (books, name, rank, total) => run('bookIn(books, from)', { books, from: { name, rank, total } });
+  assert.equal(bookIn(['Genesis', 'Exodus'], 'Exode', 1, 2), 'Exodus');
+  assert.equal(bookIn(['Actes des Apôtres', 'Romains'], 'Actes', 5, 9), 'Actes des Apôtres');
+  assert.equal(bookIn(['Psaume', 'Proverbes'], 'Psaumes', 0, 2), 'Psaume');
+  // Nombre de livres différent : le rang ne prouve rien.
+  assert.equal(bookIn(['Matthew', 'Mark'], 'Genèse', 0, 66), null);
+  assert.equal(bookIn(['Genèse'], 'Tobie'), null);
+});
+
 test('un verset décalé d’un numéro est retrouvé par son texte', () => {
   const verses = [
     { verse: 1, text: 'Au chef des chantres. Psaume de David.' },
