@@ -22,14 +22,18 @@ pub fn read_projection_state(app: &AppHandle, state: &AppState) -> serde_json::V
         .unwrap_or(serde_json::Value::Null)
 }
 
-/// Garde l'état en mémoire et sur le disque. Le texte d'une Bible sous licence ne
-/// va jamais sur le disque : l'écran est alors vide au lancement suivant.
-pub fn write_projection_state(app: &AppHandle, state: &AppState, payload: &serde_json::Value) -> Result<(), String> {
+/// Garde l'état en mémoire, pour une fenêtre de projection ouverte plus tard.
+pub fn remember_projection_state(state: &AppState, payload: &serde_json::Value) {
     *state.projection.lock().unwrap() = Some(payload.clone());
-    save_projection_state(&projection_state_path(app), &bibles_dir(app), payload)
 }
 
-fn save_projection_state(path: &Path, bibles_dir: &Path, payload: &serde_json::Value) -> Result<(), String> {
+/// Garde l'état sur le disque, pour le lancement suivant. Le texte d'une Bible sous
+/// licence n'y va jamais : l'écran est alors vide au lancement suivant.
+pub fn save_projection_state(app: &AppHandle, payload: &serde_json::Value) -> Result<(), String> {
+    save_projection_state_in(&projection_state_path(app), &bibles_dir(app), payload)
+}
+
+fn save_projection_state_in(path: &Path, bibles_dir: &Path, payload: &serde_json::Value) -> Result<(), String> {
     let blank = serde_json::json!({ "type": "blank" });
     let saved = if shows_licensed_bible(bibles_dir, payload) { &blank } else { payload };
     let json = serde_json::to_vec(saved).map_err(|e| format!("Sérialisation état : {e}"))?;
@@ -61,7 +65,7 @@ mod tests {
         licensed::install(&dir, licensed::FIXTURE);
         let path = dir.join("projection_state.json");
         let saved = |state: &serde_json::Value| -> serde_json::Value {
-            save_projection_state(&path, &dir, state).unwrap();
+            save_projection_state_in(&path, &dir, state).unwrap();
             serde_json::from_slice(&fs::read(&path).unwrap()).unwrap()
         };
         let verse = |code: &str| serde_json::json!({ "type": "bible", "bibleCode": code, "text": "Un verset" });

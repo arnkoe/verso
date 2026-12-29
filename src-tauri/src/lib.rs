@@ -401,18 +401,24 @@ fn get_projection_state(app: AppHandle, state: tauri::State<AppState>) -> serde_
     storage::read_projection_state(&app, &state)
 }
 
-/// Pousse un nouvel état : persiste sur disque + émet l'event vers la projection.
+/// Pousse un nouvel état : l'émet vers la projection, puis l'enregistre sur le disque.
+/// Un enregistrement impossible (disque plein) n'empêche pas de projeter : seule la
+/// reprise au lancement suivant est perdue.
 #[tauri::command]
 fn set_projection_state(
     app: AppHandle,
     state: tauri::State<AppState>,
     payload: serde_json::Value,
 ) -> Result<(), String> {
-    storage::write_projection_state(&app, &state, &payload)?;
+    storage::remember_projection_state(&state, &payload);
     // Émet vers toutes les fenêtres (la projection écoute "projection-update").
-    app.emit("projection-update", &payload)
-        .map_err(|e| format!("Émission event : {e}"))?;
-    Ok(())
+    let sent = app
+        .emit("projection-update", &payload)
+        .map_err(|e| format!("Émission event : {e}"));
+    if let Err(error) = storage::save_projection_state(&app, &payload) {
+        eprintln!("État de projection non enregistré : {error}");
+    }
+    sent
 }
 
 /// Ouvre (ou recrée) la fenêtre de projection sur un écran donné, en plein écran.
