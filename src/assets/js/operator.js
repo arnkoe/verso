@@ -443,6 +443,8 @@ function projectVerse(i) {
     songbook_code: state.song.songbook_code,
     source_number: state.song.source_number,
     verseText: state.song.verses[i].text,
+    // Types et numéros : de quoi retraduire les libellés d'un chant déjà projeté.
+    verses: state.song.verses.map(({ type, number }) => ({ type, number })),
     verseLabels: state.song.verses.map(v => verseShortLabel(v.type, v.number)),
     // Ligne de crédit : l'auteur, suivi du copyright quand il existe.
     copyright: [state.song.author, state.song.copyright]
@@ -1952,8 +1954,24 @@ function _applyRenamedCode(kind, { from, to }) {
 }
 
 function _retranslateDynamic() {
+  // Avant la liste des strophes, qui rétablit ensuite ses propres repères.
+  _retranslateProjection();
   if (state.song) renderVerseList();
   if (state.bible?.verses?.length) renderBibleTranslations();
+}
+
+// Retraduit le plan du chant projeté à partir du contenu projeté lui-même : le
+// chant ouvert dans l'opérateur peut en être un autre. Masqué, il le reste, et
+// revient dans la nouvelle langue.
+function _retranslateProjection() {
+  const current = state.projection;
+  const song = current?.type === 'blank' ? current.previous : current;
+  if (song?.type !== 'song' || !song.verses) return;
+  const translated = {
+    ...song,
+    verseLabels: song.verses.map(v => verseShortLabel(v.type, v.number)),
+  };
+  project(song === current ? translated : { ...current, previous: translated });
 }
 
 // ─── SYNCHRONISATION DES RECUEILS (superutilisateurs) ──────────────────────────
