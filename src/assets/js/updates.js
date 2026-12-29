@@ -17,6 +17,13 @@ function _setSettingsUpdateStatus(key, kind) {
   el.className = 'settings-update-status' + (kind ? ' ' + kind : '');
 }
 
+function _setAboutButtonLabel(key) {
+  const btn = document.getElementById('aboutUpdateBtn');
+  if (!btn) return;
+  btn.dataset.i18n = key;
+  btn.textContent = t(key);
+}
+
 function _setCheckButtonLabel(key) {
   const label = document.querySelector('#btnCheckUpdate .settings-btn-label');
   label.dataset.i18n = key;
@@ -49,6 +56,8 @@ function _renderAvailableUpdate() {
     ? t('update.updateTo', { version: _pendingUpdate.version })
     : t('update.update');
   if (aboutBtn) {
+    // Contient la version : réécrit à chaque ouverture d'À propos.
+    delete aboutBtn.dataset.i18n;
     aboutBtn.textContent = label;
     aboutBtn.disabled = false;
   }
@@ -95,17 +104,15 @@ async function installUpdate() {
   const btn = document.getElementById('btnCheckUpdate');
   const aboutBtn = document.getElementById('aboutUpdateBtn');
   _setUpdateControlsDisabled(true);
-  if (aboutBtn) aboutBtn.textContent = t('update.installing');
+  _setAboutButtonLabel('update.installing');
   _setSettingsUpdateStatus('update.installing');
   try {
     await apiInstallUpdate(_pendingUpdate);
   } catch (_) {
     _installing = false;
     if (btn) btn.disabled = false;
-    if (aboutBtn) {
-      aboutBtn.textContent = t('update.installRetry');
-      aboutBtn.disabled = false;
-    }
+    _setAboutButtonLabel('update.installRetry');
+    if (aboutBtn) aboutBtn.disabled = false;
     _setSettingsUpdateStatus('update.installFailed', 'error');
   }
 }
