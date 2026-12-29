@@ -54,6 +54,22 @@ pris.
 `__fixtureFail.import = 'nom'` ne refuse que les fichiers dont le chemin contient
 `nom` (bilan partiel de plusieurs PDF ou images, choisis avec `__fixturePick`).
 
+Le formulaire de signalement n'envoie rien : `window.__fixtureFeedback.sent` garde les
+envois (`FormData`), et `window.__fixtureFeedback.reply` (une fonction qui renvoie une
+`Response`, ou lève une erreur) remplace la réponse « ok ». `&platform=Win32` affiche
+les libellés de Windows, ici comme dans la fixture Utilitaire.
+
+Contrôles automatiques des Réglages, des modales, du signalement, des mises à jour, des
+raccourcis et de l'affichage (environ une minute et demie) :
+
+- `http://127.0.0.1:4173/tests/fixtures/settings-checks.html`
+  (`?only=supprimer` ne garde que les cas dont le nom contient ce texte)
+
+Chaque cas recharge la fixture dans un cadre ; les échecs sont listés en haut de la
+page. Les cas sont dans `settings-checks.js` (Réglages), `settings-checks-content.js`
+(contenus) et `settings-checks-modals.js` (le reste). `npm test` contrôle à part les
+traductions et `website/feedback.php` (si PHP est installé).
+
 La fixture Utilitaire charge la page de la fenêtre Raccourcis
 (`src/utility.html`) :
 
