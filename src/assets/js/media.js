@@ -55,14 +55,24 @@ function openMedia(kind, content) {
   showPanel(TABS[kind].panel);
 }
 
+// Le fichier ouvert n'a rien à montrer : message à la place de son contenu.
+function showMediaError(kind, key = 'media.unreadable') {
+  document.getElementById(MEDIA[kind].key + 'Subtitle').textContent = '';
+  document.getElementById(MEDIA[kind].body).innerHTML = searchPrompt(key);
+}
+
 // Referme le fichier ouvert : l'onglet revient à son état vide.
 function closeMedia(kind) {
   const { key, body } = MEDIA[kind];
   state[key] = null;
+  _pdfThumbToken++;
   document.getElementById(key + 'Header').style.display = 'none';
   document.getElementById(body).innerHTML = '';
   document.querySelector(`#${TABS[kind].list} .content-item.active`)?.classList.remove('active');
 }
+
+// Numéro du dernier PDF ouvert ou refermé : les vignettes des autres sont abandonnées.
+let _pdfThumbToken = 0;
 
 // ─── PDF ─────────────────────────────────────────────────────────────────────
 
@@ -79,7 +89,7 @@ function selectPdf(filename) {
 function renderPdfPageList(filename, pageCount) {
   state.pdf.page_count = pageCount;
   updateNavButtons();
-  document.getElementById('pdfSubtitle').textContent = `${pageCount} pages`;
+  document.getElementById('pdfSubtitle').textContent = _countMsg('pdf.pages', pageCount);
   const list = document.getElementById('pdfPageList');
   list.innerHTML = Array.from({ length: pageCount }, (_, i) => `
     <div class="list-item pdf-page-item" data-page="${i+1}" data-action="projectPdfPage">
@@ -96,7 +106,6 @@ function renderPdfPageList(filename, pageCount) {
   syncActiveItems(state.projection);
 }
 
-let _pdfThumbToken = 0;
 async function renderPdfThumbnails(filename) {
   const token = ++_pdfThumbToken;
   if (!window.pdfjsLib) return;
@@ -124,6 +133,7 @@ async function renderPdfThumbnails(filename) {
     doc.destroy();
   } catch (e) {
     console.warn('PDF thumbnails failed:', e);
+    if (token === _pdfThumbToken) showMediaError('pdf', e?.name === 'PasswordException' ? 'pdf.password' : undefined);
   }
 }
 
