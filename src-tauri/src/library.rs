@@ -27,12 +27,14 @@ use sha1::{Digest, Sha1};
 use tauri::{AppHandle, Manager};
 
 use crate::lang::msg;
+use crate::licensed;
 use crate::storage::{self, AppState, BIBLE_SEED_FILES, SONGBOOK_SEED_FILES};
 use crate::sync;
 
 type SeedFile = (&'static str, &'static str);
 
-/// Sources en ligne : type de contenu, fichiers officiels, dépôt, dossier.
+/// Sources en ligne : type de contenu, fichiers officiels, dépôt, dossier. Ces
+/// dépôts sont publics : une Bible sous licence n'y figure jamais.
 const SOURCES: &[(&str, &[SeedFile], &str, &str)] = &[
     ("songbooks", SONGBOOK_SEED_FILES, "arnkoe/verso-songbooks", ""),
     ("bibles", BIBLE_SEED_FILES, "arnkoe/verso", "src-tauri/resources/bibles"),
@@ -41,7 +43,7 @@ const SOURCES: &[(&str, &[SeedFile], &str, &str)] = &[
 /// Taille maximale acceptée pour un fichier téléchargé.
 const MAX_DOWNLOAD_BYTES: u64 = 32 * 1024 * 1024;
 
-fn read_only_error() -> String {
+pub fn read_only_error() -> String {
     msg!("Ce contenu est fourni avec Verso.", "This content is included with Verso.")
 }
 
@@ -81,18 +83,23 @@ fn seed_name(file: &SeedFile) -> &'static str {
     file.1.rsplit('/').next().unwrap_or(file.1)
 }
 
-/// Vrai si ce nom de fichier est celui d'un contenu officiel. La casse est
-/// ignorée, comme sur les systèmes de fichiers de macOS et de Windows.
+/// Vrai si ce nom de fichier est celui d'un contenu officiel, Bibles sous
+/// licence comprises. La casse est ignorée, comme sur les systèmes de fichiers
+/// de macOS et de Windows.
 pub fn is_official(filename: &str) -> bool {
     official_name(filename).is_some()
 }
 
-fn official_name(filename: &str) -> Option<&'static str> {
+fn official_name(filename: &str) -> Option<String> {
+    if licensed::is_licensed_file(filename) {
+        return Some(filename.to_ascii_lowercase());
+    }
     SONGBOOK_SEED_FILES
         .iter()
         .chain(BIBLE_SEED_FILES)
         .map(seed_name)
         .find(|name| name.eq_ignore_ascii_case(filename))
+        .map(str::to_string)
 }
 
 /// Vrai si l'utilisateur ne peut pas modifier ce fichier sur ce poste.
@@ -129,7 +136,7 @@ pub fn hidden_files(app: &AppHandle) -> BTreeSet<String> {
 pub fn installed_at(app: &AppHandle, path: &Path) -> Option<String> {
     let name = official_name(path.file_name()?.to_str()?)?;
     let by_sync = name.starts_with("songbook-") && sync::is_configured(app);
-    installed_at_in(&storage::data_dir(app), path, name, by_sync)
+    installed_at_in(&storage::data_dir(app), path, &name, by_sync)
 }
 
 fn installed_at_in(data_dir: &Path, path: &Path, name: &str, by_sync: bool) -> Option<String> {
@@ -156,9 +163,9 @@ fn set_visible_in(data_dir: &Path, filename: &str, visible: bool) -> Result<(), 
     let _guard = STATE_LOCK.lock().unwrap();
     let mut state = read_state(data_dir);
     if visible {
-        state.hidden.remove(name);
+        state.hidden.remove(&name);
     } else {
-        state.hidden.insert(name.to_string());
+        state.hidden.insert(name);
     }
     write_state(data_dir, &state)
 }
@@ -541,6 +548,23 @@ mod tests {
         assert!(check_download("bible-lsg.json", &blob_sha(good), good).is_err());
         let empty = br#"{"songbook_code":"HEC","songs":[]}"#;
         assert!(check_download("songbook-hec.json", &blob_sha(empty), empty).is_err());
+    }
+
+    #[test]
+    fn licensed_bibles_are_read_only_and_never_looked_up_online() {
+        assert!(is_official("bible-fac.vblic"));
+        assert!(check_deletable("bible-fac.vblic").is_err());
+        assert!(check_deletable("BIBLE-FAC.VBLIC").is_err());
+
+        let (_, data) = setup("licensed");
+        set_visible_in(&data, "bible-fac.vblic", false).unwrap();
+        assert!(read_state(&data).hidden.contains("bible-fac.vblic"));
+        set_visible_in(&data, "bible-fac.vblic", true).unwrap();
+        assert!(read_state(&data).hidden.is_empty());
+
+        for (_, files, ..) in SOURCES {
+            assert!(!files.iter().any(|f| licensed::is_licensed_file(f.0) || licensed::is_licensed_file(f.1)));
+        }
     }
 
     /// Les fichiers livrés passent le contrôle appliqué aux téléchargements.
