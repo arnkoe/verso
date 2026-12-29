@@ -1238,6 +1238,8 @@ html[data-window-mode="shortcuts"] .main.card {
   .content-header-actions {
     justify-content: flex-start;
   }
+  /* À 500 px, Annuler et Sauvegarder ne tiennent pas côte à côte. */
+  .content-header-row .content-header-actions { flex-wrap: wrap; }
 
 }
 
