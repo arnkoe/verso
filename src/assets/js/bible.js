@@ -66,7 +66,8 @@ async function initBibleTranslations() {
 
   const codes = translations.map(x => x.code);
   const saved = _savedDefaultBible();
-  state.bibleCode = codes.includes(saved) ? saved : codes[0];
+  // Sans choix enregistré, la traduction en cours reste la même.
+  state.bibleCode = [saved, state.bibleCode].find(code => codes.includes(code)) ?? codes[0];
   refreshBibleList();
 
   // Un chapitre est déjà affiché (rechargement après ajout/suppression de

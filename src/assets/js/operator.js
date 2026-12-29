@@ -72,6 +72,7 @@ function _applyRenamedCode(kind, { from, to }) {
     _scheduleSyncPush();
   } else if (kind === 'bibles') {
     if (state.bible?.bibleCode === from) state.bible.bibleCode = to;
+    if (state.bibleCode === from) state.bibleCode = to;
     if (from !== to && _savedDefaultBible() === from) _saveDefaultBible(to);
   }
 }
