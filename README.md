@@ -197,7 +197,7 @@ Only import Bibles that are in the public domain or whose license allows project
 | `v1`, `c`, `p`, `b`, `i`, `e`, `o` | `verse` (with its number), `chorus`, `prechorus`, `bridge`, `intro`, `outro`, `other` |
 | `m`, `s` | `middle`, `solo`; exported as `o`, because OpenLyrics 0.9 keeps `m` and `s` for instrumental parts |
 
-Not kept: chords (the lyrics are kept), comments, themes, key, tempo and the other properties. With several languages, only the first one is imported. With several `<songbook>`, Verso uses the one named like the new collection, otherwise the first. Songs without a number are found by their title or first line. [`examples/openlyrics-abc.xml`](examples/openlyrics-abc.xml) is the first song of the example collection in OpenLyrics format.
+Not kept: chords (the lyrics are kept), comments, themes, key, tempo and the other properties. With several languages, only the first one is imported. With several `<songbook>`, Verso uses the one named like the new collection, otherwise the first. Songs without a number are found by their title or first line. Encodings read: UTF-8, UTF-16 with BOM, otherwise Latin-1 (Windows-1252). [`examples/openlyrics-abc.xml`](examples/openlyrics-abc.xml) is the first song of the example collection in OpenLyrics format.
 
 ## Going further (technical section)
 

@@ -71,6 +71,13 @@ fn children<'a, 'i>(n: Node<'a, 'i>, name: &'a str) -> impl Iterator<Item = Node
     n.children().filter(move |c| is_el(c, name))
 }
 
+/// Réduit chaque suite de blancs XML à une espace. Les espaces insécables
+/// (« Jésus ! ») sont gardées : elles évitent un signe seul en début de ligne.
+pub(crate) fn normalize(s: &str) -> String {
+    let words: Vec<&str> = s.split(|c: char| c.is_ascii_whitespace()).filter(|w| !w.is_empty()).collect();
+    words.join(" ").trim().to_string()
+}
+
 /// Texte d'un élément simple (titre, auteur…), espaces normalisés.
 fn plain_text(n: Node) -> String {
     let raw: String = n
@@ -78,7 +85,7 @@ fn plain_text(n: Node) -> String {
         .filter(|d| d.is_text())
         .filter_map(|d| d.text())
         .collect();
-    raw.split_whitespace().collect::<Vec<_>>().join(" ")
+    normalize(&raw)
 }
 
 fn non_empty(s: String) -> Option<String> {
@@ -89,8 +96,30 @@ fn non_empty(s: String) -> Option<String> {
     }
 }
 
-/// Décode le contenu d'un fichier : UTF-8 (BOM toléré) ou UTF-16 avec BOM.
-pub(crate) fn decode(bytes: &[u8]) -> Option<String> {
+/// Caractères Windows-1252 des octets 0x80 à 0x9F (œ, apostrophe courbe…) ;
+/// les cases non définies gardent la valeur Latin-1.
+const CP1252_HIGH: [char; 32] = [
+    '€', '\u{81}', '‚', 'ƒ', '„', '…', '†', '‡', 'ˆ', '‰', 'Š', '‹', 'Œ', '\u{8D}', 'Ž',
+    '\u{8F}', '\u{90}', '‘', '’', '“', '”', '•', '–', '—', '˜', '™', 'š', '›', 'œ', '\u{9D}',
+    'ž', 'Ÿ',
+];
+
+/// Décode un fichier XML : UTF-8 (BOM toléré) ou UTF-16 avec BOM ; à défaut
+/// Latin-1, lu comme Windows-1252 (sa variante courante dans les fichiers français).
+pub(crate) fn decode(bytes: &[u8]) -> String {
+    decode_unicode(bytes).unwrap_or_else(|| {
+        bytes
+            .iter()
+            .map(|&b| match b {
+                0x80..=0x9F => CP1252_HIGH[(b - 0x80) as usize],
+                _ => b as char,
+            })
+            .collect()
+    })
+}
+
+/// Décode un fichier UTF-8 (BOM toléré) ou UTF-16 avec BOM.
+pub(crate) fn decode_unicode(bytes: &[u8]) -> Option<String> {
     if let Some(rest) = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]) {
         return String::from_utf8(rest.to_vec()).ok();
     }
@@ -229,7 +258,8 @@ pub fn verse_kind(name: &str) -> (&'static str, Option<i64>) {
 /// Lit un chant OpenLyrics. Erreur si le XML est illisible ou si ce n'est pas
 /// un chant (racine `<song>`, un titre et au moins une section non vide).
 pub fn parse_song(xml: &str) -> Result<ParsedSong, String> {
-    let doc = roxmltree::Document::parse(xml).map_err(|e| msg!("XML illisible : {e}", "Unreadable XML: {e}"))?;
+    let opts = roxmltree::ParsingOptions { allow_dtd: true, ..Default::default() };
+    let doc = roxmltree::Document::parse_with_options(xml, opts).map_err(|e| msg!("XML illisible : {e}", "Unreadable XML: {e}"))?;
     let root = doc.root_element();
     if !is_el(&root, "song") {
         return Err("Ce n'est pas un chant OpenLyrics.".into());
@@ -362,7 +392,7 @@ pub fn convert(docs: Vec<SourceDoc>, book_name: &str, code: &str) -> Converted {
     let mut songs: Vec<Song> = Vec::new();
     let mut ignored = 0;
     for doc in docs {
-        let Some(parsed) = decode(&doc.bytes).and_then(|xml| parse_song(&xml).ok()) else {
+        let Ok(parsed) = parse_song(&decode(&doc.bytes)) else {
             ignored += 1;
             continue;
         };
@@ -787,6 +817,20 @@ mod tests {
             vec![("E", Some(4)), ("A", Some(27)), ("B", None), ("C", None), ("D", None)]
         );
         assert!(out.songs.iter().all(|s| s.songbook_code.as_deref() == Some("ALF")));
+    }
+
+    #[test]
+    fn latin1_utf16_and_doctype_are_accepted() {
+        let xml = r#"<?xml version="1.0" encoding="ISO-8859-1"?><!DOCTYPE song [<!ENTITY nb "&#160;">]>
+            <song><properties><titles><title>Été&nb;!</title></titles></properties>
+            <lyrics><verse name="v1"><lines><![CDATA[<b> & ]]>c&#339;ur</lines></verse></lyrics></song>"#;
+        let latin1: Vec<u8> = xml.chars().map(|c| c as u32 as u8).collect();
+        let utf16 = [0xFEFF].into_iter().chain(xml.encode_utf16()).flat_map(u16::to_be_bytes).collect();
+        for bytes in [xml.as_bytes().to_vec(), latin1, utf16] {
+            let out = convert(vec![SourceDoc { name: "a.xml".into(), bytes }], "X", "X");
+            assert_eq!(out.songs[0].title, "Été\u{a0}!");
+            assert_eq!(out.songs[0].verses[0].text, "<b> & cœur");
+        }
     }
 
     fn verse(t: &str, n: Option<i64>, text: &str) -> Verse {

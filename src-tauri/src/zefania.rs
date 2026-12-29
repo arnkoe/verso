@@ -21,6 +21,7 @@ use std::path::Path;
 use roxmltree::{Document, Node, ParsingOptions};
 
 use crate::lang::msg;
+use crate::openlyrics::normalize;
 use crate::storage::{Bible, BibleBook};
 
 /// Taille maximale lue pour un fichier Zefania : une Bible complète annotée
@@ -75,30 +76,6 @@ fn lang_of(raw: Option<&str>) -> Lang {
     }
 }
 
-// ─── Décodage ───────────────────────────────────────────────────────────────
-
-/// Caractères Windows-1252 des octets 0x80 à 0x9F (œ, apostrophe courbe…) ;
-/// les cases non définies gardent la valeur Latin-1.
-const CP1252_HIGH: [char; 32] = [
-    '€', '\u{81}', '‚', 'ƒ', '„', '…', '†', '‡', 'ˆ', '‰', 'Š', '‹', 'Œ', '\u{8D}', 'Ž',
-    '\u{8F}', '\u{90}', '‘', '’', '“', '”', '•', '–', '—', '˜', '™', 'š', '›', 'œ', '\u{9D}',
-    'ž', 'Ÿ',
-];
-
-/// UTF-8 (BOM toléré) ou UTF-16 avec BOM ; à défaut Latin-1, lu comme
-/// Windows-1252 (sa variante courante dans les fichiers français).
-fn decode(bytes: &[u8]) -> String {
-    crate::openlyrics::decode(bytes).unwrap_or_else(|| {
-        bytes
-            .iter()
-            .map(|&b| match b {
-                0x80..=0x9F => CP1252_HIGH[(b - 0x80) as usize],
-                _ => b as char,
-            })
-            .collect()
-    })
-}
-
 // ─── Lecture ────────────────────────────────────────────────────────────────
 
 fn name_is(n: &Node, names: &[&str]) -> bool {
@@ -118,10 +95,6 @@ fn attr<'a>(n: &Node<'a, '_>, names: &[&str]) -> Option<&'a str> {
 fn number(raw: Option<&str>) -> Option<usize> {
     let digits: String = raw?.trim().chars().take_while(|c| c.is_ascii_digit()).collect();
     digits.parse().ok().filter(|&n| n > 0)
-}
-
-fn normalize(s: &str) -> String {
-    s.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 fn non_empty(s: String) -> Option<String> {
@@ -242,7 +215,7 @@ pub fn parse_full(bytes: &[u8], source_name: &str) -> Result<(Bible, Option<Stri
     if bytes.len() as u64 >= MAX_XML_BYTES {
         return Err(msg!("Fichier trop volumineux.", "The file is too large."));
     }
-    let text = decode(bytes);
+    let text = crate::openlyrics::decode(bytes);
     let opts = ParsingOptions { allow_dtd: true, ..Default::default() };
     let doc = Document::parse_with_options(&text, opts).map_err(|e| msg!("XML illisible : {e}", "Unreadable XML: {e}"))?;
     let root = doc.root_element();
@@ -448,6 +421,14 @@ mod tests {
         let verse = format!(r#"<VERS vnumber="1">a{}b{}c</VERS>"#, "<GRAM>".repeat(n), "</GRAM>".repeat(n));
         let xml = wrap("", &format!(r#"<BIBLEBOOK bnumber="1"><CHAPTER cnumber="1">{verse}</CHAPTER></BIBLEBOOK>"#));
         assert_eq!(parse(xml.as_bytes(), "x.xml").unwrap().books[0].chapters[0][0], "abc");
+    }
+
+    #[test]
+    fn non_breaking_spaces_are_kept() {
+        let text = "Il dit\u{a0}: «\u{202f}Oui\u{202f}»";
+        let xml = wrap("", &format!(r#"<BIBLEBOOK bnumber="1"><CHAPTER cnumber="1"><VERS vnumber="1"> {text}
+            fin </VERS></CHAPTER></BIBLEBOOK>"#));
+        assert_eq!(parse(xml.as_bytes(), "x.xml").unwrap().books[0].chapters[0][0], format!("{text} fin"));
     }
 
     #[test]

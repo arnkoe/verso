@@ -197,7 +197,7 @@ N'importez que des Bibles du domaine public ou dont la licence permet la project
 | `v1`, `c`, `p`, `b`, `i`, `e`, `o` | `verse` (avec son numéro), `chorus`, `prechorus`, `bridge`, `intro`, `outro`, `other` |
 | `m`, `s` | `middle`, `solo` ; exportés en `o`, car OpenLyrics 0.9 réserve `m` et `s` aux parties instrumentales |
 
-Non repris : les accords (les paroles sont gardées), les commentaires, les thèmes, la tonalité, le tempo et les autres propriétés. Avec plusieurs langues, seule la première est importée. Avec plusieurs `<songbook>`, Verso prend celui qui porte le nom du nouveau recueil, sinon le premier. Les chants sans numéro se trouvent par leur titre ou leur première ligne. [`examples/openlyrics-abc.xml`](examples/openlyrics-abc.xml) est le premier chant du recueil d'exemple au format OpenLyrics.
+Non repris : les accords (les paroles sont gardées), les commentaires, les thèmes, la tonalité, le tempo et les autres propriétés. Avec plusieurs langues, seule la première est importée. Avec plusieurs `<songbook>`, Verso prend celui qui porte le nom du nouveau recueil, sinon le premier. Les chants sans numéro se trouvent par leur titre ou leur première ligne. Encodages lus : UTF-8, UTF-16 avec BOM, sinon Latin-1 (Windows-1252). [`examples/openlyrics-abc.xml`](examples/openlyrics-abc.xml) est le premier chant du recueil d'exemple au format OpenLyrics.
 
 ## Pour aller plus loin (partie technique)
 
