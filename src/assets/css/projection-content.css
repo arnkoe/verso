@@ -184,8 +184,7 @@
 }
 
 /* Disposition choisie dans les Réglages : attributs posés sur <html> par
-   applyProjectionLayout() (utils.js). Le centrage vertical se fait dans l'espace
-   laissé par la référence et le crédit. Sans effet sur la taille de police. */
+   applyProjectionLayout() (utils.js). Sans effet sur la taille de police. */
 :root[data-slide-align="center"] .content-text :is(.verse-text, .bible-text, .reference, .copyright) {
   text-align: center;
 }
@@ -200,6 +199,27 @@
 }
 :root[data-slide-valign="center"] .content-text :is(.verse-text, .bible-text) {
   justify-content: center;
+}
+/* Centrage vertical sur le slide entier, et non sur l'espace laissé par la
+   référence et le crédit : la référence prend plus de place en haut que le crédit
+   en bas, ce qui décalerait le texte vers le bas. Une cale de la taille de cet
+   écart (--slide-center-bias, mesuré par balanceSlideCenter) est placée du côté
+   le moins chargé. Elle seule peut rétrécir : un texte long reprend la place et
+   reste sous la référence, sans changer de taille. */
+:root[data-slide-valign="center"] .content-text :is(.verse-inner, .bible-inner) {
+  flex-shrink: 0;
+}
+:root[data-slide-valign="center"] .content-text :is(.verse-text, .bible-text)::before,
+:root[data-slide-valign="center"] .content-text :is(.verse-text, .bible-text)::after {
+  content: "";
+  flex: 0 1 0px;
+  min-height: 0;
+}
+:root[data-slide-valign="center"] .content-text :is(.verse-text, .bible-text)::before {
+  flex-basis: max(0px, calc(-1 * var(--slide-center-bias, 0px)));
+}
+:root[data-slide-valign="center"] .content-text :is(.verse-text, .bible-text)::after {
+  flex-basis: max(0px, var(--slide-center-bias, 0px));
 }
 
 #screen.media-mode,

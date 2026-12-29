@@ -95,9 +95,29 @@ let _currentFit = null;
  * fois la mise en page établie, le second passage corrige la taille.
  */
 function scheduleFit(box, inner, varName) {
-  _currentFit = () => { if (box.isConnected) fitBodyText(box, inner, varName); };
+  _currentFit = () => {
+    if (!box.isConnected) return;
+    fitBodyText(box, inner, varName);
+    balanceSlideCenter(box);
+  };
   _currentFit();
   requestAnimationFrame(_currentFit);
+}
+
+/**
+ * Mesure l'écart entre la place prise au-dessus du bloc texte (référence) et
+ * celle prise en dessous (crédit), en pixels de mise en page. La CSS s'en sert
+ * pour centrer le texte sur le slide entier quand le centrage vertical est choisi.
+ */
+function balanceSlideCenter(box) {
+  const slide = box.parentElement;
+  const s = slide.getBoundingClientRect();
+  if (s.height <= 0) return;
+  const b = box.getBoundingClientRect();
+  // Les rectangles subissent l'échelle (transform) du slide : on la retire.
+  const unscale = slide.offsetHeight / s.height;
+  const bias = ((b.top - s.top) - (s.bottom - b.bottom)) * unscale;
+  box.style.setProperty('--slide-center-bias', bias + 'px');
 }
 
 /**
