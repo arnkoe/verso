@@ -115,7 +115,7 @@ GitHub cannot be reached, the page links to the README on GitHub.
 ## Screenshots
 
 The images in `img/` are captures of the real Verso interface (operator
-window in French and English, projection slides). Regenerate them after a
+window and projection slides, in French and English). Regenerate them after a
 visible change to the app:
 
 ```bash
@@ -152,7 +152,7 @@ honeypot that must stay empty. Attachments must have one of the extensions
 `png`, `jpg`, `jpeg`, `webp`, `pdf`, `zip`, `txt`, `log`, `xml`, `json`,
 `vsongs`, `vbible`, and content that matches it (checked with `finfo`); the list
 is `ATTACHMENT_TYPES` in `feedback.php` and `_FEEDBACK_EXTS` in
-`src/assets/js/utility.js`. The app shrinks large screenshots to a 1920 px
+`src/assets/js/about.js`. The app shrinks large screenshots to a 1920 px
 JPEG. The e-mail keeps each file's original name. The reply is
 `{"ok": true}` or `{"ok": false, "error": "<code>"}` with `empty`, `email`,
 `count`, `too_large`, `type`, `upload`, `rate` or `mail`.

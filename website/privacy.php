@@ -37,7 +37,7 @@
     </nav>
 
     <article class="guide">
-      <p>Last updated: December 23, 2026.</p>
+      <p>Last updated: December 29, 2026.</p>
       <p>This policy covers Verso, the free song and Bible projection software for macOS and Windows (published on the Microsoft Store as “Verso Projection”), and the website verso.akurba.com. Verso is published by AKurba.</p>
 
       <h2 id="summary">In short</h2>

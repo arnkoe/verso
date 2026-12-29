@@ -122,7 +122,11 @@
     },
     async bible_books({ bibleCode }) {
       const b = (await bibles())[bibleCode];
-      return { bible_code: bibleCode, books: b.books.map(x => x.name) };
+      return {
+        bible_code: bibleCode,
+        books: b.books.map(x => x.name),
+        chapter_counts: b.books.map(x => x.chapters.length),
+      };
     },
     // The operator resolves references itself and asks for "<Book> <chapter>".
     async bible_search({ q, bibleCode }) {
