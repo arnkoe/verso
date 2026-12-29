@@ -361,12 +361,15 @@ async function _systemDialog(open, btn) {
   finally { _restoreModalFocus(btn.closest('.content-modal'), btn); }
 }
 
+// « Annuler » et la croix d'une boîte, inactifs pendant un enregistrement.
+function _setCloseDisabled(action, disabled) {
+  document.querySelectorAll(`[data-action="${action}"]`).forEach(b => { b.disabled = disabled; });
+}
+
 // ─── GESTION DES CONTENUS ───────────────────────────────────────────────────
 
 const CONTENT_FILTERS = {
-  // Recueils : la boîte d'import a son propre filtre (Verso et OpenLyrics).
-  // Bibles : format Verso (.vbible, ou .json d'avant ce format) ou Zefania XML.
-  bibles:    { name: 'Verso, Zefania XML', extensions: ['vbible', 'json', 'xml'] },
+  // Recueils et Bibles : voir CONTENT_IMPORTS (content-import.js).
   pdf:       { name: 'PDF', extensions: ['pdf'] },
   images:    { name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp'] },
 };
@@ -513,8 +516,7 @@ async function addCurrentContent() {
   if (!_contentKind) return;
   // Recueils et Bibles : le bouton ouvre directement la boîte d'import, qui
   // porte le choix des fichiers.
-  if (_contentKind === 'songbooks') { await openOpenLyricsImport(); return; }
-  if (_contentKind === 'bibles') { await openBibleImport(); return; }
+  if (CONTENT_IMPORTS[_contentKind]) { openContentImport(_contentKind); return; }
   const selected = await _systemDialog(() => window.__TAURI__.dialog.open({
     multiple: true,
     filters: [CONTENT_FILTERS[_contentKind]],
@@ -635,6 +637,30 @@ function _setEditStatus(text) {
   el.className = 'settings-update-status' + (text ? ' error' : '');
 }
 
+// Vérifie le nom et le code saisis, avec les mêmes règles que côté Rust : ni l'un
+// ni l'autre déjà pris parmi `others` (sans casse), et un code qui contient une
+// lettre ou un chiffre ASCII. Marque les champs fautifs, remplit la ligne d'erreur
+// et renvoie son texte. Ce qui est resté comme dans `current` est accepté.
+function _checkNameAndCode(kind, others, nameInput, codeInput, errorLine, current = {}) {
+  const name = nameInput.value.trim();
+  const code = codeInput.value.trim();
+  const same = (a, b) => (a || '').toLowerCase() === b.toLowerCase();
+  const nameTaken = !!name && name !== current.label && others.some(it => same(it.label, name));
+  const codeTaken = code && code !== current.code ? others.find(it => same(it.code, code))?.code : '';
+  const invalid = !!code && !/[A-Za-z0-9]/.test(code);
+  nameInput.classList.toggle('error', nameTaken);
+  codeInput.classList.toggle('error', !!codeTaken || invalid);
+  const keys = CONTENT_IMPORTS[kind].keys;
+  const msg = nameTaken && codeTaken ? t(keys + '.bothTaken')
+    : codeTaken ? t(keys + '.codeTaken', { code: codeTaken })
+    : nameTaken ? t(keys + '.nameTaken', { name })
+    : invalid ? t('import.codeInvalid')
+    : '';
+  errorLine.textContent = msg;
+  errorLine.hidden = !msg;
+  return msg;
+}
+
 function _renderContentEdit() {
   if (!_contentEdit) return;
   const { kind, item, busy } = _contentEdit;
@@ -644,24 +670,10 @@ function _renderContentEdit() {
   const name = nameInput.value.trim();
   const code = codeInput.value.trim();
   document.getElementById('editTitle').textContent = t(bible ? 'edit.titleBible' : 'edit.titleSongbook');
-  document.getElementById('editCodeHelp').textContent = t(bible ? 'zefania.codeHelp' : 'openlyrics.codeHelp');
-  // Mêmes règles que côté Rust : seul ce qui change est comparé aux autres.
+  document.getElementById('editCodeHelp').textContent = t(CONTENT_IMPORTS[kind].keys + '.codeHelp');
+  // Seul ce qui change est comparé aux autres.
   const others = _contentItems.filter(it => it.filename !== item.filename);
-  const same = (a, b) => (a || '').toLowerCase() === b.toLowerCase();
-  const nameTaken = !!name && name !== item.label && others.some(it => same(it.label, name));
-  const codeTaken = code && code !== item.code ? others.find(it => same(it.code, code))?.code : '';
-  const invalid = !!code && !/[A-Za-z0-9]/.test(code);
-  nameInput.classList.toggle('error', nameTaken);
-  codeInput.classList.toggle('error', !!codeTaken || invalid);
-  const keys = bible ? 'zefania' : 'openlyrics';
-  const msg = nameTaken && codeTaken ? t(keys + '.bothTaken')
-    : codeTaken ? t(keys + '.codeTaken', { code: codeTaken })
-    : nameTaken ? t(keys + '.nameTaken', { name })
-    : invalid ? t('zefania.codeInvalid')
-    : '';
-  const errorLine = document.getElementById('editError');
-  errorLine.textContent = msg;
-  errorLine.hidden = !msg;
+  const msg = _checkNameAndCode(kind, others, nameInput, codeInput, document.getElementById('editError'), item);
   nameInput.disabled = codeInput.disabled = busy;
   const saveBtn = document.getElementById('editSaveBtn');
   saveBtn.querySelector('span').textContent = t(busy ? 'edit.saving' : 'edit.save');
@@ -780,415 +792,7 @@ async function _exportContent(btn, format) {
   }
 }
 
-// ─── OPENLYRICS ─────────────────────────────────────────────────────────────
-
-// Import : une seule boîte, vide à l'ouverture, ouverte par « Ajouter ». Elle
-// accepte le format Verso (.vsongs, ou .json d'avant ce format) ou
-// OpenLyrics (.xml, .zip), pas les deux à la fois. Un import ajoute un seul
-// recueil.
-// - Verso : un seul fichier, qui garde son nom et son code ; les champs Nom
-//   et Code sont masqués (même règle que l'ancien « Ajouter »).
-// - OpenLyrics : les champs apparaissent après le choix ; le nom d'un fichier
-//   seul est proposé comme nom (`autoName`). « Ajouter » reste inactif tant
-//   que le nom ou le code manque, ou qu'un recueil porte déjà ce nom ou ce
-//   code. L'import crée toujours un recueil.
-const _olImport = { open: false, paths: [], books: [], busy: false, autoName: '' };
-const _VERSO_SONGBOOK_EXTS = ['vsongs', 'json'];
-
-// Format des fichiers choisis : 'verso' (un seul fichier), 'openlyrics',
-// 'mixed' (plusieurs fichiers dont au moins un Verso) ou '' (aucun).
-function _olFormat() {
-  const paths = _olImport.paths;
-  if (!paths.length) return '';
-  const verso = paths.filter(p => _VERSO_SONGBOOK_EXTS.includes(p.split('.').pop().toLowerCase())).length;
-  return !verso ? 'openlyrics' : paths.length === 1 ? 'verso' : 'mixed';
-}
-
-async function openOpenLyricsImport() {
-  const modal = document.getElementById('olImportModal');
-  if (!modal) return;
-  Object.assign(_olImport, { open: true, paths: [], books: [], busy: false, autoName: '' });
-  document.getElementById('olName').value = '';
-  document.getElementById('olCode').value = '';
-  _setOlStatus('', '');
-  _renderOpenLyricsImport();
-  _openModal(modal, document.getElementById('olPickBtn'), closeOpenLyricsImport);
-  try { _olImport.books = await apiListSongbooks(); } catch (_) { _olImport.books = []; }
-  _renderOpenLyricsImport();
-}
-
-function closeOpenLyricsImport() {
-  const modal = document.getElementById('olImportModal');
-  if (!modal || _olImport.busy) return;
-  _closeModal(modal);
-  _olImport.open = false;
-  _olImport.paths = [];
-}
-
-function _setOlStatus(text, kind) {
-  const el = document.getElementById('olStatus');
-  if (!el) return;
-  el.textContent = text || '';
-  el.className = 'settings-update-status' + (kind ? ' ' + kind : '');
-}
-
-// Nom ou code déjà pris (comparaison sans casse, comme côté Rust).
-function _olConflicts() {
-  const name = document.getElementById('olName').value.trim().toLowerCase();
-  const code = document.getElementById('olCode').value.trim().toLowerCase();
-  const byCode = code && _olImport.books.find(b => (b.code || '').toLowerCase() === code);
-  return {
-    name: !!name && _olImport.books.some(b => (b.name || '').toLowerCase() === name),
-    // Code existant tel qu'il est écrit dans son recueil, pour le message.
-    code: byCode ? byCode.code : '',
-  };
-}
-
-// « Annuler » et la croix d'une boîte d'import, inactifs pendant un ajout.
-function _setCloseDisabled(action, disabled) {
-  document.querySelectorAll(`[data-action="${action}"]`).forEach(b => { b.disabled = disabled; });
-}
-
-function _renderOpenLyricsImport() {
-  if (!_olImport.open) return;
-  const nameInput = document.getElementById('olName');
-  const codeInput = document.getElementById('olCode');
-  const picked = document.getElementById('olPicked');
-  const errorLine = document.getElementById('olError');
-  const importBtn = document.getElementById('olImportBtn');
-  const paths = _olImport.paths;
-  const format = _olFormat();
-  const verso = format === 'verso';
-  const fields = format === 'openlyrics';
-  document.getElementById('olFields').hidden = !fields;
-  document.getElementById('olCodeHelp').hidden = !fields;
-  document.getElementById('olFromFile').hidden = !verso;
-  picked.textContent = !paths.length ? t('openlyrics.nothingPicked')
-    : paths.length === 1 ? paths[0].split(/[\\/]/).pop()
-    : t('openlyrics.pickedMany', { count: String(paths.length) });
-  picked.title = paths.length === 1 ? paths[0] : '';
-  const taken = fields ? _olConflicts() : { name: false, code: '' };
-  nameInput.classList.toggle('error', taken.name);
-  codeInput.classList.toggle('error', !!taken.code);
-  const msg = format === 'mixed' ? t('openlyrics.mixed')
-    : taken.name && taken.code ? t('openlyrics.bothTaken')
-    : taken.code ? t('openlyrics.codeTaken', { code: taken.code })
-    : taken.name ? t('openlyrics.nameTaken', { name: nameInput.value.trim() })
-    : '';
-  errorLine.textContent = msg;
-  errorLine.hidden = !msg;
-  const span = importBtn.querySelector('span');
-  if (span) span.textContent = t(_olImport.busy ? 'openlyrics.importing' : 'openlyrics.import');
-  importBtn.disabled = _olImport.busy || !paths.length || format === 'mixed'
-    || (!verso && (!nameInput.value.trim() || !codeInput.value.trim() || taken.name || !!taken.code));
-  document.getElementById('olPickBtn').disabled = _olImport.busy;
-  _setCloseDisabled('closeOpenLyricsImport', _olImport.busy);
-}
-
-async function pickOpenLyricsFiles() {
-  const selected = await _systemDialog(() => window.__TAURI__.dialog.open({
-    multiple: true,
-    filters: [{ name: 'Verso, OpenLyrics', extensions: ['vsongs', 'json', 'xml', 'zip'] }],
-  }), document.getElementById('olPickBtn'));
-  if (!selected) return;
-  _olImport.paths = Array.isArray(selected) ? selected : [selected];
-  _setOlStatus('', '');
-  const nameInput = document.getElementById('olName');
-  const openlyrics = _olFormat() === 'openlyrics';
-  // Un nom tapé par l'utilisateur est gardé d'un choix de fichiers à l'autre.
-  const suggest = openlyrics && [_olImport.autoName, ''].includes(nameInput.value.trim());
-  if (suggest) {
-    const paths = _olImport.paths;
-    _olImport.autoName = paths.length === 1
-      ? paths[0].split(/[\\/]/).pop().replace(/\.[^.]+$/, '').trim() : '';
-    nameInput.value = _olImport.autoName;
-  }
-  _renderOpenLyricsImport();
-  if (openlyrics) nameInput.focus();
-  else _restoreModalFocus(document.getElementById('olImportModal'), document.getElementById('olPickBtn'));
-  if (suggest) nameInput.select();
-}
-
-async function runOpenLyricsImport() {
-  const btn = document.getElementById('olImportBtn');
-  if (!btn || btn.disabled) return;
-  if (_olFormat() === 'verso') { await _runVersoSongbookImport(); return; }
-  const name = document.getElementById('olName').value.trim();
-  const code = document.getElementById('olCode').value.trim();
-  _olImport.busy = true;
-  _setOlStatus('', '');
-  _renderOpenLyricsImport();
-  let result;
-  try {
-    result = await apiImportOpenLyrics(_olImport.paths, name, code);
-  } catch (err) {
-    _setOlStatus(t('openlyrics.importError', { err: String(err) }), 'error');
-    return;
-  } finally {
-    _olImport.busy = false;
-    _renderOpenLyricsImport();
-    _restoreModalFocus(document.getElementById('olImportModal'), document.getElementById('olImportBtn'));
-  }
-  if (!result.imported) {
-    _setOlStatus(t('openlyrics.noSongs'), 'error');
-    return;
-  }
-  closeOpenLyricsImport();
-  let msg = _countMsg('openlyrics.imported', result.imported);
-  if (result.ignored) msg += ' ' + _countMsg('openlyrics.ignored', result.ignored);
-  await refreshContentList();
-  applyContentChange('songbooks');
-  _setContentStatus(msg, 'ok', 'songbooks');
-}
-
-// Recueil au format Verso, ajouté comme par l'ancien « Ajouter ». Si un recueil
-// de même code existe, rien n'est importé avant confirmation. En cas d'échec,
-// l'erreur reste dans la boîte ; sinon le bilan passe au pied des Réglages.
-async function _runVersoSongbookImport(replace = false) {
-  _olImport.busy = true;
-  _setOlStatus('', '');
-  _renderOpenLyricsImport();
-  let existing;
-  try {
-    existing = await apiImportContent('songbooks', _olImport.paths[0], replace);
-  } catch (err) {
-    _setOlStatus(t('settings.importError', { err: String(err) }), 'error');
-    return;
-  } finally {
-    _olImport.busy = false;
-    _renderOpenLyricsImport();
-    _restoreModalFocus(document.getElementById('olImportModal'), document.getElementById('olImportBtn'));
-  }
-  if (existing) {
-    _openReplaceConfirm('songbooks', existing, () => _runVersoSongbookImport(true));
-    return;
-  }
-  closeOpenLyricsImport();
-  await refreshContentList();
-  applyContentChange('songbooks');
-  _setContentStatus(t(replace ? 'openlyrics.replacedOne' : 'openlyrics.addedOne'), 'ok', 'songbooks');
-}
-
-// Confirmation avant de remplacer un recueil ou une Bible de même code, par-
-// dessus la boîte d'import. Fermée sans « Remplacer », elle laisse celle-ci
-// telle quelle.
-let _replaceConfirm = null;
-
-function _openReplaceConfirm(kind, existing, onConfirm) {
-  _replaceConfirm = { kind, existing, onConfirm };
-  _renderReplaceConfirm();
-  // La fermeture rend le focus au bouton « Ajouter » de la boîte d'import.
-  const importBtn = document.getElementById(kind === 'bibles' ? 'zefImportBtn' : 'olImportBtn');
-  _openModal(document.getElementById('replaceModal'), document.getElementById('replaceCancelBtn'), closeReplaceConfirm, importBtn);
-}
-
-function _renderReplaceConfirm() {
-  if (!_replaceConfirm) return;
-  const { kind, existing } = _replaceConfirm;
-  const suffix = kind === 'bibles' ? 'Bible' : 'Songbook';
-  document.getElementById('replaceTitle').textContent = t('replace.title' + suffix);
-  document.getElementById('replaceText').textContent = t('replace.text' + suffix, existing);
-}
-
-function closeReplaceConfirm() {
-  if (!_replaceConfirm) return;
-  _replaceConfirm = null;
-  _closeModal(document.getElementById('replaceModal'));
-}
-
-function confirmReplace() {
-  const onConfirm = _replaceConfirm?.onConfirm;
-  closeReplaceConfirm();
-  onConfirm?.();
-}
-
-document.getElementById('olImportModal')?.addEventListener('input', e => {
-  if (e.target.closest('.ol-input')) _renderOpenLyricsImport();
-});
-
-document.getElementById('olImportModal')?.addEventListener('keydown', e => {
-  if (e.key === 'Enter' && e.target.closest('.ol-input')) {
-    e.preventDefault();
-    runOpenLyricsImport();
-  }
-});
-
-// Import d'une Bible : « Ajouter » ouvre la boîte, vide. « Choisir un
-// fichier… » prend un seul fichier, donc une seule Bible par import.
-// - Zefania XML (.xml) : la boîte est préremplie avec le nom et le code
-//   proposés par le fichier. Mêmes règles que l'import OpenLyrics : nom et
-//   code requis, ni l'un ni l'autre déjà pris.
-// - Format Verso (.vbible, ou .json d'avant ce format) : les champs Nom et
-//   Code sont masqués, la Bible garde le nom et le code de son fichier (une
-//   Bible de même code est remplacée après confirmation, comme un recueil).
-// `reading` : jeton de la lecture en cours d'un fichier Zefania ; fermer la boîte
-// l'efface, et le résultat est alors ignoré.
-const _bibleImport = { open: false, candidate: null, verso: '', bibles: [], busy: false, reading: null };
-const _VERSO_BIBLE_EXTS = ['vbible', 'json'];
-
-async function openBibleImport() {
-  const modal = document.getElementById('zefImportModal');
-  if (!modal) return;
-  _setContentStatus('', '');
-  Object.assign(_bibleImport, { open: true, candidate: null, verso: '', bibles: [], busy: false, reading: null });
-  document.getElementById('zefName').value = '';
-  document.getElementById('zefCode').value = '';
-  _setZefStatus('', '');
-  _renderBibleImport();
-  _openModal(modal, document.getElementById('zefPickBtn'), closeBibleImport);
-  try { _bibleImport.bibles = await apiListBibles(); } catch (_) { _bibleImport.bibles = []; }
-  _renderBibleImport();
-}
-
-async function pickBibleFiles() {
-  if (!_bibleImport.open || _bibleImport.busy || _bibleImport.reading) return;
-  const selected = await _systemDialog(() => window.__TAURI__.dialog.open({
-    multiple: false,
-    filters: [CONTENT_FILTERS.bibles],
-  }), document.getElementById('zefPickBtn'));
-  if (!selected) return;
-  const source = Array.isArray(selected) ? selected[0] : selected;
-  Object.assign(_bibleImport, { candidate: null, verso: '' });
-  _setZefStatus('', '');
-  if (_VERSO_BIBLE_EXTS.includes(source.split('.').pop().toLowerCase())) {
-    _bibleImport.verso = source;
-    _renderBibleImport();
-    _restoreModalFocus(document.getElementById('zefImportModal'), document.getElementById('zefPickBtn'));
-    return;
-  }
-  const reading = _bibleImport.reading = {};
-  _setZefStatus(t('zefania.reading'), '');
-  _renderBibleImport();
-  let candidate = null;
-  let readErr = '';
-  try {
-    candidate = { source, ...await apiZefaniaCandidate(source) };
-  } catch (err) { readErr = String(err); }
-  if (_bibleImport.reading !== reading) return;
-  _bibleImport.reading = null;
-  _setZefStatus('', '');
-  _bibleImport.candidate = candidate;
-  if (candidate) {
-    document.getElementById('zefName').value = candidate.name || '';
-    document.getElementById('zefCode').value = candidate.code || '';
-  }
-  _renderBibleImport();
-  if (candidate) document.getElementById(candidate.name ? 'zefCode' : 'zefName')?.focus();
-  else _restoreModalFocus(document.getElementById('zefImportModal'), document.getElementById('zefPickBtn'));
-  if (readErr) _setZefStatus(t('zefania.readError', { err: readErr }), 'error');
-}
-
-// Ferme la boîte ; après un import réussi, bilan au pied des Réglages
-// (`replaced` : une Bible de même code vient d'être remplacée).
-async function _finishBibleImport(imported, replaced = false) {
-  const modal = document.getElementById('zefImportModal');
-  if (modal) _closeModal(modal);
-  Object.assign(_bibleImport, { open: false, candidate: null, verso: '', reading: null });
-  if (!imported) return;
-  await refreshContentList();
-  applyContentChange('bibles');
-  _setContentStatus(t(replaced ? 'settings.replacedBiblesOne' : 'settings.importedBiblesOne'), 'ok', 'bibles');
-}
-
-function closeBibleImport() {
-  if (!_bibleImport.open || _bibleImport.busy) return;
-  _finishBibleImport(false);
-}
-
-function _setZefStatus(text, kind) {
-  const el = document.getElementById('zefStatus');
-  if (!el) return;
-  el.textContent = text || '';
-  el.className = 'settings-update-status' + (kind ? ' ' + kind : '');
-}
-
-// Nom ou code déjà pris (sans casse, comme côté Rust), code sans lettre ni
-// chiffre ASCII.
-function _bibleConflicts() {
-  const name = document.getElementById('zefName').value.trim().toLowerCase();
-  const rawCode = document.getElementById('zefCode').value.trim();
-  const code = rawCode.toLowerCase();
-  const byCode = code && _bibleImport.bibles.find(b => (b.code || '').toLowerCase() === code);
-  return {
-    name: !!name && _bibleImport.bibles.some(b => (b.name || '').toLowerCase() === name),
-    code: byCode ? byCode.code : '',
-    invalid: !!rawCode && !/[A-Za-z0-9]/.test(rawCode),
-  };
-}
-
-function _renderBibleImport() {
-  if (!_bibleImport.open) return;
-  const c = _bibleImport.candidate;
-  const verso = _bibleImport.verso;
-  document.getElementById('zefFields').hidden = !c;
-  document.getElementById('zefCodeHelp').hidden = !c;
-  document.getElementById('zefFromFile').hidden = !verso;
-  const picked = document.getElementById('zefPicked');
-  picked.textContent = c ? c.label : verso ? verso.split(/[\\/]/).pop() : t('openlyrics.nothingPicked');
-  picked.title = c ? c.source : verso;
-  const nameInput = document.getElementById('zefName');
-  const codeInput = document.getElementById('zefCode');
-  const taken = c ? _bibleConflicts() : { name: false, code: '', invalid: false };
-  nameInput.classList.toggle('error', taken.name);
-  codeInput.classList.toggle('error', !!taken.code || taken.invalid);
-  const msg = taken.name && taken.code ? t('zefania.bothTaken')
-    : taken.code ? t('zefania.codeTaken', { code: taken.code })
-    : taken.name ? t('zefania.nameTaken', { name: nameInput.value.trim() })
-    : taken.invalid ? t('zefania.codeInvalid')
-    : '';
-  const errorLine = document.getElementById('zefError');
-  errorLine.textContent = msg;
-  errorLine.hidden = !msg;
-  const busy = _bibleImport.busy;
-  const importBtn = document.getElementById('zefImportBtn');
-  const span = importBtn.querySelector('span');
-  if (span) span.textContent = t(busy ? 'openlyrics.importing' : 'openlyrics.import');
-  importBtn.disabled = busy || (verso ? false : (!c || !nameInput.value.trim()
-    || !codeInput.value.trim() || taken.name || !!taken.code || taken.invalid));
-  document.getElementById('zefPickBtn').disabled = busy || !!_bibleImport.reading;
-  _setCloseDisabled('closeBibleImport', busy);
-}
-
-async function runBibleImport(replace = false) {
-  const btn = document.getElementById('zefImportBtn');
-  if (!btn || btn.disabled || !_bibleImport.open) return;
-  const c = _bibleImport.candidate;
-  const verso = _bibleImport.verso;
-  if (!c && !verso) return;
-  const name = document.getElementById('zefName').value.trim();
-  const code = document.getElementById('zefCode').value.trim();
-  _bibleImport.busy = true;
-  _setZefStatus('', '');
-  _renderBibleImport();
-  let existing = null;
-  try {
-    if (verso) existing = await apiImportContent('bibles', verso, replace);
-    else await apiImportZefania(c.source, name, code);
-  } catch (err) {
-    _setZefStatus(t('openlyrics.importError', { err: String(err) }), 'error');
-    return;
-  } finally {
-    _bibleImport.busy = false;
-    _renderBibleImport();
-    _restoreModalFocus(document.getElementById('zefImportModal'), document.getElementById('zefImportBtn'));
-  }
-  if (existing) {
-    _openReplaceConfirm('bibles', existing, () => runBibleImport(true));
-    return;
-  }
-  await _finishBibleImport(true, replace);
-}
-
-document.getElementById('zefImportModal')?.addEventListener('input', e => {
-  if (e.target.closest('.zef-input')) _renderBibleImport();
-});
-
-document.getElementById('zefImportModal')?.addEventListener('keydown', e => {
-  if (e.key === 'Enter' && e.target.closest('.zef-input')) {
-    e.preventDefault();
-    runBibleImport();
-  }
-});
+// ─── CONFIRMATION DE SUPPRESSION ────────────────────────────────────────────
 
 _contentList.addEventListener('input', e => {
   const input = e.target.closest('.content-mgr-confirm-input');
