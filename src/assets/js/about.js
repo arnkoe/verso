@@ -345,8 +345,9 @@ document.getElementById('fbMessage')?.addEventListener('input', _renderFeedback)
 document.getElementById('fbEmail')?.addEventListener('input', e => e.target.classList.remove('error'));
 
 async function sendFeedback() {
+  // Cmd/Ctrl+Entrée suit les mêmes règles que le bouton (voir _renderFeedback).
+  if (!_feedback.open || document.getElementById('fbSendBtn').disabled) return;
   const message = document.getElementById('fbMessage');
-  if (!_feedback.open || _feedback.busy || _feedback.pending || _feedback.sent || !message?.value.trim()) return;
   const email = document.getElementById('fbEmail');
   if (email.value.trim() && !email.checkValidity()) {
     email.classList.add('error');
