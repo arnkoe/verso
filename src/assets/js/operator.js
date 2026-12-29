@@ -452,6 +452,8 @@ function projectVerse(i) {
     songbook_code: state.song.songbook_code,
     source_number: state.song.source_number,
     verseText: state.song.verses[i].text,
+    // Types et numéros : de quoi retraduire les libellés d'un chant déjà projeté.
+    verses: state.song.verses.map(({ type, number }) => ({ type, number })),
     verseLabels: state.song.verses.map(v => verseShortLabel(v.type, v.number)),
     // Ligne de crédit : l'auteur, suivi du copyright quand il existe.
     copyright: [state.song.author, state.song.copyright]
@@ -938,6 +940,7 @@ function projectBibleVerse(i) {
     // Nom lisible de la traduction pour l'en-tête de projection (le code sert
     // de repli si la bible n'expose pas de nom).
     bibleName: bibleName(state.bible.bibleCode),
+    translationLabel: t('projection.translation', { name: bibleName(state.bible.bibleCode) }),
     reference: `${v.book} ${v.chapter}:${v.verse}`,
     text: v.text,
     copyright: state.bible?.copyright || '',
@@ -1964,6 +1967,28 @@ function _applyRenamedCode(kind, { from, to }) {
 function _retranslateDynamic() {
   if (state.song) renderVerseList();
   if (state.bible?.verses?.length) renderBibleTranslations();
+  _retranslateProjection();
+}
+
+// Retraduit le plan du chant ou la mention de traduction du verset projeté, à
+// partir du contenu projeté lui-même : l'opérateur peut en avoir ouvert un autre.
+// Masqué, il le reste, et revient dans la nouvelle langue. Sans passer par
+// project(), qui déplacerait les repères des listes.
+function _retranslateProjection() {
+  const current = state.projection;
+  const content = current?.type === 'blank' ? current.previous : current;
+  let labels;
+  if (content?.type === 'song' && content.verses) {
+    labels = { verseLabels: content.verses.map(v => verseShortLabel(v.type, v.number)) };
+  } else if (content?.type === 'bible') {
+    labels = { translationLabel: t('projection.translation', { name: content.bibleName || content.bibleCode }) };
+  } else return;
+  lastActiveProjection = { ...content, ...labels };
+  state.projection = content === current
+    ? lastActiveProjection
+    : { ...current, previous: lastActiveProjection };
+  updatePreview(state.projection);
+  apiSetProjectionState(state.projection);
 }
 
 // ─── SYNCHRONISATION DES RECUEILS (superutilisateurs) ──────────────────────────
