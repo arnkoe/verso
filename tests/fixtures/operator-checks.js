@@ -675,7 +675,145 @@ check('images : sélection, projection, reprise', async o => {
   same(o.text('#imageTitle'), 'a <b>.png');
 });
 
+// PDF minimal de `n` pages vides, en URL data:.
+function pdfUrl(n) {
+  const kids = Array.from({ length: n }, (_, i) => `${3 + i} 0 R`).join(' ');
+  const objects = ['<</Type/Catalog/Pages 2 0 R>>', `<</Type/Pages/Kids[${kids}]/Count ${n}>>`,
+    ...Array(n).fill('<</Type/Page/Parent 2 0 R/MediaBox[0 0 160 90]>>')];
+  return 'data:application/pdf;base64,' + btoa('%PDF-1.4\n'
+    + objects.map((body, i) => `${i + 1} 0 obj${body}endobj\n`).join('') + 'trailer<</Root 1 0 R>>');
+}
+
+check('PDF : sélection, projection, page suivante', async o => {
+  o.handlers.list_content = ({ kind }) => (kind === 'pdf' ? [{ filename: 'a.pdf' }, { filename: 'b.pdf' }] : []);
+  o.handlers.media_path = () => pdfUrl(3);
+  await o.tab('pdf');
+  await o.click('#pdfList .content-item', 600);
+  same([o.text('#pdfTitle'), o.$$('#pdfPageList .pdf-page-item').length, o.live('#pdfPageList')], ['a.pdf', 3, []]);
+  await o.key('Enter');
+  same([o.projected(), o.live('#pdfPageList')], [{ type: 'pdf', filename: 'a.pdf', page: 1 }, [1]]);
+  await o.click('#btnNext');
+  await o.click('#btnNext');
+  same([o.projected().page, o.$('#btnNext').disabled], [3, true]);
+  await o.click('#pdfList .content-item:nth-child(2)', 600);
+  same([o.text('#pdfTitle'), o.live('#pdfPageList'), o.projected().filename], ['b.pdf', [], 'a.pdf'], 'sélectionné, pas projeté');
+});
+
+// ─── LANGUE, SYNCHRONISATION, RELECTURES ─────────────────────────────────────
+
+check('langue : contenu projeté et masqué retraduit', async o => {
+  await o.openSong(1);
+  await o.click('#verseList [data-verse="1"]');
+  await openBible(o, 'jean 3');
+  o.get("setLang('en', _retranslateDynamic)");
+  await o.settle();
+  same([o.projected().verseLabels, o.projected().verse], [['V1', 'C'], 1]);
+  same([o.text('#bibleSubtitle'), o.live('#verseList')], ['Translation: Darby', [1]]);
+  await o.click('#btnHideProjection');
+  o.get("setLang('fr', _retranslateDynamic)");
+  await o.settle();
+  same([o.projected().type, o.projected().previous.verseLabels], ['blank', ['S1', 'R']]);
+});
+
+check('synchro : récupération, échec et publication', async o => {
+  o.get('_syncEnabled = true');
+  await o.openSong(1);
+  o.handlers.sync_pull = () => { o.w.__fixtureRenameCode('songbooks', 'HEC', 'Hymnes corrigés', 'HEC'); return { changed: true }; };
+  await o.get('_runSyncPullOnLaunch()');
+  await o.settle();
+  same([o.get('state.songId'), o.text('#songList .content-item .item-title'), o.text('#syncStatus')], [1001, 'Hymnes corrigés', o.get("t('sync.ok')")]);
+  o.fail.sync_pull = 'réseau';
+  await o.get('_runSyncPullOnLaunch()');
+  same([o.text('#syncStatus'), o.visible('#syncStatus')], [o.get("t('sync.error')"), true]);
+  o.handlers.sync_push = () => ({ changed: true });
+  for (const text of ['Un', 'Deux']) { await edit(o, text); await o.click('#btnSaveSong'); }
+  same(o.calls('sync_push').length, 0);
+  await o.sleep(3100);
+  same([o.calls('sync_push').length, o.text('#syncStatus')], [1, o.get("t('sync.ok')")], 'publications regroupées');
+});
+
+check('chants : relectures croisées, la plus récente gagne', async o => {
+  let n = 0;
+  o.delay.list_songs = () => (n++ ? 5 : 60);
+  const list = o.handlers.list_songs;
+  o.handlers.list_songs = () => list().filter(s => s.id !== 0 || n > 1);
+  o.get("applyContentChange('songbooks')");
+  o.get("applyContentChange('songbooks')");
+  o.data.songs.find(s => s.id === 1).title = 'Titre récent';
+  await o.settle(20);
+  o.data.songs.find(s => s.id === 1).title = 'Titre ancien';
+  await o.settle(80);
+  same(o.get('songCache.find(s => s.id === 1).title'), 'Titre récent');
+});
+
+check('chants : chant sans strophe', async o => {
+  await o.addSongs({ title: 'Vide', verses: [], source_number: null });
+  await o.openSong(500);
+  same([o.text('#songTitle'), o.$('#btnNext').disabled], ['Vide', true]);
+  o.get('document.activeElement.blur()');
+  await o.key('ArrowDown');
+  await o.key('Enter');
+  same(o.calls('set_projection_state').length, 0);
+  await edit(o, 'Première');
+  await o.click('#btnSaveSong');
+  same(o.texts('#verseList .strophe-number'), ['S1']);
+});
+
+check('clavier : Cmd W sous une modale, touches dans une liste', async o => {
+  await o.openSong(1);
+  o.get('openSettings()');
+  await o.settle();
+  o.get('document.activeElement.blur()');
+  await o.key('ArrowDown');
+  await o.key('Enter');
+  same(o.calls('set_projection_state').length, 0, 'flèches sous une modale');
+  same([await o.key('w', { metaKey: true }), o.get('modalOpen()')], [true, false]);
+  same(await o.key('w', { metaKey: true }), false, 'Cmd W sans modale');
+  same(await o.key('p', { ctrlKey: true, altKey: true }), false, 'Ctrl Alt P');
+  o.get('document.activeElement.blur()');
+  await o.key('ArrowUp');
+  same(o.calls('set_projection_state').length, 0, 'rien avant la première strophe');
+  await o.key('ArrowDown');
+  same(o.projected().verse, 0);
+});
+
 // ─── AFFICHAGE ───────────────────────────────────────────────────────────────
+
+// Contraste WCAG entre la couleur d'un texte et le premier fond opaque derrière lui.
+function contrast(o, el) {
+  const canvas = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+  const rgba = color => { canvas.clearRect(0, 0, 1, 1); canvas.fillStyle = color; canvas.fillRect(0, 0, 1, 1); return canvas.getImageData(0, 0, 1, 1).data; };
+  const luminance = c => [0.2126, 0.7152, 0.0722].reduce((sum, k, i) => {
+    const v = c[i] / 255;
+    return sum + k * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  }, 0);
+  let back = el;
+  while (back.parentElement && rgba(o.w.getComputedStyle(back).backgroundColor)[3] < 255) back = back.parentElement;
+  const [a, b] = [rgba(o.w.getComputedStyle(el).color), rgba(o.w.getComputedStyle(back).backgroundColor)].map(luminance);
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+
+for (const theme of ['light', 'dark']) {
+  check(`affichage : thème ${theme}, textes lisibles`, async o => {
+    o.get(`setTheme('operator_theme', '${theme}')`);
+    await o.openSong(1);
+    await o.click('#verseList [data-verse="0"]');
+    await o.type('#songSearchInput', 'chant');
+    await o.sleep(250);
+    const test = selectors => {
+      for (const selector of selectors) {
+        const ratio = contrast(o, o.$(selector));
+        ok(ratio >= 4.5, `${selector} : contraste ${ratio.toFixed(2)}`);
+      }
+    };
+    test(['#songTitle', '#songSubtitle', '#songList .item-title', '#songList .item-source', '#songSearchInput',
+      '#verseList .active .strophe-text', '#verseList [data-verse="1"] .strophe-text', '#btnProject']);
+    await edit(o);
+    test([EDITOR, '#btnSaveSong', '#btnCancelSong']);
+  });
+}
+
+// ─── TAILLES ───────────────────────────────────────────────────────────────
 
 const LONG = 'Anticonstitutionnellement'.repeat(12);
 for (const lang of ['fr', 'en']) for (const size of [[1280, 820], [901, 700], [899, 700], [500, 600]]) {

@@ -30,9 +30,12 @@ async function loadSongCache() {
   // Réutilise la promesse en cours et la réinitialise en cas d'échec
   // pour permettre une nouvelle tentative au prochain appel.
   if (!songCachePromise) {
-    songCachePromise = Promise.all([apiListSongs(), loadSongbookNames()])
-      .then(([s]) => { songCache = s; return s; })
-      .catch(err => { songCachePromise = null; throw err; });
+    // Une lecture lancée avant une invalidation ne remplit plus le cache : ses
+    // identifiants de session sont périmés.
+    const reading = Promise.all([apiListSongs(), loadSongbookNames()])
+      .then(([s]) => { if (songCachePromise === reading) songCache = s; return s; })
+      .catch(err => { if (songCachePromise === reading) songCachePromise = null; throw err; });
+    songCachePromise = reading;
   }
   return songCachePromise;
 }
