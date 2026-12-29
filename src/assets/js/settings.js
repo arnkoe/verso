@@ -58,6 +58,7 @@ function showSettingsSection(name) {
   document.getElementById('settingsContent').hidden = !content;
   document.getElementById('settingsBody').scrollTop = 0;
   _contentKind = content ? section : null;
+  _contentItems = [];
   _setContentStatus('', '');
   if (section === 'projection') {
     _renderSavedScreen(_savedScreen());

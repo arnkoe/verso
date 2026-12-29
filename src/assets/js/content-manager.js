@@ -43,7 +43,7 @@ function _setCloseDisabled(action, disabled) {
 }
 
 let _contentKind = null; // rubrique de contenus affichée, ou null
-let _contentItems = []; // derniers contenus listés (voir `list_content`)
+let _contentItems = []; // contenus de cette rubrique (voir `list_content`), vide avant leur lecture
 
 // Message au pied du volet. `contentKind` : type concerné par une opération qui a
 // pu durer ; le message est abandonné si une autre rubrique est affichée.
