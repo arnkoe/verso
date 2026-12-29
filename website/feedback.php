@@ -171,7 +171,8 @@ foreach ($uploads as $i => $upload) {
 }
 
 $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
-if (!withinLimit('day', MAX_PER_DAY, 86400) || !withinLimit('ip:' . $ip, MAX_PER_IP_HOUR, 3600)) {
+// The address first: once blocked, it must not use up the daily limit of everyone.
+if (!withinLimit('ip:' . $ip, MAX_PER_IP_HOUR, 3600) || !withinLimit('day', MAX_PER_DAY, 86400)) {
     reply(429, 'rate');
 }
 
