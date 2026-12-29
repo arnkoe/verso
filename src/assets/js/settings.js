@@ -368,8 +368,9 @@ function _setCloseDisabled(action, disabled) {
 
 // ─── GESTION DES CONTENUS ───────────────────────────────────────────────────
 
-const CONTENT_FILTERS = {
-  // Recueils et Bibles : voir CONTENT_IMPORTS (content-import.js).
+// Mêmes extensions que storage::content_kind côté Rust. Recueils et Bibles : voir
+// CONTENT_IMPORTS (content-import.js).
+const MEDIA_FILTERS = {
   pdf:       { name: 'PDF', extensions: ['pdf'] },
   images:    { name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp'] },
 };
@@ -519,7 +520,7 @@ async function addCurrentContent() {
   if (CONTENT_IMPORTS[_contentKind]) { openContentImport(_contentKind); return; }
   const selected = await _systemDialog(() => window.__TAURI__.dialog.open({
     multiple: true,
-    filters: [CONTENT_FILTERS[_contentKind]],
+    filters: [MEDIA_FILTERS[_contentKind]],
   }), document.getElementById('contentAddBtn'));
   if (!selected) return;
   await _importPaths(Array.isArray(selected) ? selected : [selected]);

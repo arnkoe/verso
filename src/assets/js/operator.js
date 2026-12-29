@@ -24,6 +24,17 @@ const state = {
 };
 let lastActiveProjection = null;
 
+// Onglets, dans l'ordre visuel. `section` : colonne de recherche ; `input` et
+// `list` : son champ et sa liste ; `panel` : zone centrale ; `content` : contenu
+// ouvert dans l'onglet, null à défaut.
+const TABS = {
+  cantiques: { section: 'searchCantiques', input: 'songSearchInput', list: 'songList', panel: 'panelCantique', content: () => state.song },
+  bible: { section: 'searchBible', input: 'bibleSearchInput', list: 'bibleList', panel: 'panelBible', content: () => state.bible },
+  pdf: { section: 'listPdf', input: 'pdfSearchInput', list: 'pdfList', panel: 'panelPdf', content: () => state.pdf },
+  images: { section: 'listImages', input: 'imageSearchInput', list: 'imageList', panel: 'panelImages', content: () => state.image },
+};
+const TAB_ORDER = Object.keys(TABS);
+
 // Traduit l'interface statique selon la langue stockée (anglais par défaut),
 // avant que le reste du script ne peuple les listes dynamiques.
 applyI18n();
@@ -121,27 +132,17 @@ tauriEvent.listen('projection-update', e => {
 
 function switchSideTab(tab) {
   state.activeTab = tab;
-  TAB_ORDER.forEach(t => {
-    document.getElementById('tab' + t[0].toUpperCase() + t.slice(1)).classList.toggle('active', t === tab);
-  });
+  for (const btn of document.querySelectorAll('.tabs .tab')) btn.classList.toggle('active', btn.dataset.arg === tab);
   // Déplace la pastille du contrôle segmenté sur l'onglet actif.
   document.querySelector('.tabs').style.setProperty('--seg-index', TAB_ORDER.indexOf(tab));
-  document.getElementById('searchCantiques').style.display = tab === 'cantiques' ? '' : 'none';
-  document.getElementById('searchBible').style.display     = tab === 'bible'     ? 'flex' : 'none';
-  document.getElementById('listPdf').style.display         = tab === 'pdf'       ? 'flex' : 'none';
-  document.getElementById('listImages').style.display      = tab === 'images'    ? 'flex' : 'none';
-
-  const panel = tab === 'bible' ? 'panelBible'
-              : tab === 'pdf' ? 'panelPdf'
-              : tab === 'images' ? 'panelImages'
-              : 'panelCantique';
-  showPanel(panel);
+  for (const [name, { section }] of Object.entries(TABS)) {
+    document.getElementById(section).style.display = name === tab ? '' : 'none';
+  }
+  showPanel(TABS[tab].panel);
 
   // Relit le dossier à l'ouverture de l'onglet : l'utilisateur dépose ses
   // fichiers directement dans pdf/ ou images/, sans import via l'interface.
-  const reload = tab === 'pdf' ? loadPdfList()
-               : tab === 'images' ? loadImageList()
-               : null;
+  const reload = MEDIA[tab] ? loadMediaList(tab) : null;
 
   // Aligne le curseur clavier sur l'élément déjà chargé (classe .active) plutôt
   // que de le remettre en tête : sans ça, le curseur surlignerait le 1er résultat
@@ -152,26 +153,14 @@ function switchSideTab(tab) {
 }
 
 function showPanel(id) {
-  ['panelCantique', 'panelBible', 'panelPdf', 'panelImages'].forEach(p => {
-    document.getElementById(p).classList.toggle('active', p === id);
-  });
+  for (const { panel } of Object.values(TABS)) document.getElementById(panel).classList.toggle('active', panel === id);
   updateEmptyState();
-}
-
-// Vrai si l'onglet de contenu actif a un élément sélectionné.
-function activeTabHasContent() {
-  return ({
-    cantiques: () => !!state.song,
-    bible:     () => !!state.bible,
-    pdf:       () => !!state.pdf,
-    images:    () => !!state.image,
-  })[state.activeTab]?.() ?? false;
 }
 
 // L'empty state apparaît pour tout onglet sans contenu sélectionné, y compris
 // après qu'un contenu a été chargé dans un autre onglet.
 function updateEmptyState() {
-  document.querySelector('.main').dataset.loaded = activeTabHasContent() ? 'true' : 'false';
+  document.querySelector('.main').dataset.loaded = String(!!TABS[state.activeTab].content());
   updateNavButtons();
 }
 
@@ -193,7 +182,7 @@ function setBrowseHead(kind, title) {
 let browseReturnTo = null;
 
 function clearSearch() {
-  const input = tabSearchInput(state.activeTab);
+  const input = activeSearchInput();
   input.value = '';
   input.dispatchEvent(new Event('input'));
   input.focus();
@@ -206,7 +195,7 @@ function browseBack() {
               : state.activeTab === 'bible' && state.openBibleBook !== null ? closeBibleBook
               : null;
   if (!close) return false;
-  const input = tabSearchInput(state.activeTab);
+  const input = activeSearchInput();
   if (input.value) {
     input.value = '';
     input.dispatchEvent(new Event('input'));
@@ -855,52 +844,68 @@ function projectBibleVerse(i) {
   });
 }
 
-// ─── PDF ─────────────────────────────────────────────────────────────────────
+// ─── LISTES DE PDF ET D'IMAGES ───────────────────────────────────────────────
 
-let pdfFiles = [];
+// `key` : préfixe des éléments de la page et propriété de `state` ; `body` : zone
+// centrale remplie par `select`.
+const MEDIA = {
+  pdf: { key: 'pdf', body: 'pdfPageList', empty: 'pdf.empty', action: 'selectPdf', fetch: apiListPdfs, files: [] },
+  images: { key: 'image', body: 'imagePreview', empty: 'images.empty', action: 'selectImage', fetch: apiListImages, files: [] },
+};
 
-async function loadPdfList() {
-  pdfFiles = (await apiListPdfs()) || [];
-  renderPdfList(filterMedia(pdfFiles, document.getElementById('pdfSearchInput').value));
+async function loadMediaList(kind) {
+  MEDIA[kind].files = (await MEDIA[kind].fetch()) || [];
+  renderMediaList(kind);
 }
 
-// Filtre une liste de médias [{filename}] par sous-chaîne (insensible à la casse).
-function filterMedia(files, q) {
-  const needle = (q || '').trim().toLowerCase();
-  if (!needle) return files;
-  return files.filter(f => f.filename.toLowerCase().includes(needle));
-}
-
-function renderPdfList(files) {
-  const list = document.getElementById('pdfList');
-  if (!files.length) { list.innerHTML = searchPrompt('pdf.empty'); return; }
-  list.innerHTML = files.map(f => `
-    <div class="content-item" data-pdf-file="${esc(f.filename)}" data-action="selectPdf">
+// Affiche les fichiers dont le nom contient la saisie (sans tenir compte de la
+// casse), et marque celui qui est ouvert.
+function renderMediaList(kind) {
+  const { files, empty, action } = MEDIA[kind];
+  const needle = document.getElementById(TABS[kind].input).value.trim().toLowerCase();
+  const open = TABS[kind].content()?.filename;
+  document.getElementById(TABS[kind].list).innerHTML = files
+    .filter(f => f.filename.toLowerCase().includes(needle))
+    .map(f => `
+    <div class="content-item${f.filename === open ? ' active' : ''}" data-action="${action}" data-arg="${esc(f.filename)}">
       <span class="item-title">${esc(f.filename)}</span>
     </div>
-  `).join('');
+  `).join('') || searchPrompt(empty);
 }
 
-document.getElementById('pdfSearchInput').addEventListener('input', e => {
-  renderPdfList(filterMedia(pdfFiles, e.target.value));
-});
+for (const kind of Object.keys(MEDIA)) {
+  document.getElementById(TABS[kind].input).addEventListener('input', () => renderMediaList(kind));
+}
 
+// Marque le fichier ouvert dans la liste et prépare son en-tête. `content` : ce que
+// l'onglet garde en état.
+function openMedia(kind, content) {
+  const { key } = MEDIA[kind];
+  state[key] = content;
+  document.querySelectorAll(`#${TABS[kind].list} .content-item`).forEach(el => {
+    el.classList.toggle('active', el.dataset.arg === content.filename);
+  });
+  document.getElementById(key + 'Header').style.display = '';
+  document.getElementById(key + 'Title').textContent = content.filename;
+  document.getElementById(key + 'Subtitle').textContent = '…';
+  showPanel(TABS[kind].panel);
+}
+
+// Referme le fichier ouvert : l'onglet revient à son état vide.
+function closeMedia(kind) {
+  const { key, body } = MEDIA[kind];
+  state[key] = null;
+  document.getElementById(key + 'Header').style.display = 'none';
+  document.getElementById(body).innerHTML = '';
+  document.querySelector(`#${TABS[kind].list} .content-item.active`)?.classList.remove('active');
+}
+
+// ─── PDF ─────────────────────────────────────────────────────────────────────
 
 function selectPdf(filename) {
-  state.pdf = { filename, page_count: 0 };
   state.pdfPage = -1;
-
-  document.querySelectorAll('#pdfList .content-item').forEach(el => {
-    el.classList.toggle('active', el.dataset.pdfFile === filename);
-  });
-
-  document.getElementById('pdfHeader').style.display = '';
-  updateEmptyState();
-  document.getElementById('pdfTitle').textContent = filename;
-  document.getElementById('pdfSubtitle').textContent = '…';
-  showPanel('panelPdf');
+  openMedia('pdf', { filename, page_count: 0 });
   document.getElementById('pdfPageList').innerHTML = `<div class="search-empty">${esc(t('list.loading'))}</div>`;
-
   renderPdfThumbnails(filename);
 }
 
@@ -967,39 +972,8 @@ function projectPdfPage(page) {
 
 // ─── IMAGES ──────────────────────────────────────────────────────────────────
 
-let imageFiles = [];
-
-async function loadImageList() {
-  imageFiles = (await apiListImages()) || [];
-  renderImageList(filterMedia(imageFiles, document.getElementById('imageSearchInput').value));
-}
-
-function renderImageList(files) {
-  const list = document.getElementById('imageList');
-  if (!files.length) { list.innerHTML = searchPrompt('images.empty'); return; }
-  list.innerHTML = files.map(f => `
-    <div class="content-item" data-image-file="${esc(f.filename)}" data-action="selectImage">
-      <span class="item-title">${esc(f.filename)}</span>
-    </div>
-  `).join('');
-}
-
-document.getElementById('imageSearchInput').addEventListener('input', e => {
-  renderImageList(filterMedia(imageFiles, e.target.value));
-});
-
 async function selectImage(filename) {
-  state.image = { filename };
-
-  document.querySelectorAll('#imageList .content-item').forEach(el => {
-    el.classList.toggle('active', el.dataset.imageFile === filename);
-  });
-
-  document.getElementById('imageHeader').style.display = '';
-  updateEmptyState();
-  document.getElementById('imageTitle').textContent = filename;
-  document.getElementById('imageSubtitle').textContent = '…';
-  showPanel('panelImages');
+  openMedia('images', { filename });
 
   const isLive = state.projection && state.projection.type === 'image' && state.projection.filename === filename;
   const url = await mediaUrl('images', filename);
@@ -1035,24 +1009,12 @@ function projectImage() {
 
 // ─── AJOUT DE PDF ET D'IMAGES ────────────────────────────────────────────────
 // Bouton + des onglets PDF et Images, et fichiers déposés n'importe où sur la
-// fenêtre. Mêmes types et extensions que les Réglages
-// (settings.js) et que storage::content_kind côté Rust. Aucun retour visuel :
-// l'onglet du premier fichier ajouté s'affiche avec ce fichier sélectionné,
+// fenêtre. Aucun retour visuel : l'onglet du premier fichier ajouté s'affiche avec ce fichier sélectionné,
 // sans toucher à la projection en cours.
 
-const MEDIA_FILTERS = {
-  pdf:    { name: 'PDF', extensions: ['pdf'] },
-  images: { name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp'] },
-};
-
 function mediaKindOf(path) {
-  const ext = (mediaBasename(path).match(/\.([^.]+)$/)?.[1] || '').toLowerCase();
+  const ext = (fileName(path).match(/\.([^.]+)$/)?.[1] || '').toLowerCase();
   return Object.keys(MEDIA_FILTERS).find(k => MEDIA_FILTERS[k].extensions.includes(ext)) || null;
-}
-
-// Nom de destination : le back garde le nom du fichier source (sanitize_filename).
-function mediaBasename(path) {
-  return path.split(/[\\/]/).pop();
 }
 
 async function addMedia(kind) {
@@ -1081,26 +1043,22 @@ async function importMedia(paths) {
     try {
       await apiImportContent(kind, path);
       kinds.add(kind);
-      if (!first) first = { kind, filename: mediaBasename(path) };
+      if (!first) first = { kind, filename: fileName(path) };
     } catch (err) {
       console.warn('Import failed:', path, err);
     }
   }
   if (!first) return;
 
-  // L'autre type éventuellement importé : sa liste est rechargée ici, celle du
+  // La liste de l'autre type éventuellement importé est rechargée ici, celle du
   // premier fichier l'est par switchSideTab.
-  if (kinds.has('pdf') && first.kind !== 'pdf') loadPdfList();
-  if (kinds.has('images') && first.kind !== 'images') loadImageList();
+  for (const kind of kinds) if (kind !== first.kind) loadMediaList(kind);
 
   // Un filtre de recherche qui masquerait le fichier ajouté est effacé.
-  const input = tabSearchInput(first.kind);
-  if (input && input.value && !first.filename.toLowerCase().includes(input.value.trim().toLowerCase())) {
-    input.value = '';
-  }
+  const input = document.getElementById(TABS[first.kind].input);
+  if (!first.filename.toLowerCase().includes(input.value.trim().toLowerCase())) input.value = '';
   await switchSideTab(first.kind);
-  const files = first.kind === 'pdf' ? pdfFiles : imageFiles;
-  if (!files.some(f => f.filename === first.filename)) return;
+  if (!MEDIA[first.kind].files.some(f => f.filename === first.filename)) return;
   if (first.kind === 'pdf') selectPdf(first.filename);
   else selectImage(first.filename);
 
@@ -1220,29 +1178,18 @@ function syncActiveItems(s) {
   syncList('#bibleVerseList .bible-verse-item', el =>
     s.type === 'bible' && s.verse === state.bibleVerse && parseInt(el.dataset.verse) === s.verse);
   syncList('#pdfPageList .pdf-page-item', el =>
-    s.type === 'pdf' && parseInt(el.dataset.page) === s.page);
+    s.type === 'pdf' && s.filename === state.pdf?.filename && parseInt(el.dataset.page) === s.page);
   syncList('#imagePreview .strophe-item', el =>
     s.type === 'image' && el.dataset.imagePreview === s.filename);
 }
 
 // ─── NAVIGATION CLAVIER DANS LES LISTES ──────────────────────────────────────
 
-function searchListEl() {
-  return ({
-    cantiques: document.getElementById('songList'),
-    bible:     document.getElementById('bibleList'),
-    pdf:       document.getElementById('pdfList'),
-    images:    document.getElementById('imageList'),
-  })[state.activeTab] || null;
-}
-
 // Lignes de résultat ou de parcours, et cases de la grille des chapitres.
 const SEARCH_ITEM = '.content-item[data-action], [data-bible-ref]';
 
 function searchItems() {
-  const list = searchListEl();
-  if (!list) return [];
-  return Array.from(list.querySelectorAll(SEARCH_ITEM));
+  return Array.from(document.getElementById(TABS[state.activeTab].list).querySelectorAll(SEARCH_ITEM));
 }
 
 // Position de l'élément déjà chargé dans la liste, 0 à défaut.
@@ -1268,7 +1215,7 @@ function moveSearchCursor(delta) {
 // bas changent de rangée (en restant sur place au bord), gauche et droite de case.
 // Renvoie false hors de la grille, où l'appelant garde son comportement.
 function moveChapterCursor(key) {
-  const grid = searchListEl()?.querySelector('.chapter-grid');
+  const grid = document.querySelector(`#${TABS[state.activeTab].list} .chapter-grid`);
   if (!grid) return false;
   const cols = getComputedStyle(grid).gridTemplateColumns.split(' ').length;
   const last = grid.children.length - 1;
@@ -1288,9 +1235,10 @@ function activateSearchCursor() {
   el.click();
 }
 
-['songList', 'bibleList', 'pdfList', 'imageList'].forEach(id => {
-  const target = document.getElementById(id);
-  if (!target) return;
+for (const tab of Object.values(TABS)) {
+  const target = document.getElementById(tab.list);
+  const input = document.getElementById(tab.input);
+
   new MutationObserver(() => {
     const back = browseReturnTo;
     browseReturnTo = null;
@@ -1298,7 +1246,7 @@ function activateSearchCursor() {
     // des résultats de recherche, toujours sur le premier.
     const returned = back === null ? -1 : searchItems().findIndex(el => el.dataset.arg === back);
     const browsing = target.querySelector('.chapter-grid')
-      || !document.getElementById(id.replace('List', 'SearchInput')).value.trim();
+      || !input.value.trim();
     state.searchCursor = returned >= 0 ? returned : browsing ? activeSearchIndex() : 0;
     updateSearchCursor();
   }).observe(target, { childList: true });
@@ -1308,11 +1256,7 @@ function activateSearchCursor() {
     const idx = searchItems().indexOf(el);
     if (idx >= 0) { state.searchCursor = idx; updateSearchCursor(); }
   });
-});
 
-['songSearchInput', 'bibleSearchInput', 'pdfSearchInput', 'imageSearchInput'].forEach(id => {
-  const input = document.getElementById(id);
-  if (!input) return;
   input.addEventListener('keydown', e => {
     const sideways = e.key === 'ArrowLeft' || e.key === 'ArrowRight';
     if (e.key === 'ArrowDown') { e.preventDefault(); moveChapterCursor(e.key) || moveSearchCursor(1); }
@@ -1328,7 +1272,7 @@ function activateSearchCursor() {
       if (!opens) input.blur();
     }
   });
-});
+}
 
 // ─── RACCOURCIS CLAVIER ───────────────────────────────────────────────────────
 
@@ -1388,35 +1332,16 @@ function projectNext() {
 }
 
 function activateTab(tab) {
-  if (tab === 'pdf' && state.activeTab === 'pdf' && state.pdf) {
-    state.pdf = null;
-    state.pdfPage = -1;
-    document.getElementById('pdfHeader').style.display = 'none';
-    document.getElementById('pdfPageList').innerHTML = '';
-    document.querySelectorAll('#pdfList .content-item.active').forEach(el => el.classList.remove('active'));
-  }
-  if (tab === 'images' && state.activeTab === 'images' && state.image) {
-    state.image = null;
-    document.getElementById('imageHeader').style.display = 'none';
-    document.getElementById('imagePreview').innerHTML = '';
-    document.querySelectorAll('#imageList .content-item.active').forEach(el => el.classList.remove('active'));
-  }
+  // Rappeler l'onglet déjà affiché referme son PDF ou son image.
+  if (MEDIA[tab] && state.activeTab === tab && TABS[tab].content()) closeMedia(tab);
   switchSideTab(tab);
-  const searchInput = tabSearchInput(tab);
-  if (searchInput) {
-    searchInput.focus();
-    searchInput.select();
-  }
+  const input = activeSearchInput();
+  input.focus();
+  input.select();
 }
 
-// Champ de recherche associé à un onglet (null si l'onglet n'en a pas).
-function tabSearchInput(tab) {
-  return ({
-    cantiques: document.getElementById('songSearchInput'),
-    bible:     document.getElementById('bibleSearchInput'),
-    pdf:       document.getElementById('pdfSearchInput'),
-    images:    document.getElementById('imageSearchInput'),
-  })[tab] || null;
+function activeSearchInput() {
+  return document.getElementById(TABS[state.activeTab].input);
 }
 
 // Tab / Maj+Tab fait défiler les onglets dans l'ordre visuel, y compris depuis un
@@ -1424,7 +1349,6 @@ function tabSearchInput(tab) {
 // est donc neutralisée dans la fenêtre opérateur, qui se pilote au clavier via
 // les champs de recherche et les flèches). Tant qu'une modale est ouverte, aucun de
 // ces raccourcis n'agit : Tab circule alors dans la modale (voir modals.js).
-const TAB_ORDER = ['cantiques', 'bible', 'pdf', 'images'];
 
 document.addEventListener('keydown', e => {
   if (modalOpen() || e.key !== 'Tab' || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -1451,8 +1375,7 @@ document.addEventListener('keydown', e => {
   }
   if (key !== 'p' && key !== 'm' && key !== 'f') return;
   if (key === 'f') {
-    const input = tabSearchInput(state.activeTab);
-    if (!input) return;
+    const input = activeSearchInput();
     e.preventDefault();
     input.focus();
     input.select();
@@ -1480,12 +1403,10 @@ document.addEventListener('keydown', e => {
   }
 
   if (e.key === '/') {
-    const input = tabSearchInput(state.activeTab);
-    if (input) {
-      e.preventDefault();
-      input.focus();
-      input.select();
-    }
+    const input = activeSearchInput();
+    e.preventDefault();
+    input.focus();
+    input.select();
     return;
   }
 
@@ -1658,14 +1579,12 @@ async function restoreAndOpenProjection() {
 
 // ─── INIT ────────────────────────────────────────────────────────────────────
 
-loadPdfList();
-loadImageList();
+Object.keys(MEDIA).forEach(loadMediaList);
 
 // Relit le dossier de l'onglet actif au retour sur la fenêtre (l'utilisateur
 // a pu y déposer un fichier depuis le Finder).
 window.addEventListener('focus', () => {
-  if (state.activeTab === 'pdf') loadPdfList();
-  else if (state.activeTab === 'images') loadImageList();
+  if (MEDIA[state.activeTab]) loadMediaList(state.activeTab);
 });
 
 (async function _initProjectionUI() {
@@ -1714,10 +1633,8 @@ function _reloadMainAfterContent(kind) {
     _reloadSongs().catch(() => {});
   } else if (kind === 'bibles') {
     initBibleTranslations();
-  } else if (kind === 'pdf') {
-    loadPdfList();
-  } else if (kind === 'images') {
-    loadImageList();
+  } else if (MEDIA[kind]) {
+    loadMediaList(kind);
   }
 }
 
@@ -1922,12 +1839,6 @@ function _dispatchAction(el, fn) {
       return;
     case 'projectPdfPage':
       fn(Number(d.page));
-      return;
-    case 'selectPdf':
-      fn(d.pdfFile);
-      return;
-    case 'selectImage':
-      fn(d.imageFile);
       return;
     default:
       // loadSong (data-song-id), boutons d'en-tête (data-arg) ou sans argument.

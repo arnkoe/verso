@@ -34,8 +34,6 @@ const CONTENT_IMPORTS = {
 // est alors ignoré. `autoName` : dernier nom proposé d'après le nom du fichier.
 const _import = { kind: null, paths: [], busy: false, reading: null, autoName: '' };
 
-const _fileName = path => path.split(/[\\/]/).pop();
-
 // Format des fichiers choisis : 'verso' (un seul fichier), 'other', 'mixed'
 // (plusieurs fichiers dont au moins un Verso) ou '' (aucun).
 function _importFormat(paths) {
@@ -87,7 +85,7 @@ function _renderContentImport() {
   document.getElementById('importFromFile').hidden = format !== 'verso';
   const picked = document.getElementById('importPicked');
   picked.textContent = !paths.length ? t('import.nothingPicked')
-    : paths.length === 1 ? _fileName(paths[0])
+    : paths.length === 1 ? fileName(paths[0])
     : t('import.pickedMany', { count: String(paths.length) });
   picked.title = paths.length === 1 ? paths[0] : '';
   let msg = '';
@@ -135,7 +133,7 @@ async function pickImportFiles() {
 function _suggestSongbookName(paths) {
   const nameInput = document.getElementById('importName');
   if ([_import.autoName, ''].includes(nameInput.value.trim())) {
-    _import.autoName = paths.length === 1 ? _fileName(paths[0]).replace(/\.[^.]+$/, '').trim() : '';
+    _import.autoName = paths.length === 1 ? fileName(paths[0]).replace(/\.[^.]+$/, '').trim() : '';
     nameInput.value = _import.autoName;
   }
   return nameInput;

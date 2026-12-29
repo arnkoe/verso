@@ -637,13 +637,11 @@ html[data-window-mode="shortcuts"] .main.card {
 /* Conteneurs onglets sidebar : chaque panneau visible est une colonne flex
    bornée (min-height:0) pour que sa liste scrolle au lieu de déborder. */
 #searchCantiques, #searchBible, #listPdf, #listImages {
+  display: flex;
   flex-direction: column;
   overflow: hidden;
   min-height: 0;
 }
-/* searchCantiques est affiché via display:'' (retour au défaut CSS) : il lui
-   faut donc display:flex ici ; les autres reçoivent display:flex en inline. */
-#searchCantiques { display: flex; }
 #searchCantiques .content-list { flex: 1; }
 
 /* ── CARD CONTRÔLES ────────────────────────────────────────────────────────── */
