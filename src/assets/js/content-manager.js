@@ -218,11 +218,19 @@ async function _deleteContent(filename) {
     await refreshContentList();
     applyContentChange(kind);
     _setContentStatus('', '', kind);
+    _restoreModalFocus(document.getElementById('settingsModal'), document.getElementById('contentAddBtn'));
   } catch (err) {
     _setContentStatus(t('settings.deleteError', { err: String(err) }), 'error', kind);
   } finally {
     _deleting = false;
   }
+}
+
+// La liste est réécrite : le focus revient au bouton « Supprimer » de la ligne.
+async function _cancelDelete(el) {
+  const { file } = el.closest('.content-mgr-item').dataset;
+  await refreshContentList();
+  _contentList.querySelector(`[data-del-file="${CSS.escape(file)}"]`)?.focus();
 }
 
 function _askDeleteConfirm(item, filename) {
@@ -259,7 +267,7 @@ _contentList.addEventListener('change', e => {
 
 _contentList.addEventListener('click', e => {
   const cancel = e.target.closest('[data-confirm="cancel"]');
-  if (cancel) { refreshContentList(); return; }
+  if (cancel) { _cancelDelete(cancel); return; }
   const confirm = e.target.closest('[data-confirm="delete"]');
   if (confirm) {
     if (!confirm.disabled) _deleteContent(confirm.dataset.delFile);
@@ -481,6 +489,6 @@ _contentList.addEventListener('keydown', e => {
   } else if (e.key === 'Escape') {
     e.preventDefault();
     e.stopPropagation();
-    refreshContentList();
+    _cancelDelete(input);
   }
 });
