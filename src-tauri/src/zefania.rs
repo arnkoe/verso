@@ -140,17 +140,14 @@ fn plain_text(n: Node) -> String {
 /// Texte d'un verset : on traverse la mise en forme et les annotations
 /// grammaticales, on retire notes et renvois.
 fn collect_verse(n: Node, buf: &mut String) {
-    for c in n.children() {
+    crate::openlyrics::walk(n, |c| {
         if c.is_text() {
             buf.push_str(c.text().unwrap_or(""));
-        } else if name_is(&c, &["NOTE", "XREF"]) {
-            continue;
         } else if name_is(&c, &["BR"]) {
             buf.push(' ');
-        } else if c.is_element() {
-            collect_verse(c, buf);
         }
-    }
+        !name_is(&c, &["NOTE", "XREF"])
+    });
 }
 
 /// Place `text` au verset `v` (1-based) d'un chapitre, en comblant les trous ;
@@ -443,6 +440,14 @@ mod tests {
         );
         let b = parse(xml.as_bytes(), "x.xml").unwrap();
         assert_eq!(b.books[0].chapters[0][0], "Au commencement, Dieu créaa.");
+    }
+
+    #[test]
+    fn deeply_nested_tags_do_not_overflow_the_stack() {
+        let n = 200_000;
+        let verse = format!(r#"<VERS vnumber="1">a{}b{}c</VERS>"#, "<GRAM>".repeat(n), "</GRAM>".repeat(n));
+        let xml = wrap("", &format!(r#"<BIBLEBOOK bnumber="1"><CHAPTER cnumber="1">{verse}</CHAPTER></BIBLEBOOK>"#));
+        assert_eq!(parse(xml.as_bytes(), "x.xml").unwrap().books[0].chapters[0][0], "abc");
     }
 
     #[test]

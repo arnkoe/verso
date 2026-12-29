@@ -110,12 +110,32 @@ pub(crate) fn decode(bytes: &[u8]) -> Option<String> {
     String::from_utf8(bytes.to_vec()).ok()
 }
 
-/// Ajoute le texte d'un nœud `<lines>` (ou d'un descendant) au tampon. Les
-/// sauts de ligne sont donnés par `<br/>` ; les accords (`<chord>`, qui peuvent
-/// envelopper des paroles en 0.9) et les balises de mise en forme (`<tag>`)
-/// sont traversés pour garder les paroles, les `<comment>` sont retirés.
+/// Parcourt les descendants de `n` dans l'ordre du document ; `visit` dit s'il
+/// faut entrer dans l'élément. Sans récursion : un fichier aux balises très
+/// imbriquées déborderait la pile, ce qui arrête l'app.
+pub(crate) fn walk<'a, 'i>(n: Node<'a, 'i>, mut visit: impl FnMut(Node<'a, 'i>) -> bool) {
+    let mut next = n.first_child();
+    while let Some(c) = next {
+        let inside = if visit(c) { c.first_child() } else { None };
+        next = inside.or_else(|| {
+            let mut up = c;
+            while up != n {
+                if let Some(sibling) = up.next_sibling() {
+                    return Some(sibling);
+                }
+                up = up.parent()?;
+            }
+            None
+        });
+    }
+}
+
+/// Ajoute le texte d'un nœud `<lines>` au tampon. Les sauts de ligne sont donnés
+/// par `<br/>` ; les accords (`<chord>`, qui peuvent envelopper des paroles en
+/// 0.9) et les balises de mise en forme (`<tag>`) sont traversés pour garder les
+/// paroles, les `<comment>` sont retirés.
 fn collect_lines(n: Node, has_br: bool, buf: &mut String) {
-    for c in n.children() {
+    walk(n, |c| {
         if c.is_text() {
             let t = c.text().unwrap_or("");
             if has_br {
@@ -130,11 +150,12 @@ fn collect_lines(n: Node, has_br: bool, buf: &mut String) {
         } else if c.is_element() {
             match c.tag_name().name() {
                 "br" => buf.push('\n'),
-                "comment" => {}
-                _ => collect_lines(c, has_br, buf),
+                "comment" => return false,
+                _ => {}
             }
         }
-    }
+        true
+    });
 }
 
 /// Remplace chaque suite de blancs contenant un retour à la ligne par une
@@ -716,6 +737,18 @@ mod tests {
           <properties><titles><title>T</title></titles></properties>\
           <lyrics><verse name=\"v1\"><lines>\n  Ligne un\n  Ligne deux\n</lines></verse></lyrics></song>";
         assert_eq!(parse_song(xml).unwrap().verses[0].text, "Ligne un\nLigne deux");
+    }
+
+    #[test]
+    fn deeply_nested_tags_do_not_overflow_the_stack() {
+        let n = 200_000;
+        let xml = format!(
+            r#"<song><properties><titles><title>T</title></titles></properties>
+              <lyrics><verse name="v1"><lines>a{}b{}c<br/>d</lines></verse></lyrics></song>"#,
+            "<tag>".repeat(n),
+            "</tag>".repeat(n)
+        );
+        assert_eq!(parse_song(&xml).unwrap().verses[0].text, "abc\nd");
     }
 
     #[test]
