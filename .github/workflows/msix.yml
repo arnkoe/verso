@@ -10,6 +10,9 @@ name: Paquet Microsoft Store
 # Actions (« Run workflow ») sans recréer de release GitHub.
 on:
   workflow_call:
+    secrets:
+      VERSO_BIBLE_KEY:
+        required: false
   workflow_dispatch:
 
 jobs:
@@ -39,6 +42,9 @@ jobs:
         run: npm ci
 
       - name: Compiler le build Store
+        env:
+          # Clé des Bibles sous licence (voir release.yml).
+          VERSO_BIBLE_KEY: ${{ secrets.VERSO_BIBLE_KEY }}
         run: npm run build -- --no-bundle --features store
 
       - name: Créer le paquet MSIX

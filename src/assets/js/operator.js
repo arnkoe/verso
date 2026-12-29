@@ -81,6 +81,14 @@ function setLive(el, isLive) {
   el.classList.toggle('active', isLive);
   const action = el.querySelector('.strophe-action');
   if (action) action.innerHTML = isLive ? livePill() : '';
+  syncLiveList(el.parentElement);
+}
+
+// Indique sur la liste si l'un de ses items est en projection : la feuille de
+// style atténue alors les autres. À rappeler après chaque rendu d'une liste,
+// son conteneur gardant sinon la classe du contenu précédent.
+function syncLiveList(list) {
+  list.classList.toggle('has-live', !!list.querySelector('.list-item.active'));
 }
 
 // ─── PROJECTION API ──────────────────────────────────────────────────────────
@@ -430,6 +438,7 @@ function renderVerseList() {
       <div class="strophe-text">${esc(verse.text)}</div>
     </div>`;
   }).join('');
+  syncLiveList(verseList);
 }
 
 function projectVerse(i) {
@@ -917,6 +926,7 @@ function renderBibleVerses(verses) {
       <span class="bible-verse-text">${esc(v.text)}</span>
     </div>`;
   }).join('');
+  syncLiveList(list);
 }
 
 function projectBibleVerse(i) {
@@ -1002,6 +1012,7 @@ function renderPdfPageList(filename, pageCount) {
       </div>
     </div>
   `).join('');
+  syncLiveList(list);
 }
 
 let _pdfThumbToken = 0;
@@ -1299,8 +1310,7 @@ function syncList(selector, matchFn) {
 function syncActiveItems(s) {
   if (!s) return;
   if (s.type === 'blank') {
-    document.querySelectorAll('.list-item').forEach(el => el.classList.remove('active'));
-    document.querySelectorAll('.strophe-action').forEach(el => { el.innerHTML = ''; });
+    document.querySelectorAll('.list-item.active').forEach(el => setLive(el, false));
   } else if (s.type === 'song') {
     syncList('#verseList .strophe-item', el => parseInt(el.dataset.verse) === s.verse);
   } else if (s.type === 'bible') {
