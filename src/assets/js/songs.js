@@ -185,8 +185,17 @@ function markActiveSong() {
   });
 }
 
+let songReqSeq = 0;
 async function loadSong(id) {
-  const song = await apiGetSong(id);
+  const seq = ++songReqSeq;
+  let song;
+  try { song = await apiGetSong(id); }
+  catch (err) {
+    if (seq === songReqSeq) alert(t('common.error', { err: String(err) }));
+    return;
+  }
+  // Un autre chant a été demandé entre-temps.
+  if (seq !== songReqSeq) return;
   state.song      = song;
   // L'id n'est pas sérialisé dans l'objet Song (skip_serializing côté Rust) :
   // on conserve donc l'id de session passé ici pour les opérations ultérieures
@@ -200,7 +209,8 @@ async function loadSong(id) {
   updateEmptyState();
   renderSongHeader();
 
-  showPanel('panelCantique');
+  // L'onglet a pu changer pendant le chargement.
+  if (state.activeTab === 'cantiques') showPanel('panelCantique');
   renderVerseList();
   exitEditMode();
 }
