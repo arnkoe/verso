@@ -21,7 +21,7 @@ use std::path::Path;
 use roxmltree::Node;
 
 use crate::lang::msg;
-use crate::storage::{Song, Verse};
+use crate::storage::{Extra, Song, Verse};
 
 const NS: &str = "http://openlyrics.info/namespace/2009/song";
 
@@ -336,7 +336,7 @@ pub fn parse_song(xml: &str) -> Result<ParsedSong, String> {
         }
         let name = v.attribute("name").unwrap_or("").trim().to_lowercase();
         let (vtype, number) = verse_kind(&name);
-        sections.push((name, Verse { vtype: vtype.to_string(), number, text }));
+        sections.push((name, Verse { vtype: vtype.to_string(), number, text, extra: Extra::new() }));
     }
     if sections.is_empty() {
         return Err("Chant sans paroles.".into());
@@ -416,6 +416,7 @@ pub fn convert(docs: Vec<SourceDoc>, book_name: &str, code: &str) -> Converted {
             source_number: number,
             verses: parsed.verses,
             file: String::new(),
+            extra: Extra::new(),
         });
     }
     // Chants numérotés d'abord, dans l'ordre des numéros ; les autres ensuite,
@@ -868,7 +869,7 @@ mod tests {
     }
 
     fn verse(t: &str, n: Option<i64>, text: &str) -> Verse {
-        Verse { vtype: t.into(), number: n, text: text.into() }
+        Verse { vtype: t.into(), number: n, text: text.into(), extra: Extra::new() }
     }
 
     #[test]
@@ -890,6 +891,7 @@ mod tests {
                 verse("outro", None, "Fin"),
             ],
             file: String::new(),
+            extra: Extra::new(),
         };
         let xml = song_to_xml(&song, "Sur les ailes de la foi", "Verso 0.7.0", "2026-11-26T15:20:00+01:00");
         assert!(xml.contains("<verseOrder>v1 c v2 c o e</verseOrder>"));
@@ -940,6 +942,7 @@ mod tests {
                 verse("verse", Some(1), "A"),
             ],
             file: String::new(),
+            extra: Extra::new(),
         };
         let (order, _) = section_names(&song.verses);
         assert_eq!(order, ["v1a", "v1b", "v2", "v3", "v1a"]);
@@ -988,6 +991,7 @@ mod tests {
             source_number: n,
             verses: vec![verse("verse", Some(1), "x")],
             file: String::new(),
+            extra: Extra::new(),
         };
         let songs = vec![song("A/B", Some(1)), song("A/B", Some(1)), song("C", None)];
         let bytes = songbook_zip(&songs, "ALF", "Verso", "2026-11-26T15:20:00Z").unwrap();

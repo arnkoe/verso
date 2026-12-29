@@ -23,7 +23,7 @@ use roxmltree::{Document, Node, ParsingOptions};
 
 use crate::lang::msg;
 use crate::openlyrics::normalize;
-use crate::storage::{Bible, BibleBook};
+use crate::storage::{Bible, BibleBook, Extra};
 
 /// Taille maximale lue pour un fichier Zefania : une Bible complète annotée
 /// (numéros Strong) pèse quelques dizaines de Mo.
@@ -267,7 +267,7 @@ pub fn parse_full(bytes: &[u8], source_name: &str) -> Result<(Bible, Option<Stri
             name = format!("{base} ({rank})");
             rank += 1;
         }
-        books.push(BibleBook { name, chapters });
+        books.push(BibleBook { name, chapters, extra: Extra::new() });
     }
     if books.is_empty() {
         return Err(msg!("Aucun verset trouvé dans ce fichier Zefania.", "No verse found in this Zefania file."));
@@ -286,6 +286,7 @@ pub fn parse_full(bytes: &[u8], source_name: &str) -> Result<(Bible, Option<Stri
         bible_name: field("title").or(biblename),
         bible_copyright: field("rights").filter(|r| !is_public_domain(r)),
         books,
+        extra: Extra::new(),
     };
     Ok((bible, identifier))
 }
@@ -544,7 +545,8 @@ mod tests {
         let xml = std::fs::read(dir.join("zefania-abc.xml")).unwrap();
         let json = std::fs::read(dir.join("bible-abc.vbible")).unwrap();
         let from_xml = parse(&xml, "zefania-abc.xml").unwrap();
-        let expected: Bible = serde_json::from_slice(&json).unwrap();
+        let mut expected: Bible = serde_json::from_slice(&json).unwrap();
+        expected.extra.clear(); // en-tête du format Verso
         assert_eq!(serde_json::to_value(&from_xml).unwrap(), serde_json::to_value(&expected).unwrap());
     }
 
@@ -552,7 +554,8 @@ mod tests {
     fn export_round_trips_example() {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples");
         let json = std::fs::read(dir.join("bible-abc.vbible")).unwrap();
-        let bible: Bible = serde_json::from_slice(&json).unwrap();
+        let mut bible: Bible = serde_json::from_slice(&json).unwrap();
+        bible.extra.clear(); // en-tête du format Verso
         let xml = to_xml(&bible);
         assert!(xml.contains("<language>FRE</language>"), "{xml}");
         let back = parse(xml.as_bytes(), "x.xml").unwrap();
@@ -598,7 +601,9 @@ mod tests {
             books: vec![BibleBook {
                 name: "Jean".into(),
                 chapters: vec![vec!["a < b".into(), String::new(), "c".into()]],
+                extra: Extra::new(),
             }],
+            extra: Extra::new(),
         };
         let xml = to_xml(&bible);
         assert!(xml.contains("bnumber=\"43\""), "{xml}");

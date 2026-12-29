@@ -53,6 +53,12 @@ pub(super) fn check_format(bytes: &[u8], expected: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Retire l'en-tête, qu'un fichier déposé à la main dans le dossier peut garder.
+pub(super) fn remove_header(extra: &mut Extra) {
+    extra.remove("format");
+    extra.remove("format_version");
+}
+
 /// JSON indenté de `value`, précédé de l'en-tête du format Verso.
 fn with_format_header<T: Serialize>(format: &str, value: &T) -> Result<Vec<u8>, String> {
     let body = serde_json::to_vec_pretty(value).map_err(|e| msg!("Sérialisation : {e}", "Serialization error: {e}"))?;
@@ -73,12 +79,14 @@ fn songbook_export_bytes(bytes: &[u8]) -> Result<Vec<u8>, String> {
         book.songbook_code = book.code();
     }
     book.songbook_added_at = None;
+    remove_header(&mut book.extra);
     with_format_header(SONGBOOK_FORMAT, &book)
 }
 
 /// Fichier `.vbible` d'une Bible installée (`bytes` : son JSON).
 fn bible_export_bytes(bytes: &[u8]) -> Result<Vec<u8>, String> {
-    let bible = parse_bible(bytes)?;
+    let mut bible = parse_bible(bytes)?;
+    remove_header(&mut bible.extra);
     with_format_header(BIBLE_FORMAT, &bible)
 }
 
@@ -164,6 +172,7 @@ pub fn import_zefania(
     name: &str,
     code: &str,
 ) -> Result<(), String> {
+    let _guard = lock_content();
     import_zefania_into(&bibles_dir(app), source, name, code)?;
     invalidate_caches(state, "bibles");
     Ok(())
@@ -223,6 +232,7 @@ pub fn import_openlyrics(
     if !is_valid_code(code) {
         return Err(msg!("Le code doit contenir au moins une lettre ou un chiffre sans accent.", "The code must contain at least one unaccented letter or digit."));
     }
+    let _guard = lock_content();
     if songbook_with_code(&songbooks_dir(app), code, None).is_some() {
         return Err(msg!("Un recueil porte déjà le code {code}.", "A songbook already uses the code {code}."));
     }
@@ -245,6 +255,7 @@ pub fn import_openlyrics(
             songbook_name: Some(name.to_string()),
             songbook_added_at: Some(utc_stamp(std::time::SystemTime::now())),
             songs: converted.songs,
+            extra: Extra::new(),
         };
         let json = to_json(&book)?;
         write_atomic(&path, &json)?;
@@ -326,6 +337,46 @@ mod tests {
         let back: Bible = serde_json::from_slice(&out).unwrap();
         assert_eq!(back.bible_code, "ABC");
         assert_eq!(back.books[0].chapters[0][0], "Au commencement");
+    }
+
+    /// Export puis ajout au format Verso, sur les exemples et les contenus fournis
+    /// (sous un autre code) : seule la date d'ajout change.
+    #[test]
+    fn verso_files_round_trip() {
+        let dir = test_dir("verso-round-trip");
+        let bibles = ["drb", "drr", "lsg"].map(|c| (format!("resources/bibles/bible-{c}.json"), true));
+        let songbooks = ["hec", "ref"].map(|c| (format!("resources/songbooks/songbook-{c}.json"), false));
+        let examples = [("../examples/bible-abc.vbible".to_string(), true), ("../examples/songbook-abc.vsongs".to_string(), false)];
+        for (file, is_bible) in bibles.into_iter().chain(songbooks).chain(examples) {
+            // Un champ inconnu et un en-tête resté dans le dossier.
+            let mut before: serde_json::Value = serde_json::from_slice(&fs::read(manifest_path(&file)).unwrap()).unwrap();
+            let kind = if is_bible { "bibles" } else { "songbooks" };
+            let field = if is_bible { "bible_code" } else { "songbook_code" };
+            before[field] = "COPIE".into();
+            before["langue"] = "fr".into();
+            before["format_version"] = 1.into();
+            let name = if is_bible { "bible-copie.json" } else { "songbook-copie.json" };
+            fs::write(dir.join(name), before.to_string()).unwrap();
+            let out = dir.join("export.txt");
+            export_content_in(&dir, kind, name, out.to_str().unwrap()).unwrap();
+            let text = fs::read_to_string(&out).unwrap();
+            assert_eq!(text.matches("\"format_version\"").count(), 1, "{file}");
+
+            let mut after: serde_json::Value = serde_json::from_str(&text).unwrap();
+            for value in [&mut before, &mut after] {
+                let value = value.as_object_mut().unwrap();
+                for key in ["format", "format_version", "songbook_added_at"] {
+                    value.remove(key);
+                }
+                // `author` et `source_number` absents s'écrivent `null`.
+                for song in value.get_mut("songs").and_then(|s| s.as_array_mut()).into_iter().flatten() {
+                    song.as_object_mut().unwrap().retain(|_, v| !v.is_null());
+                }
+            }
+            assert!(before == after, "{file}");
+            fs::remove_file(dir.join(name)).unwrap();
+        }
+        fs::remove_dir_all(dir).unwrap();
     }
 
     /// Ancien recueil installé (tableau de chants nu) : l'export reprend le

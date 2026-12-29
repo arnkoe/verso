@@ -32,7 +32,7 @@ use std::borrow::Cow;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
@@ -59,6 +59,18 @@ pub struct AppState {
     pub projection: Mutex<Option<serde_json::Value>>,
     /// Sérialise les écritures de `settings.json` (plusieurs fenêtres).
     pub settings: Mutex<()>,
+}
+
+/// Champs d'un fichier que cette version de Verso ne connaît pas.
+pub type Extra = serde_json::Map<String, serde_json::Value>;
+
+/// Sérialise les modifications des recueils et des Bibles : elles relisent un
+/// fichier puis le réécrivent, et une autre s'y perdrait. À prendre avant les
+/// verrous d'`AppState`.
+fn lock_content() -> MutexGuard<'static, ()> {
+    static LOCK: Mutex<()> = Mutex::new(());
+    // Rien n'est protégé par la valeur : un verrou empoisonné reste utilisable.
+    LOCK.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 // ─── Chemins ────────────────────────────────────────────────────────────────

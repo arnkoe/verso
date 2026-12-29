@@ -14,6 +14,9 @@ pub struct BibleBook {
     pub name: String,
     /// chapters[c] = versets du chapitre c+1 ; chapters[c][v] = verset v+1.
     pub chapters: Vec<Vec<String>>,
+    /// Champs inconnus de cette version de Verso, réécrits tels quels.
+    #[serde(flatten)]
+    pub extra: Extra,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -29,6 +32,9 @@ pub struct Bible {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bible_copyright: Option<String>,
     pub books: Vec<BibleBook>,
+    /// Champs inconnus de cette version de Verso, réécrits tels quels.
+    #[serde(flatten)]
+    pub extra: Extra,
 }
 
 impl Bible {
@@ -59,11 +65,10 @@ pub fn load_bible(app: &AppHandle, state: &AppState, bible_code: &str) -> Result
 }
 
 fn load_bible_in(dir: &Path, state: &AppState, bible_code: &str) -> Result<Bible, String> {
-    {
-        let cache = state.bibles.lock().unwrap();
-        if let Some(b) = cache.get(bible_code) {
-            return Ok(b.clone());
-        }
+    // Verrou gardé pendant la lecture, comme dans `with_songs`.
+    let mut cache = state.bibles.lock().unwrap();
+    if let Some(b) = cache.get(bible_code) {
+        return Ok(b.clone());
     }
     // Privilégie le nom canonique, mais accepte aussi les fichiers plus anciens
     // ou déposés directement par l'utilisateur sous un autre nom. Le code
@@ -71,11 +76,7 @@ fn load_bible_in(dir: &Path, state: &AppState, bible_code: &str) -> Result<Bible
     let path = find_bible_path(dir, bible_code)
         .ok_or_else(|| msg!("Bible « {bible_code} » introuvable", "Bible “{bible_code}” not found"))?;
     let bible = read_bible_file(&path).map_err(|e| format!("{bible_code} : {e}"))?;
-    state
-        .bibles
-        .lock()
-        .unwrap()
-        .insert(bible_code.to_string(), bible.clone());
+    cache.insert(bible_code.to_string(), bible.clone());
     Ok(bible)
 }
 
