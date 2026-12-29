@@ -11,7 +11,8 @@
 //!
 //! Le contenu clair est le JSON `Bible` habituel, compressé (zlib), puis chiffré
 //! en ChaCha20-Poly1305. Tout ce qui précède le texte est authentifié. Le statut
-//! « sous licence » vient de ce format, jamais d'un champ du JSON.
+//! « sous licence » vient de ce format, jamais d'un champ du JSON. Le crédit
+//! `bible_copyright`, imposé par les ayants droit, est obligatoire.
 //!
 //! La clé (32 octets, 64 chiffres hexadécimaux) est lue à la compilation dans
 //! `VERSO_BIBLE_KEY`. Sans clé, ou avec une autre clé que celle du fichier, ces
@@ -19,11 +20,11 @@
 //! ce format empêche la copie du fichier et sa lecture par un autre logiciel,
 //! pas l'extraction par une personne qui analyse l'application.
 //!
-//! La clé doit rester la même d'une version de Verso à l'autre : les versions
-//! installées ne lisent un fichier mis à jour que s'il est chiffré avec la leur.
-//! L'identifiant de clé, tiré de son empreinte, permettra à une version future de
-//! choisir entre plusieurs clés. Une version qui ne connaît pas la clé d'un
-//! fichier téléchargé le refuse et garde celui qu'elle a.
+//! Changer de clé reste possible, mais les versions installées ne lisent un fichier
+//! mis à jour que s'il est chiffré avec la leur. L'identifiant de clé, tiré de son
+//! empreinte, permettra à une version future de choisir entre plusieurs clés. Une
+//! version qui ne connaît pas la clé d'un fichier en ligne l'ignore sans erreur et
+//! garde celui qu'elle a (`has_unknown_key`).
 
 use std::fs;
 use std::io::{Read, Write};
@@ -110,6 +111,11 @@ pub mod test_key {
     }
 }
 
+/// Vrai si ce build peut lire des Bibles sous licence.
+pub fn has_key() -> bool {
+    key().is_some()
+}
+
 /// Vrai si ce nom de fichier est celui d'une Bible sous licence. La casse est
 /// ignorée, comme sur les systèmes de fichiers de macOS et de Windows.
 pub fn is_licensed_file(filename: &str) -> bool {
@@ -128,14 +134,33 @@ pub fn read(path: &Path) -> Result<Bible, String> {
 }
 
 /// Déchiffre le contenu du fichier `filename`, installé ou téléchargé. Un fichier
-/// renommé est refusé : son nom doit correspondre au code de la Bible.
+/// renommé est refusé : son nom doit correspondre au code de la Bible. Une Bible
+/// sans crédit l'est aussi : elle serait projetée sans la mention obligatoire.
 pub fn decode(filename: &str, bytes: &[u8]) -> Result<Bible, String> {
     let key = key().ok_or_else(|| msg!("Bible sous licence indisponible dans cette version de Verso.", "This licensed Bible is not available in this version of Verso."))?;
     let bible = decrypt(bytes, &key)?;
     if filename != file_name(&bible.bible_code) {
         return Err(unreadable());
     }
+    check_credit(&bible)?;
     Ok(bible)
+}
+
+fn check_credit(bible: &Bible) -> Result<(), String> {
+    match bible.bible_copyright.as_deref() {
+        Some(credit) if !credit.trim().is_empty() => Ok(()),
+        _ => Err(msg!("Bible sous licence sans mention de copyright (champ « bible_copyright »).", "This licensed Bible has no copyright notice (\"bible_copyright\" field).")),
+    }
+}
+
+/// Vrai si ce fichier annonce une autre clé que celle de ce build. Un fichier
+/// tronqué ou d'un autre format n'en annonce aucune : c'est une erreur.
+pub fn has_unknown_key(bytes: &[u8]) -> bool {
+    key().is_some_and(|key| {
+        bytes.len() >= HEADER_LEN
+            && bytes.starts_with(MAGIC)
+            && bytes[MAGIC.len()..][..KEY_ID_LEN] != key_id(&key)
+    })
 }
 
 /// Fichier altéré, tronqué ou d'un autre format.
@@ -210,6 +235,7 @@ fn encode_file_with(source: &Path, dest_dir: &Path, key: &Key) -> Result<PathBuf
     if !storage::is_valid_code(&bible.bible_code) || bible.books.is_empty() {
         return Err(msg!("Bible sans code ou sans livre.", "This Bible has no code or no book."));
     }
+    check_credit(&bible)?;
     let dest = dest_dir.join(file_name(&bible.bible_code));
     storage::write_atomic(&dest, &encrypt(&bible, key)?)?;
     Ok(dest)
@@ -238,6 +264,14 @@ pub mod tests {
     /// Chiffre `json` avec `KEY`, sans les contrôles de l'outil d'encodage.
     pub fn seal(json: &str) -> Vec<u8> {
         encrypt(&serde_json::from_str(json).unwrap(), &KEY).unwrap()
+    }
+
+    /// `FIXTURE` sans crédit : champ absent, nul, vide ou fait d'espaces.
+    pub fn without_credit() -> [String; 4] {
+        let field = r#""bible_copyright":"Texte factice de démonstration","#;
+        assert!(FIXTURE.contains(field));
+        ["", r#""bible_copyright":null,"#, r#""bible_copyright":"","#, r#""bible_copyright":" \t\n\u00a0","#]
+            .map(|other| FIXTURE.replace(field, other))
     }
 
     fn fixture() -> Bible {
@@ -275,6 +309,21 @@ pub mod tests {
             assert!(decrypt(&sealed[..len], &KEY).is_err(), "tronqué à {len}");
         }
         assert!(decrypt(FIXTURE.as_bytes(), &KEY).is_err(), "JSON en clair renommé");
+    }
+
+    #[test]
+    fn bible_without_credit_is_not_encoded() {
+        let dir = std::env::temp_dir().join(format!("verso-licensed-credit-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let source = dir.join("source.json");
+        for json in without_credit() {
+            fs::write(&source, &json).unwrap();
+            assert!(encode_file_with(&source, &dir, &KEY).unwrap_err().contains("copyright"), "{json}");
+        }
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 1, "aucun fichier chiffré créé");
+        fs::write(&source, FIXTURE).unwrap();
+        assert_eq!(encode_file_with(&source, &dir, &KEY).unwrap(), dir.join("bible-fac.vblic"));
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
