@@ -206,18 +206,23 @@ async function _setContentVisible(box) {
   applyContentChange(kind);
 }
 
+// `_deleting` : jusqu'à la relecture de la liste, un second clic ou un Entrée répété
+// demanderait de supprimer à nouveau la même ligne.
+let _deleting = false;
 async function _deleteContent(filename) {
   const kind = _contentKind;
-  if (!kind) return;
+  if (!kind || _deleting) return;
+  _deleting = true;
   try {
     await apiDeleteContent(kind, filename);
+    await refreshContentList();
+    applyContentChange(kind);
+    _setContentStatus('', '', kind);
   } catch (err) {
     _setContentStatus(t('settings.deleteError', { err: String(err) }), 'error', kind);
-    return;
+  } finally {
+    _deleting = false;
   }
-  await refreshContentList();
-  applyContentChange(kind);
-  _setContentStatus('', '', kind);
 }
 
 function _askDeleteConfirm(item, filename) {
