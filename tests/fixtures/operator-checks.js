@@ -888,4 +888,5 @@ for (const lang of ['fr', 'en']) for (const size of [[1280, 820], [901, 700], [8
   });
 }
 
-runChecks();
+// projection-checks.html reprend les outils de ce fichier, avec ses propres cas.
+if (!window.__checksOnly) runChecks();
