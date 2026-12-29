@@ -67,7 +67,10 @@ function closeMedia(kind) {
 // ─── PDF ─────────────────────────────────────────────────────────────────────
 
 function selectPdf(filename) {
-  state.pdfPage = -1;
+  // Page projetée, ou masquée par l'opérateur, si c'est ce PDF : les flèches repartent
+  // d'elle.
+  const shown = state.projection?.type === 'blank' ? state.projection.previous : state.projection;
+  state.pdfPage = shown?.type === 'pdf' && shown.filename === filename ? shown.page : -1;
   openMedia('pdf', { filename, page_count: 0 });
   document.getElementById('pdfPageList').innerHTML = `<div class="search-empty">${esc(t('list.loading'))}</div>`;
   renderPdfThumbnails(filename);
@@ -90,6 +93,7 @@ function renderPdfPageList(filename, pageCount) {
     </div>
   `).join('');
   syncLiveList(list);
+  syncActiveItems(state.projection);
 }
 
 let _pdfThumbToken = 0;
