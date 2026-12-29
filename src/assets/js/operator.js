@@ -249,6 +249,13 @@ async function loadSongCache() {
   return songCachePromise;
 }
 
+// Le cache et sa promesse vont ensemble : une promesse déjà résolue, laissée en
+// place, serait réutilisée par `loadSongCache` sans jamais remplir le cache.
+function invalidateSongCache() {
+  songCache = null;
+  songCachePromise = null;
+}
+
 // Une saisie faite pendant ce chargement affiche elle-même son résultat.
 loadSongCache()
   .then(() => { if (!songQuery()) refreshSongList(); })
@@ -1743,7 +1750,7 @@ async function saveSong() {
     await apiUpdateSong(id, verses);
     state.song = null;
     // Invalide le cache liste (verse_count peut changer).
-    songCache = null;
+    invalidateSongCache();
     await loadSongCache();
     await loadSong(id);
     // Publication automatique différée vers le dépôt partagé (no-op si le poste
@@ -2067,8 +2074,7 @@ function _reresolveLoadedSongId() {
 // un clic aboutirait à un panneau vide. Reconstruit immédiatement les résultats
 // visibles ; un recueil masqué en disparaît.
 async function _reloadSongs() {
-  songCache = null;
-  songCachePromise = null;
+  invalidateSongCache();
   await loadSongCache();
   _reresolveLoadedSongId();
   renderSongHeader();
