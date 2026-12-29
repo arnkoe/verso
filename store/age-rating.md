@@ -30,8 +30,8 @@ ESRB Everyone, USK 0, etc.).
   - Corrections des recueils et Bibles fournis avec Verso (`src-tauri/src/library.rs`) :
     téléchargées au lancement depuis `api.github.com`, dans les dépôts publics
     de l'auteur. Aucune information sur l'utilisateur n'est envoyée.
-  - Formulaire **Signaler un problème** / **Suggérer une idée** (fenêtre À
-    propos) : envoi, à l'initiative de l'utilisateur, vers
+  - Formulaire **Signaler un problème** / **Suggérer une idée** (menu Aide) :
+    envoi, à l'initiative de l'utilisateur, vers
     `https://verso.akurba.com/feedback.php` (`src/assets/js/api.js`), qui le
     transmet **à l'auteur seul** par e-mail. Contenu : message, adresse e-mail
     facultative (utilisée comme adresse de réponse), jusqu'à 5 fichiers joints,

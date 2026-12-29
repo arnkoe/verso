@@ -483,34 +483,23 @@
 </div>
 
 <!-- À PROPOS : modale ouverte par openAbout() (about.js). -->
-<div class="content-modal" id="aboutModal" role="dialog" aria-modal="true" aria-labelledby="aboutTitle" hidden>
+<div class="content-modal" id="aboutModal" role="dialog" aria-modal="true" aria-label="À propos de Verso" data-i18n-aria-label="about.title" hidden>
   <div class="content-modal-dialog content-modal-dialog-fit" id="aboutDialog" tabindex="-1">
-    <div class="content-modal-head">
-      <h2 class="content-modal-title" id="aboutTitle" data-i18n="about.title">À propos de Verso</h2>
-      <button class="settings-close" data-action="closeAbout" title="Fermer" aria-label="Fermer" data-i18n-title="settings.close" data-i18n-aria-label="settings.close">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-      </button>
-    </div>
+    <button class="settings-close" data-action="closeAbout" title="Fermer" aria-label="Fermer" data-i18n-title="settings.close" data-i18n-aria-label="settings.close">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+    </button>
     <div class="content-modal-body about-body">
       <img class="about-logo" src="assets/logo.png" alt="">
-      <h3 class="info-title">Verso</h3>
+      <h2 class="info-title">Verso</h2>
       <p class="about-desc" data-i18n="about.desc">Projection de contenus pour les églises</p>
       <p class="about-version"><span data-i18n="about.version">Version</span> <span id="aboutVersion">-</span></p>
-      <p class="about-update" aria-live="polite">
-        <button class="about-update-link" data-action="checkUpdate" id="aboutUpdateLink"></button>
-      </p>
-      <p class="about-meta">© <span id="aboutYear"></span> Verso</p>
-      <p class="about-meta" data-i18n="about.author">Auteur : AKurba</p>
-      <p class="about-meta"><span data-i18n="about.contact">Contact :</span> <a href="mailto:verso@akurba.com">verso@akurba.com</a></p>
-      <p class="about-feedback">
-        <button class="about-update-link about-feedback-link" data-action="openFeedback" data-arg="bug" data-i18n="about.reportBug">Signaler un problème</button>
-        <button class="about-update-link about-feedback-link" data-action="openFeedback" data-arg="idea" data-i18n="about.suggest">Suggérer une idée</button>
-      </p>
+      <button class="hdr-btn" data-action="installUpdate" id="aboutUpdateBtn" hidden></button>
+      <p class="about-legal">© <span id="aboutYear"></span> AKurba - <a href="mailto:verso@akurba.com">verso@akurba.com</a></p>
     </div>
   </div>
 </div>
 
-<!-- Signaler un problème / Suggérer une idée : ouverte depuis « À propos », ou par
+<!-- Signaler un problème / Suggérer une idée : ouverte depuis le menu Aide, ou par
      « Signaler une erreur » sur un chant fourni avec Verso. Le message part vers website/feedback.php, qui l'envoie par e-mail. -->
 <div class="content-modal" id="feedbackModal" role="dialog" aria-modal="true" aria-labelledby="feedbackTitle" hidden>
   <div class="content-modal-dialog content-modal-dialog-fit">

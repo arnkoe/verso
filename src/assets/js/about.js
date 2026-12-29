@@ -10,7 +10,7 @@ function openAbout() {
   const modal = document.getElementById('aboutModal');
   if (!modal.hidden || !_makeRoomForModal()) return;
   // Désactivé : une recherche ou une installation est en cours, son texte reste.
-  if (!document.getElementById('aboutUpdateLink').disabled) _renderAvailableUpdate();
+  if (!document.getElementById('aboutUpdateBtn').disabled) _renderAvailableUpdate();
   _openModal(modal, document.getElementById('aboutDialog'), closeAbout);
 }
 
@@ -176,6 +176,14 @@ function openFeedback(kind) {
   _setFeedbackAttachError('');
   _renderFeedback();
   _openModal(modal, message, closeFeedback);
+}
+
+// Menu Aide > « Signaler un problème… » et « Suggérer une idée… » (voir lib.rs).
+// Comme Réglages et À propos, le formulaire prend la place de la modale ouverte.
+for (const kind of ['bug', 'idea']) {
+  tauriEvent.listen(`open-feedback-${kind}`, () => {
+    if (!_feedback.open && _makeRoomForModal()) openFeedback(kind);
+  });
 }
 
 /** « Signaler une erreur » sur un chant fourni avec Verso : le formulaire
