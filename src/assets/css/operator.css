@@ -760,7 +760,6 @@ html[data-window-mode="shortcuts"] .main.card {
   box-sizing: border-box;
   container-type: size;
 }
-.preview-content.preview-fullbleed { padding: 0; align-items: center; justify-content: center; background: var(--slide-bg); }
 
 /* ── ZONE PRINCIPALE ───────────────────────────────────────────────────────── */
 /* La zone principale passe au-dessus de la sidebar : son ombre tombe donc
