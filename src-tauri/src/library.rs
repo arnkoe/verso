@@ -55,6 +55,8 @@ fn readable_files(lists: &[&[SeedFile]]) -> Vec<SeedFile> {
         .collect()
 }
 
+const GITHUB_API: &str = "https://api.github.com";
+
 /// Taille maximale acceptée pour un fichier téléchargé.
 const MAX_DOWNLOAD_BYTES: u64 = 32 * 1024 * 1024;
 
@@ -191,7 +193,7 @@ fn set_visible_in(data_dir: &Path, filename: &str, visible: bool) -> Result<(), 
 // ─── Fichiers du build ──────────────────────────────────────────────────────
 
 /// Empreinte Git d'un fichier (`git hash-object`), telle que GitHub la publie.
-fn blob_sha(bytes: &[u8]) -> String {
+pub(crate) fn blob_sha(bytes: &[u8]) -> String {
     let mut hasher = Sha1::new();
     hasher.update(format!("blob {}\0", bytes.len()));
     hasher.update(bytes);
@@ -220,7 +222,7 @@ pub fn install_bundled(app: &AppHandle) {
 /// Copie dans `data_dir` les fichiers officiels absents, et ceux dont la version
 /// livrée a changé depuis le dernier passage. La version de l'app évite de
 /// relire les Bibles du build à chaque démarrage. Un fichier déjà là lors du
-/// premier passage est remplacé, même modifié. Sur un poste synchronisé
+/// premier passage est remplacé, même modifié, et gardé en `.bak`. Sur un poste synchronisé
 /// (`synced`), les recueils présents sont laissés à `sync`.
 fn install_bundled_in(
     sources: &[Source],
@@ -269,6 +271,14 @@ fn install_bundled_in(
             {
                 state.hidden.insert(name.to_string());
             }
+            // Fichier que Verso n'a pas installé : recueil ou Bible de l'utilisateur
+            // au nom d'un contenu désormais fourni. Il en garde une copie.
+            if exists && !state.bundled.contains_key(name) {
+                if let Err(e) = keep_aside(&dest, &bytes) {
+                    errors.push(format!("{} : {e}", dest.display()));
+                    continue;
+                }
+            }
             match storage::write_atomic(&dest, &bytes) {
                 Ok(()) => {
                     state.bundled.insert(name.to_string(), sha);
@@ -285,6 +295,18 @@ fn install_bundled_in(
     }
     write_state(data_dir, &state)?;
     if errors.is_empty() { Ok(()) } else { Err(errors.join(" ; ")) }
+}
+
+/// Copie `path` en `.bak`, comme une suppression dans les Réglages, si son contenu
+/// n'est pas déjà `new`.
+fn keep_aside(path: &Path, new: &[u8]) -> Result<(), String> {
+    let old = fs::read(path).map_err(storage::io_text)?;
+    if old == new {
+        return Ok(());
+    }
+    let mut aside = path.as_os_str().to_owned();
+    aside.push(".bak");
+    storage::write_atomic(Path::new(&aside), &old)
 }
 
 // ─── Mise à jour en ligne ───────────────────────────────────────────────────
@@ -317,7 +339,7 @@ pub async fn update_online(app: &AppHandle) -> Result<Vec<String>, String> {
         if *kind == "songbooks" && sync::is_configured(app) {
             continue;
         }
-        match update_kind(&client, &data_dir, &readable_files(lists), repo, dir).await {
+        match update_kind(&client, &data_dir, GITHUB_API, &readable_files(lists), repo, dir).await {
             Ok((updated, mut failed)) => {
                 if updated {
                     storage::invalidate_caches(&app.state::<AppState>(), kind);
@@ -342,14 +364,16 @@ pub async fn update_online(app: &AppHandle) -> Result<Vec<String>, String> {
 async fn update_kind(
     client: &reqwest::Client,
     data_dir: &Path,
+    api: &str,
     files: &[SeedFile],
     repo: &str,
     dir: &str,
 ) -> Result<(bool, Vec<String>), String> {
     let listing = get(
         client,
-        &format!("https://api.github.com/repos/{repo}/contents/{dir}"),
+        &format!("{api}/repos/{repo}/contents/{dir}"),
         "application/vnd.github+json",
+        MAX_DOWNLOAD_BYTES,
     )
     .await?;
     let remote: Vec<RemoteFile> =
@@ -370,8 +394,8 @@ async fn update_kind(
             errors.push(format!("{name} : fichier trop gros"));
             continue;
         }
-        let url = format!("https://api.github.com/repos/{repo}/git/blobs/{}", entry.sha);
-        let result = match get(client, &url, "application/vnd.github.raw+json").await {
+        let url = format!("{api}/repos/{repo}/git/blobs/{}", entry.sha);
+        let result = match get(client, &url, "application/vnd.github.raw+json", entry.size).await {
             Ok(bytes) => install_download(&dest, name, &entry.sha, &bytes),
             Err(e) => Err(e),
         };
@@ -389,16 +413,24 @@ async fn update_kind(
     Ok((updated, errors))
 }
 
-async fn get(client: &reqwest::Client, url: &str, accept: &str) -> Result<Vec<u8>, String> {
-    let response = client
+/// Télécharge `url`, sans jamais garder plus de `max` octets en mémoire.
+async fn get(client: &reqwest::Client, url: &str, accept: &str, max: u64) -> Result<Vec<u8>, String> {
+    let failed = |e| format!("Téléchargement : {e}");
+    let mut response = client
         .get(url)
         .header("Accept", accept)
         .send()
         .await
         .and_then(|r| r.error_for_status())
-        .map_err(|e| format!("Téléchargement : {e}"))?;
-    let bytes = response.bytes().await.map_err(|e| format!("Téléchargement : {e}"))?;
-    Ok(bytes.to_vec())
+        .map_err(failed)?;
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(failed)? {
+        if (bytes.len() + chunk.len()) as u64 > max {
+            return Err("Téléchargement : réponse plus grosse que prévu".into());
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    Ok(bytes)
 }
 
 /// Remplace `dest` par un fichier téléchargé, s'il passe `check_download`. Renvoie
@@ -735,6 +767,198 @@ mod tests {
         }
     }
 
+    /// Faux GitHub sur ce poste : sert `routes` (chemin, réponse HTTP complète) et
+    /// renvoie son adresse. Une réponse peut être coupée ou ne jamais finir.
+    fn serve(routes: Vec<(String, Vec<u8>)>) -> String {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let api = format!("http://{}", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let mut stream = stream.unwrap();
+                let mut request = Vec::new();
+                let mut buffer = [0; 1024];
+                while !request.windows(4).any(|w| w == b"\r\n\r\n") {
+                    match stream.read(&mut buffer) {
+                        Ok(n) if n > 0 => request.extend_from_slice(&buffer[..n]),
+                        _ => break,
+                    }
+                }
+                let request = String::from_utf8_lossy(&request).into_owned();
+                let path = request.split(' ').nth(1).unwrap_or_default();
+                let missing = b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n".to_vec();
+                let response = routes.iter().find(|(p, _)| p == path).map_or(missing, |(_, r)| r.clone());
+                let _ = stream.write_all(&response);
+            }
+        });
+        api
+    }
+
+    fn ok(body: &[u8]) -> Vec<u8> {
+        [format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len()).as_bytes(), body].concat()
+    }
+
+    fn online(data: &Path, api: &str) -> Result<(bool, Vec<String>), String> {
+        let _ = rustls::crypto::ring::default_provider().install_default();
+        let client = reqwest::Client::builder().no_proxy().timeout(Duration::from_secs(2)).build().unwrap();
+        tauri::async_runtime::block_on(update_kind(&client, data, api, SONGBOOK_SEED_FILES, "r", ""))
+    }
+
+    fn songbook(code: &str, title: &str) -> Vec<u8> {
+        format!(r#"{{"songbook_code":"{code}","songs":[{{"title":"{title}","verses":[{{"text":"x"}}]}}]}}"#).into_bytes()
+    }
+
+    /// Liste d'un dépôt : nom, empreinte et taille annoncées.
+    fn listing(files: &[(&str, &str, u64)]) -> (String, Vec<u8>) {
+        let files: Vec<_> = files
+            .iter()
+            .map(|(name, sha, size)| serde_json::json!({ "name": name, "sha": sha, "size": size, "type": "file" }))
+            .collect();
+        ("/repos/r/contents/".into(), ok(&serde_json::to_vec(&files).unwrap()))
+    }
+
+    fn blob(sha: &str, response: Vec<u8>) -> (String, Vec<u8>) {
+        (format!("/repos/r/git/blobs/{sha}"), response)
+    }
+
+    #[test]
+    fn online_update_replaces_only_what_differs() {
+        let (_, data) = setup("online-ok");
+        let (hec, reflets) = (songbook("HEC", "Corrigé"), songbook("REF", "Inchangé"));
+        fs::write(data.join(HEC), songbook("HEC", "Ancien")).unwrap();
+        fs::write(data.join("songbooks/songbook-ref.json"), &reflets).unwrap();
+        let (sha, same) = (blob_sha(&hec), blob_sha(&reflets));
+        // Le contenu de REF n'est pas servi : le demander serait une erreur.
+        let api = serve(vec![
+            listing(&[("README.md", "0", 1), ("songbook-hec.json", &sha, hec.len() as u64), ("songbook-ref.json", &same, 1)]),
+            blob(&sha, ok(&hec)),
+        ]);
+        assert_eq!(online(&data, &api), Ok((true, vec![])));
+        assert_eq!(fs::read(data.join(HEC)).unwrap(), hec);
+        assert!(read_state(&data).installed.contains_key("songbook-hec.json"));
+        assert_eq!(online(&data, &api), Ok((false, vec![])));
+        // Fichier abîmé ou effacé sur ce poste : rétabli.
+        fs::write(data.join(HEC), "").unwrap();
+        assert_eq!(online(&data, &api), Ok((true, vec![])));
+        fs::remove_file(data.join(HEC)).unwrap();
+        assert_eq!(online(&data, &api), Ok((true, vec![])));
+        assert_eq!(fs::read(data.join(HEC)).unwrap(), hec);
+    }
+
+    /// Une mauvaise réponse ne remplace rien et n'empêche pas les autres fichiers.
+    #[test]
+    fn online_update_refuses_unexpected_answers() {
+        let (_, data) = setup("online-bad");
+        let old = songbook("HEC", "Ancien");
+        let (hec, reflets) = (songbook("HEC", "Corrigé"), songbook("REF", "Corrigé"));
+        let (sha, ref_sha) = (blob_sha(&hec), blob_sha(&reflets));
+        let mut truncated = ok(&hec);
+        truncated.truncate(truncated.len() - 10);
+        let unfinished = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nabcde\r\n".to_vec();
+        let endless = [b"HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n".to_vec(), vec![b' '; 3 * 1024 * 1024]].concat();
+        let size = hec.len() as u64;
+        for (label, size, answer) in [
+            ("tronquée", size, truncated),
+            ("interrompue", size, unfinished),
+            ("autre contenu", size, ok(b"<html>Connexion requise</html>")),
+            ("plus longue qu'annoncé", size, endless),
+            ("trop grosse", MAX_DOWNLOAD_BYTES + 1, ok(&hec)),
+            ("erreur", size, b"HTTP/1.1 500 Oops\r\nContent-Length: 0\r\n\r\n".to_vec()),
+        ] {
+            fs::write(data.join(HEC), &old).unwrap();
+            fs::write(data.join("songbooks/songbook-ref.json"), "ancien").unwrap();
+            let api = serve(vec![
+                listing(&[("songbook-hec.json", &sha, size), ("songbook-ref.json", &ref_sha, reflets.len() as u64)]),
+                blob(&sha, answer),
+                blob(&ref_sha, ok(&reflets)),
+            ]);
+            let (updated, errors) = online(&data, &api).unwrap();
+            assert!(updated, "{label} : l'autre recueil est mis à jour");
+            assert_eq!(errors.len(), 1, "{label} : {errors:?}");
+            assert!(errors[0].starts_with("songbook-hec.json"), "{label} : {errors:?}");
+            assert_eq!(errors[0].contains("plus grosse que prévu"), label == "plus longue qu'annoncé", "{errors:?}");
+            assert_eq!(fs::read(data.join(HEC)).unwrap(), old, "{label}");
+            assert_eq!(fs::read_dir(data.join("songbooks")).unwrap().count(), 2, "{label} : aucun reste");
+        }
+    }
+
+    #[test]
+    fn online_update_fails_quietly_without_a_usable_listing() {
+        let (_, data) = setup("online-listing");
+        let path = || "/repos/r/contents/".to_string();
+        let never = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
+        for (label, api) in [
+            ("portail Wi-Fi", serve(vec![(path(), ok(b"<html></html>"))])),
+            ("limite de GitHub", serve(vec![(path(), ok(br#"{"message":"API rate limit exceeded"}"#))])),
+            ("dépôt absent", serve(vec![])),
+            ("hors connexion", format!("http://{closed}")),
+            ("serveur muet", format!("http://{}", never.local_addr().unwrap())),
+        ] {
+            assert!(online(&data, &api).is_err(), "{label}");
+        }
+        // Fichier retiré du dépôt : celui du poste est gardé.
+        fs::write(data.join(HEC), "gardé").unwrap();
+        assert_eq!(online(&data, &serve(vec![listing(&[])])), Ok((false, vec![])));
+        assert_eq!(fs::read(data.join(HEC)).unwrap(), "gardé".as_bytes());
+    }
+
+    #[test]
+    fn missing_or_damaged_state_is_rebuilt() {
+        let (res, data) = setup("state");
+        for damage in [None, Some(""), Some("{"), Some("[]"), Some(r#"{"hidden":3}"#), Some("{}")] {
+            install_bundled_in(&res, &data, "1.0.0", false).unwrap();
+            match damage {
+                Some(text) => fs::write(data.join("library.json"), text).unwrap(),
+                None => fs::remove_file(data.join("library.json")).unwrap(),
+            }
+            fs::remove_file(data.join(HEC)).unwrap();
+            install_bundled_in(&res, &data, "1.0.0", false).unwrap();
+            assert_eq!(fs::read(data.join(HEC)).unwrap(), b"v1", "{damage:?}");
+            assert_eq!(read_state(&data).app_version, "1.0.0", "{damage:?}");
+        }
+        // Champs d'une autre version : les masqués restent masqués.
+        fs::write(data.join("library.json"), r#"{"hidden":["bible-lsg.json"],"autre":1}"#).unwrap();
+        install_bundled_in(&res, &data, "1.0.0", false).unwrap();
+        assert!(read_state(&data).hidden.contains("bible-lsg.json"));
+    }
+
+    /// Fichier absent du paquet : les autres sont installés, et il l'est au
+    /// lancement suivant. Une version plus ancienne remet ses propres fichiers.
+    #[test]
+    fn incomplete_package_and_older_version() {
+        let (res, data) = setup("incomplete");
+        fs::remove_file(res.join("resources").join(HEC)).unwrap();
+        assert!(install_bundled_in(&res, &data, "1.0.0", false).unwrap_err().contains("songbook-hec.json"));
+        assert!(!data.join(HEC).exists() && data.join(LSG).exists());
+        ship(&res, HEC, b"v1");
+        install_bundled_in(&res, &data, "1.0.0", false).unwrap();
+        assert!(data.join(HEC).exists());
+
+        ship(&res, HEC, b"v2");
+        install_bundled_in(&res, &data, "1.1.0", false).unwrap();
+        ship(&res, HEC, b"v1");
+        install_bundled_in(&res, &data, "1.0.0", false).unwrap();
+        assert_eq!(fs::read(data.join(HEC)).unwrap(), b"v1");
+    }
+
+    /// Recueil de l'utilisateur au nom d'un contenu que Verso fournit désormais.
+    #[test]
+    fn personal_file_replaced_by_a_provided_one_is_kept_aside() {
+        let (res, data) = setup("personal");
+        fs::write(data.join(HEC), b"perso").unwrap();
+        fs::write(data.join(LSG), b"v1").unwrap();
+        install_bundled_in(&res, &data, "1.0.0", false).unwrap();
+        assert_eq!(fs::read(data.join(HEC)).unwrap(), b"v1");
+        assert_eq!(fs::read(data.join("songbooks/songbook-hec.json.bak")).unwrap(), b"perso");
+        assert!(!data.join("bibles/bible-lsg.json.bak").exists(), "fichier identique");
+        // Les versions suivantes remplacent un fichier fourni : rien à garder.
+        ship(&res, HEC, b"v2");
+        install_bundled_in(&res, &data, "1.1.0", false).unwrap();
+        assert_eq!(fs::read(data.join("songbooks/songbook-hec.json.bak")).unwrap(), b"perso");
+        assert!(read_state(&data).hidden.is_empty());
+    }
+
     /// Contrôle manuel des sources en ligne : `cargo test -- --ignored online`.
     #[test]
     #[ignore = "accès réseau"]
@@ -745,9 +969,9 @@ mod tests {
         tauri::async_runtime::block_on(async {
             for (_, lists, repo, dir) in SOURCES {
                 let files = &readable_files(lists);
-                let (updated, errors) = update_kind(&client, &data, files, repo, dir).await.unwrap();
+                let (updated, errors) = update_kind(&client, &data, GITHUB_API, files, repo, dir).await.unwrap();
                 assert!(updated && errors.is_empty(), "{errors:?}");
-                let (again, _) = update_kind(&client, &data, files, repo, dir).await.unwrap();
+                let (again, _) = update_kind(&client, &data, GITHUB_API, files, repo, dir).await.unwrap();
                 assert!(!again, "rien à télécharger la seconde fois");
             }
         });

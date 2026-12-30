@@ -16,12 +16,14 @@
 //! - noms des livres 1 à 66 tirés d'une table (français par défaut, anglais pour
 //!   une langue `en…`), car la recherche par référence s'appuie sur eux.
 
+use std::collections::HashSet;
 use std::path::Path;
 
 use roxmltree::{Document, Node, ParsingOptions};
 
 use crate::lang::msg;
-use crate::storage::{Bible, BibleBook};
+use crate::openlyrics::normalize;
+use crate::storage::{Bible, BibleBook, Extra};
 
 /// Taille maximale lue pour un fichier Zefania : une Bible complète annotée
 /// (numéros Strong) pèse quelques dizaines de Mo.
@@ -75,30 +77,6 @@ fn lang_of(raw: Option<&str>) -> Lang {
     }
 }
 
-// ─── Décodage ───────────────────────────────────────────────────────────────
-
-/// Caractères Windows-1252 des octets 0x80 à 0x9F (œ, apostrophe courbe…) ;
-/// les cases non définies gardent la valeur Latin-1.
-const CP1252_HIGH: [char; 32] = [
-    '€', '\u{81}', '‚', 'ƒ', '„', '…', '†', '‡', 'ˆ', '‰', 'Š', '‹', 'Œ', '\u{8D}', 'Ž',
-    '\u{8F}', '\u{90}', '‘', '’', '“', '”', '•', '–', '—', '˜', '™', 'š', '›', 'œ', '\u{9D}',
-    'ž', 'Ÿ',
-];
-
-/// UTF-8 (BOM toléré) ou UTF-16 avec BOM ; à défaut Latin-1, lu comme
-/// Windows-1252 (sa variante courante dans les fichiers français).
-fn decode(bytes: &[u8]) -> String {
-    crate::openlyrics::decode(bytes).unwrap_or_else(|| {
-        bytes
-            .iter()
-            .map(|&b| match b {
-                0x80..=0x9F => CP1252_HIGH[(b - 0x80) as usize],
-                _ => b as char,
-            })
-            .collect()
-    })
-}
-
 // ─── Lecture ────────────────────────────────────────────────────────────────
 
 fn name_is(n: &Node, names: &[&str]) -> bool {
@@ -120,10 +98,6 @@ fn number(raw: Option<&str>) -> Option<usize> {
     digits.parse().ok().filter(|&n| n > 0)
 }
 
-fn normalize(s: &str) -> String {
-    s.split_whitespace().collect::<Vec<_>>().join(" ")
-}
-
 fn non_empty(s: String) -> Option<String> {
     if s.is_empty() {
         None
@@ -138,19 +112,16 @@ fn plain_text(n: Node) -> String {
 }
 
 /// Texte d'un verset : on traverse la mise en forme et les annotations
-/// grammaticales, on retire notes et renvois.
+/// grammaticales, on retire notes, renvois, titres et introductions.
 fn collect_verse(n: Node, buf: &mut String) {
-    for c in n.children() {
+    crate::openlyrics::walk(n, |c| {
         if c.is_text() {
             buf.push_str(c.text().unwrap_or(""));
-        } else if name_is(&c, &["NOTE", "XREF"]) {
-            continue;
         } else if name_is(&c, &["BR"]) {
             buf.push(' ');
-        } else if c.is_element() {
-            collect_verse(c, buf);
         }
-    }
+        !name_is(&c, &["NOTE", "XREF", "CAPTION", "PROLOG"])
+    });
 }
 
 /// Place `text` au verset `v` (1-based) d'un chapitre, en comblant les trous ;
@@ -245,9 +216,12 @@ pub fn parse_full(bytes: &[u8], source_name: &str) -> Result<(Bible, Option<Stri
     if bytes.len() as u64 >= MAX_XML_BYTES {
         return Err(msg!("Fichier trop volumineux.", "The file is too large."));
     }
-    let text = decode(bytes);
+    let text = crate::openlyrics::decode(bytes);
     let opts = ParsingOptions { allow_dtd: true, ..Default::default() };
-    let doc = Document::parse_with_options(&text, opts).map_err(|e| msg!("XML illisible : {e}", "Unreadable XML: {e}"))?;
+    let doc = Document::parse_with_options(&text, opts).map_err(|e| {
+        let row = e.pos().row;
+        msg!("XML illisible, ligne {row} ({e}).", "Unreadable XML, line {row} ({e}).")
+    })?;
     let root = doc.root_element();
     if !name_is(&root, &["XMLBIBLE", "X"]) {
         return Err(msg!(
@@ -277,14 +251,26 @@ pub fn parse_full(bytes: &[u8], source_name: &str) -> Result<(Bible, Option<Stri
     // Des fichiers diffusés en ligne portent des `bnumber` en double (Ostervald
     // 1877 de Zefania-Sharp : 1 Samuel et Malachie y sont numérotés 10 et 40).
     // Sur une Bible de 66 livres, l'ordre du document fait alors foi.
-    let mut seen = std::collections::HashSet::new();
-    let duplicated = raw.iter().filter_map(|r| r.0).any(|n| !seen.insert(n));
-    let by_position = duplicated && raw.len() == 66;
-    let mut books = Vec::new();
+    // Ailleurs, le `bname` départage ces livres ; à défaut, un rang : un livre se
+    // lit par son nom, deux livres homonymes en cacheraient un.
+    let mut seen = HashSet::new();
+    let duplicated: HashSet<usize> = raw.iter().filter_map(|r| r.0).filter(|n| !seen.insert(*n)).collect();
+    let by_position = !duplicated.is_empty() && raw.len() == 66;
+    let mut books: Vec<BibleBook> = Vec::new();
+    let mut names = HashSet::new();
     for (i, (bnumber, bname, chapters)) in raw.into_iter().enumerate() {
-        let bnumber = if by_position { Some(i + 1) } else { bnumber };
-        let name = book_name(bnumber, bname, lang, i + 1);
-        books.push(BibleBook { name, chapters });
+        let base = match bnumber {
+            _ if by_position => book_name(Some(i + 1), bname, lang, i + 1),
+            Some(n) if duplicated.contains(&n) => book_name(bnumber, bname, Lang::Other, i + 1),
+            _ => book_name(bnumber, bname, lang, i + 1),
+        };
+        let mut name = base.clone();
+        let mut rank = 2;
+        while !names.insert(name.clone()) {
+            name = format!("{base} ({rank})");
+            rank += 1;
+        }
+        books.push(BibleBook { name, chapters, extra: Extra::new() });
     }
     if books.is_empty() {
         return Err(msg!("Aucun verset trouvé dans ce fichier Zefania.", "No verse found in this Zefania file."));
@@ -303,6 +289,7 @@ pub fn parse_full(bytes: &[u8], source_name: &str) -> Result<(Bible, Option<Stri
         bible_name: field("title").or(biblename),
         bible_copyright: field("rights").filter(|r| !is_public_domain(r)),
         books,
+        extra: Extra::new(),
     };
     Ok((bible, identifier))
 }
@@ -315,18 +302,31 @@ fn table_number(name: &str, table: &[&str; 66]) -> Option<usize> {
 }
 
 /// Écrit une Bible au format Zefania XML (zef2005), lisible par `parse_full`.
-/// - langue : `FRE` ou `ENG` seulement si tous les livres portent les noms de
-///   la table française ou anglaise (l'import renomme les livres d'après elle) ;
-/// - `bnumber` : rang du nom dans cette table, à défaut la position du livre ;
-/// - versets vides (trous) omis : l'import les recrée par position.
+/// - langue : `FRE` ou `ENG` si tous les livres portent les noms de la table
+///   française ou anglaise (l'import renomme les livres d'après elle) ; sinon
+///   `UND` (indéterminée), qui fait garder les noms du fichier ;
+/// - `bnumber` : rang du nom dans l'une des deux tables ; pour un autre nom, la
+///   position du livre dans une Bible de 66 livres, sinon un numéro après 66, pour
+///   ne pas le faire passer pour un autre ;
+/// - versets vides (trous) omis, sauf le dernier d'un chapitre : l'import recrée
+///   les autres par position.
 pub fn to_xml(bible: &Bible) -> String {
     let all_in = |table: &[&str; 66]| bible.books.iter().all(|b| table_number(&b.name, table).is_some());
     let (language, table) = if all_in(&BOOKS_FR) {
-        (Some("FRE"), Some(&BOOKS_FR))
+        ("FRE", Some(&BOOKS_FR))
     } else if all_in(&BOOKS_EN) {
-        (Some("ENG"), Some(&BOOKS_EN))
+        ("ENG", Some(&BOOKS_EN))
     } else {
-        (None, None)
+        ("UND", None)
+    };
+    let mut extra = 66;
+    let mut book_number = |position: usize, name: &str| match table {
+        Some(table) => table_number(name, table).unwrap_or(position),
+        None if bible.books.len() == 66 => position,
+        None => table_number(name, &BOOKS_FR).or_else(|| table_number(name, &BOOKS_EN)).unwrap_or_else(|| {
+            extra += 1;
+            extra
+        }),
     };
     let esc = crate::openlyrics::esc;
     let name = bible.bible_name.as_deref().filter(|s| !s.is_empty()).unwrap_or(&bible.bible_code);
@@ -341,19 +341,17 @@ pub fn to_xml(bible: &Bible) -> String {
         o.push_str(&format!("    <title>{}</title>\n", esc(title)));
     }
     o.push_str(&format!("    <identifier>{}</identifier>\n", esc(&bible.bible_code)));
-    if let Some(lang) = language {
-        o.push_str(&format!("    <language>{lang}</language>\n"));
-    }
+    o.push_str(&format!("    <language>{language}</language>\n"));
     if let Some(rights) = bible.bible_copyright.as_deref().filter(|s| !s.is_empty()) {
         o.push_str(&format!("    <rights>{}</rights>\n", esc(rights)));
     }
     o.push_str("  </INFORMATION>\n");
     for (i, book) in bible.books.iter().enumerate() {
-        let bnumber = table.and_then(|t| table_number(&book.name, t)).unwrap_or(i + 1);
+        let bnumber = book_number(i + 1, &book.name);
         o.push_str(&format!("  <BIBLEBOOK bnumber=\"{bnumber}\" bname=\"{}\">\n", esc(&book.name)));
         for (c, verses) in book.chapters.iter().enumerate() {
             o.push_str(&format!("    <CHAPTER cnumber=\"{}\">\n", c + 1));
-            for (v, text) in verses.iter().enumerate().filter(|(_, t)| !t.is_empty()) {
+            for (v, text) in verses.iter().enumerate().filter(|(v, t)| !t.is_empty() || v + 1 == verses.len()) {
                 o.push_str(&format!("      <VERS vnumber=\"{}\">{}</VERS>\n", v + 1, esc(text)));
             }
             o.push_str("    </CHAPTER>\n");
@@ -446,6 +444,22 @@ mod tests {
     }
 
     #[test]
+    fn deeply_nested_tags_do_not_overflow_the_stack() {
+        let n = 200_000;
+        let verse = format!(r#"<VERS vnumber="1">a{}b{}c</VERS>"#, "<GRAM>".repeat(n), "</GRAM>".repeat(n));
+        let xml = wrap("", &format!(r#"<BIBLEBOOK bnumber="1"><CHAPTER cnumber="1">{verse}</CHAPTER></BIBLEBOOK>"#));
+        assert_eq!(parse(xml.as_bytes(), "x.xml").unwrap().books[0].chapters[0][0], "abc");
+    }
+
+    #[test]
+    fn non_breaking_spaces_are_kept() {
+        let text = "Il dit\u{a0}: «\u{202f}Oui\u{202f}»";
+        let xml = wrap("", &format!(r#"<BIBLEBOOK bnumber="1"><CHAPTER cnumber="1"><VERS vnumber="1"> {text}
+            fin </VERS></CHAPTER></BIBLEBOOK>"#));
+        assert_eq!(parse(xml.as_bytes(), "x.xml").unwrap().books[0].chapters[0][0], format!("{text} fin"));
+    }
+
+    #[test]
     fn book_names_follow_language() {
         let books = r#"<BIBLEBOOK bnumber="40" bname="Matthäus"><CHAPTER cnumber="1"><VERS vnumber="1">t</VERS></CHAPTER></BIBLEBOOK>
             <BIBLEBOOK bnumber="70" bname="Tobit"><CHAPTER cnumber="1"><VERS vnumber="1">t</VERS></CHAPTER></BIBLEBOOK>
@@ -476,6 +490,25 @@ mod tests {
         assert_eq!(names[38], "Malachie");
         assert_eq!(names[39], "Matthieu");
         assert_eq!(names[65], "Apocalypse");
+    }
+
+    /// Un livre se lit par son nom : aucun ne doit en cacher un autre.
+    #[test]
+    fn duplicate_books_keep_distinct_names() {
+        let book = |attrs: &str| format!(r#"<BIBLEBOOK {attrs}><CHAPTER cnumber="1"><VERS vnumber="1">t</VERS></CHAPTER></BIBLEBOOK>"#);
+        let xml = wrap("", &[book(r#"bnumber="10" bname="1 Samuel""#), book(r#"bnumber="10" bname="2 Samuel""#),
+            book(r#"bnumber="43""#), book(r#"bnumber="43""#), book(r#"bnumber="1" bname="Genesis""#)].concat());
+        let names: Vec<_> = parse(xml.as_bytes(), "x.xml").unwrap().books.into_iter().map(|b| b.name).collect();
+        assert_eq!(names, ["1 Samuel", "2 Samuel", "Jean", "Jean (2)", "Genèse"]);
+    }
+
+    #[test]
+    fn odd_numbers_and_inner_titles() {
+        let xml = wrap("", r#"<BIBLEBOOK bnumber="1"><PROLOG>p</PROLOG><CHAPTER cnumber="x"><CAPTION vref="1">Titre</CAPTION>
+            <VERS vnumber="x">a<CAPTION>Titre</CAPTION> suite</VERS><VERS>b</VERS><VERS vnumber="0">c</VERS>
+            <VERS vnumber="99999">perdu</VERS><VERS vnumber="5-6">e</VERS></CHAPTER><CHAPTER cnumber="99999"/></BIBLEBOOK>"#);
+        let book = parse(xml.as_bytes(), "x.xml").unwrap().books.remove(0);
+        assert_eq!(book.chapters, [["a suite", "b", "c", "", "e"]]);
     }
 
     #[test]
@@ -515,7 +548,8 @@ mod tests {
         let xml = std::fs::read(dir.join("zefania-abc.xml")).unwrap();
         let json = std::fs::read(dir.join("bible-abc.vbible")).unwrap();
         let from_xml = parse(&xml, "zefania-abc.xml").unwrap();
-        let expected: Bible = serde_json::from_slice(&json).unwrap();
+        let mut expected: Bible = serde_json::from_slice(&json).unwrap();
+        expected.extra.clear(); // en-tête du format Verso
         assert_eq!(serde_json::to_value(&from_xml).unwrap(), serde_json::to_value(&expected).unwrap());
     }
 
@@ -523,11 +557,42 @@ mod tests {
     fn export_round_trips_example() {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples");
         let json = std::fs::read(dir.join("bible-abc.vbible")).unwrap();
-        let bible: Bible = serde_json::from_slice(&json).unwrap();
+        let mut bible: Bible = serde_json::from_slice(&json).unwrap();
+        bible.extra.clear(); // en-tête du format Verso
         let xml = to_xml(&bible);
         assert!(xml.contains("<language>FRE</language>"), "{xml}");
         let back = parse(xml.as_bytes(), "x.xml").unwrap();
         assert_eq!(serde_json::to_value(&back).unwrap(), serde_json::to_value(&bible).unwrap());
+    }
+
+    /// Bible d'une autre langue, incomplète ou avec des livres hors des 66 : noms,
+    /// ordre et nombre de versets sont conservés.
+    #[test]
+    fn export_round_trips_other_book_names() {
+        let german: Vec<String> = (1..=66).map(|n| format!("Buch {n}")).collect();
+        let german: Vec<&str> = german.iter().map(String::as_str).collect();
+        for names in [vec!["Matthäus", "Markus"], vec!["Néhémie", "Tobit", "Esther", "Judith"], vec!["Genèse", "Exodus"], german] {
+            let books: Vec<_> = names.iter().map(|name| serde_json::json!({ "name": name, "chapters": [[], ["a", "", "b", ""]] })).collect();
+            let bible: Bible = serde_json::from_value(serde_json::json!({ "bible_code": "X", "bible_name": "Test", "books": books })).unwrap();
+            let xml = to_xml(&bible);
+            let back = parse(xml.as_bytes(), "x.xml").unwrap();
+            assert_eq!(serde_json::to_value(&back).unwrap(), serde_json::to_value(&bible).unwrap());
+            if names.len() == 4 {
+                let numbers: Vec<_> = xml.split("bnumber=\"").skip(1).map(|s| s.split('"').next().unwrap()).collect();
+                assert_eq!(numbers, ["16", "67", "17", "68"]);
+            }
+        }
+    }
+
+    /// Bibles fournies avec Verso : export puis import à l'identique.
+    #[test]
+    fn provided_bibles_round_trip() {
+        for code in ["drb", "drr", "lsg"] {
+            let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("resources/bibles/bible-{code}.json"));
+            let bible: Bible = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+            let back = parse(to_xml(&bible).as_bytes(), "x.xml").unwrap();
+            assert!(serde_json::to_value(&back).unwrap() == serde_json::to_value(&bible).unwrap(), "{code}");
+        }
     }
 
     #[test]
@@ -539,7 +604,9 @@ mod tests {
             books: vec![BibleBook {
                 name: "Jean".into(),
                 chapters: vec![vec!["a < b".into(), String::new(), "c".into()]],
+                extra: Extra::new(),
             }],
+            extra: Extra::new(),
         };
         let xml = to_xml(&bible);
         assert!(xml.contains("bnumber=\"43\""), "{xml}");

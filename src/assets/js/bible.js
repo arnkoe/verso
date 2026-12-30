@@ -66,7 +66,8 @@ async function initBibleTranslations() {
 
   const codes = translations.map(x => x.code);
   const saved = _savedDefaultBible();
-  state.bibleCode = codes.includes(saved) ? saved : codes[0];
+  // Sans choix enregistré, la traduction en cours reste la même.
+  state.bibleCode = [saved, state.bibleCode].find(code => codes.includes(code)) ?? codes[0];
   refreshBibleList();
 
   // Un chapitre est déjà affiché (rechargement après ajout/suppression de
@@ -76,8 +77,7 @@ async function initBibleTranslations() {
   if (!state.bible) return;
   renderBibleTranslations();
   if (state.bible.bibleCode !== state.bibleCode) {
-    reprojectBibleVerse = null;
-    fetchBibleChapter(state.bible.ref, false);
+    fetchBibleChapter(state.bible.ref, { show: false });
   } else renderBibleSubtitle();
 }
 
@@ -104,10 +104,6 @@ function setBibleSegIndex(i) {
 }
 
 let bibleReqSeq = 0;
-// Verset à reprojeter après un changement de traduction (null = aucun).
-// On retient { num, text } : le numéro sert d'ancre, le texte permet de
-// retrouver le bon verset quand la versification diffère entre traductions.
-let reprojectBibleVerse = null;
 
 function bibleRefAttr(book, chapter) {
   return esc(JSON.stringify({ book, chapter }));
@@ -161,7 +157,8 @@ async function updateBibleList(load) {
 
   const open = openBookName(books);
   // Livre ouvert : un numéro seul désigne un de ses chapitres.
-  const inBook = open !== null && q.match(/^(\d+)(?::\d+(?:-\d+)?)?$/);
+  const chapter = open === null ? null : chapterOnly(q);
+  const inBook = chapter !== null;
   // Une saisie qui nomme un livre cherche dans toute la Bible : le nom du livre
   // ouvert ne doit pas coiffer les résultats d'un autre.
   setBrowseHead('bible', !q || inBook ? open : null);
@@ -171,7 +168,6 @@ async function updateBibleList(load) {
     return;
   }
   if (inBook) {
-    const chapter = parseInt(inBook[1], 10);
     if (chapter < 1 || chapter > bibleChapterCounts[code].get(open)) {
       list.innerHTML = searchPrompt('list.noResult');
       return;
@@ -271,7 +267,9 @@ async function selectBibleCode(btn, code) {
   setBibleSegIndex(bibleTranslationsList.findIndex(x => x.code === code));
   state.bibleCode = code;
   _saveDefaultBible(code);
-  await loadBibleBooks(code);
+  // Une traduction illisible est signalée dans la liste par la lecture du chapitre.
+  await loadBibleBooks(code).catch(() => {});
+  if (code !== state.bibleCode) return;
   refreshBibleList();
 
   // Aucun chapitre affiché : rien à recharger.
@@ -279,22 +277,17 @@ async function selectBibleCode(btn, code) {
 
   // On recharge le chapitre courant dans la nouvelle traduction depuis l'état
   // (state.bible), pas depuis le champ de recherche qui ne contient souvent
-  // qu'un nom de livre. Si un verset est en projection, on mémorise son numéro
-  // et son texte pour rebasculer dessus après le rechargement, même en cas de
-  // versification différente (cf. fetchBibleChapter).
-  const liveVerse = state.bible.verses[state.bibleVerse];
-  reprojectBibleVerse =
-    state.projection?.type === 'bible' && liveVerse
-      ? { num: liveVerse.verse, text: liveVerse.text }
-      : null;
-  fetchBibleChapter(state.bible.ref);
+  // qu'un nom de livre. Le verset en projection y est reprojeté.
+  fetchBibleChapter(state.bible.ref, { reproject: true });
 }
 
 // Affiche un chapitre dans la traduction courante. `rank` et `total` situent le
 // livre dans la traduction d'où vient la référence, quand ce n'est plus celle-ci.
-async function fetchBibleChapter({ book, chapter, rank, total }, show = true) {
+// `reproject` : le verset en projection passe dans cette traduction.
+async function fetchBibleChapter({ book, chapter, rank, total }, { show = true, reproject = false } = {}) {
   const seq = ++bibleReqSeq;
   const code = state.bibleCode;
+  const q = bibleQuery();
   let ref, data;
   try {
     const books = await loadBibleBooks(code);
@@ -302,16 +295,21 @@ async function fetchBibleChapter({ book, chapter, rank, total }, show = true) {
     ref = { book: name, chapter, rank: books.indexOf(name), total: books.length };
     data = await apiBibleChapter(code, name, chapter);
   } catch (err) {
-    if (seq !== bibleReqSeq) return;
-    reprojectBibleVerse = null;
+    // La liste répond déjà à une autre saisie.
+    if (seq !== bibleReqSeq || q !== bibleQuery()) return;
     document.getElementById('bibleList').innerHTML = `<div class="search-empty search-prompt">${esc(String(err))}</div>`;
     return;
   }
   if (seq !== bibleReqSeq) return;
 
+  // Verset à reprojeter, lu maintenant : l'opérateur a pu en projeter un autre ou
+  // masquer la projection pendant le chargement.
+  const live = reproject && state.projection?.type === 'bible' ? state.bible.verses[state.bibleVerse] : null;
+
   const verses = data.verses.map((text, i) => ({ verse: i + 1, text }));
   state.bible = { ref, verses, bibleCode: code, copyright: data.copyright || '' };
-  state.bibleVerse = -1;
+  state.bibleVerse = projectedVerse('bible', shown => shown.bibleCode === code
+    && shown.reference === bibleReference(shown.verse));
 
   const title = `${ref.book} ${chapter}:1` + (verses.length > 1 ? `-${verses.length}` : '');
   document.getElementById('bibleHeader').style.display = '';
@@ -319,7 +317,8 @@ async function fetchBibleChapter({ book, chapter, rank, total }, show = true) {
   document.getElementById('bibleTitle').textContent = title;
   renderBibleSubtitle();
   renderBibleTranslations();
-  if (show) showPanel('panelBible');
+  // L'onglet a pu changer pendant le chargement.
+  if (show && state.activeTab === 'bible') showPanel('panelBible');
   renderBibleVerses(verses);
   markActiveChapter();
 
@@ -327,9 +326,8 @@ async function fetchBibleChapter({ book, chapter, rank, total }, show = true) {
   // verset ; si la versification diffère (numéro absent, ou texte trop éloigné),
   // on cherche le verset le plus proche par similarité de texte. À défaut on
   // laisse l'ancien verset projeté.
-  if (reprojectBibleVerse) {
-    const { num, text } = reprojectBibleVerse;
-    reprojectBibleVerse = null;
+  if (live) {
+    const { verse: num, text } = live;
     const sameNumIdx = verses.findIndex(v => v.verse === num);
     // Si le verset au même numéro ressemble fortement à la source, on le garde
     // directement (cas aligné, fréquent) ; sinon on élargit la recherche.
@@ -353,10 +351,17 @@ function renderBibleSubtitle() {
     t('bible.subtitle', { name: bibleName(bibleCode) }) + (copyright ? ' - ' + copyright : '');
 }
 
+// Référence projetée du verset de rang `i` du chapitre ouvert.
+function bibleReference(i) {
+  const { ref, verses } = state.bible;
+  return `${ref.book} ${ref.chapter}:${verses[i]?.verse}`;
+}
+
 function renderBibleVerses(verses) {
   const list = document.getElementById('bibleVerseList');
+  const bibleOnScreen = state.projection?.type === 'bible';
   list.innerHTML = verses.map((v, i) => {
-    const isLive = i === state.bibleVerse;
+    const isLive = bibleOnScreen && i === state.bibleVerse;
     return `<div class="list-item bible-verse-item${isLive ? ' active' : ''}" data-verse="${i}" data-action="projectBibleVerse">
       <div class="strophe-index">
         <div class="strophe-action">${isLive ? livePill() : ''}</div>
@@ -380,7 +385,7 @@ function projectBibleVerse(i) {
     // de repli si la bible n'expose pas de nom).
     bibleName: bibleName(state.bible.bibleCode),
     translationLabel: t('projection.translation', { name: bibleName(state.bible.bibleCode) }),
-    reference: `${state.bible.ref.book} ${state.bible.ref.chapter}:${v.verse}`,
+    reference: bibleReference(i),
     text: v.text,
     copyright: state.bible?.copyright || '',
   });

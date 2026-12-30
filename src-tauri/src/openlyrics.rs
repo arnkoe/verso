@@ -21,13 +21,17 @@ use std::path::Path;
 use roxmltree::Node;
 
 use crate::lang::msg;
-use crate::storage::{Song, Verse};
+use crate::storage::{io_text, Extra, Song, Verse};
 
 const NS: &str = "http://openlyrics.info/namespace/2009/song";
 
 /// Taille maximale lue pour un fichier OpenLyrics (un chant pèse quelques Ko) :
 /// protège contre une archive piégée qui se décompresserait à l'infini.
 const MAX_XML_BYTES: u64 = 8 * 1024 * 1024;
+
+/// Taille maximale de tous les fichiers d'un import, une fois décompressés (des
+/// dizaines de milliers de chants) : ils tiennent ensemble en mémoire.
+const MAX_TOTAL_BYTES: u64 = 256 * 1024 * 1024;
 
 /// Chant lu dans un fichier OpenLyrics, avant rattachement au recueil.
 #[derive(Debug, Clone)]
@@ -71,6 +75,13 @@ fn children<'a, 'i>(n: Node<'a, 'i>, name: &'a str) -> impl Iterator<Item = Node
     n.children().filter(move |c| is_el(c, name))
 }
 
+/// Réduit chaque suite de blancs XML à une espace. Les espaces insécables
+/// (« Jésus ! ») sont gardées : elles évitent un signe seul en début de ligne.
+pub(crate) fn normalize(s: &str) -> String {
+    let words: Vec<&str> = s.split(|c: char| c.is_ascii_whitespace()).filter(|w| !w.is_empty()).collect();
+    words.join(" ").trim().to_string()
+}
+
 /// Texte d'un élément simple (titre, auteur…), espaces normalisés.
 fn plain_text(n: Node) -> String {
     let raw: String = n
@@ -78,7 +89,7 @@ fn plain_text(n: Node) -> String {
         .filter(|d| d.is_text())
         .filter_map(|d| d.text())
         .collect();
-    raw.split_whitespace().collect::<Vec<_>>().join(" ")
+    normalize(&raw)
 }
 
 fn non_empty(s: String) -> Option<String> {
@@ -89,8 +100,30 @@ fn non_empty(s: String) -> Option<String> {
     }
 }
 
-/// Décode le contenu d'un fichier : UTF-8 (BOM toléré) ou UTF-16 avec BOM.
-pub(crate) fn decode(bytes: &[u8]) -> Option<String> {
+/// Caractères Windows-1252 des octets 0x80 à 0x9F (œ, apostrophe courbe…) ;
+/// les cases non définies gardent la valeur Latin-1.
+const CP1252_HIGH: [char; 32] = [
+    '€', '\u{81}', '‚', 'ƒ', '„', '…', '†', '‡', 'ˆ', '‰', 'Š', '‹', 'Œ', '\u{8D}', 'Ž',
+    '\u{8F}', '\u{90}', '‘', '’', '“', '”', '•', '–', '—', '˜', '™', 'š', '›', 'œ', '\u{9D}',
+    'ž', 'Ÿ',
+];
+
+/// Décode un fichier XML : UTF-8 (BOM toléré) ou UTF-16 avec BOM ; à défaut
+/// Latin-1, lu comme Windows-1252 (sa variante courante dans les fichiers français).
+pub(crate) fn decode(bytes: &[u8]) -> String {
+    decode_unicode(bytes).unwrap_or_else(|| {
+        bytes
+            .iter()
+            .map(|&b| match b {
+                0x80..=0x9F => CP1252_HIGH[(b - 0x80) as usize],
+                _ => b as char,
+            })
+            .collect()
+    })
+}
+
+/// Décode un fichier UTF-8 (BOM toléré) ou UTF-16 avec BOM.
+pub(crate) fn decode_unicode(bytes: &[u8]) -> Option<String> {
     if let Some(rest) = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]) {
         return String::from_utf8(rest.to_vec()).ok();
     }
@@ -110,12 +143,32 @@ pub(crate) fn decode(bytes: &[u8]) -> Option<String> {
     String::from_utf8(bytes.to_vec()).ok()
 }
 
-/// Ajoute le texte d'un nœud `<lines>` (ou d'un descendant) au tampon. Les
-/// sauts de ligne sont donnés par `<br/>` ; les accords (`<chord>`, qui peuvent
-/// envelopper des paroles en 0.9) et les balises de mise en forme (`<tag>`)
-/// sont traversés pour garder les paroles, les `<comment>` sont retirés.
+/// Parcourt les descendants de `n` dans l'ordre du document ; `visit` dit s'il
+/// faut entrer dans l'élément. Sans récursion : un fichier aux balises très
+/// imbriquées déborderait la pile, ce qui arrête l'app.
+pub(crate) fn walk<'a, 'i>(n: Node<'a, 'i>, mut visit: impl FnMut(Node<'a, 'i>) -> bool) {
+    let mut next = n.first_child();
+    while let Some(c) = next {
+        let inside = if visit(c) { c.first_child() } else { None };
+        next = inside.or_else(|| {
+            let mut up = c;
+            while up != n {
+                if let Some(sibling) = up.next_sibling() {
+                    return Some(sibling);
+                }
+                up = up.parent()?;
+            }
+            None
+        });
+    }
+}
+
+/// Ajoute le texte d'un nœud `<lines>` au tampon. Les sauts de ligne sont donnés
+/// par `<br/>` ; les accords (`<chord>`, qui peuvent envelopper des paroles en
+/// 0.9) et les balises de mise en forme (`<tag>`) sont traversés pour garder les
+/// paroles, les `<comment>` sont retirés.
 fn collect_lines(n: Node, has_br: bool, buf: &mut String) {
-    for c in n.children() {
+    walk(n, |c| {
         if c.is_text() {
             let t = c.text().unwrap_or("");
             if has_br {
@@ -130,11 +183,12 @@ fn collect_lines(n: Node, has_br: bool, buf: &mut String) {
         } else if c.is_element() {
             match c.tag_name().name() {
                 "br" => buf.push('\n'),
-                "comment" => {}
-                _ => collect_lines(c, has_br, buf),
+                "comment" => return false,
+                _ => {}
             }
         }
-    }
+        true
+    });
 }
 
 /// Remplace chaque suite de blancs contenant un retour à la ligne par une
@@ -208,10 +262,11 @@ pub fn verse_kind(name: &str) -> (&'static str, Option<i64>) {
 /// Lit un chant OpenLyrics. Erreur si le XML est illisible ou si ce n'est pas
 /// un chant (racine `<song>`, un titre et au moins une section non vide).
 pub fn parse_song(xml: &str) -> Result<ParsedSong, String> {
-    let doc = roxmltree::Document::parse(xml).map_err(|e| msg!("XML illisible : {e}", "Unreadable XML: {e}"))?;
+    let opts = roxmltree::ParsingOptions { allow_dtd: true, ..Default::default() };
+    let doc = roxmltree::Document::parse_with_options(xml, opts).map_err(|e| msg!("XML illisible : {e}", "Unreadable XML: {e}"))?;
     let root = doc.root_element();
     if !is_el(&root, "song") {
-        return Err("Ce n'est pas un chant OpenLyrics.".into());
+        return Err(msg!("Ce n'est pas un chant OpenLyrics.", "This is not an OpenLyrics song."));
     }
     let props = child(root, "properties");
 
@@ -221,7 +276,7 @@ pub fn parse_song(xml: &str) -> Result<ParsedSong, String> {
         .flat_map(|t| children(t, "title"))
         .map(plain_text)
         .find(|t| !t.is_empty())
-        .ok_or("Chant sans titre.")?;
+        .ok_or_else(|| msg!("Chant sans titre.", "The song has no title."))?;
 
     let mut authors: Vec<String> = Vec::new();
     for a in props
@@ -281,10 +336,10 @@ pub fn parse_song(xml: &str) -> Result<ParsedSong, String> {
         }
         let name = v.attribute("name").unwrap_or("").trim().to_lowercase();
         let (vtype, number) = verse_kind(&name);
-        sections.push((name, Verse { vtype: vtype.to_string(), number, text }));
+        sections.push((name, Verse { vtype: vtype.to_string(), number, text, extra: Extra::new() }));
     }
     if sections.is_empty() {
-        return Err("Chant sans paroles.".into());
+        return Err(msg!("Chant sans paroles.", "The song has no lyrics."));
     }
 
     let verses = apply_order(&sections, &order);
@@ -341,7 +396,7 @@ pub fn convert(docs: Vec<SourceDoc>, book_name: &str, code: &str) -> Converted {
     let mut songs: Vec<Song> = Vec::new();
     let mut ignored = 0;
     for doc in docs {
-        let Some(parsed) = decode(&doc.bytes).and_then(|xml| parse_song(&xml).ok()) else {
+        let Ok(parsed) = parse_song(&decode(&doc.bytes)) else {
             ignored += 1;
             continue;
         };
@@ -361,6 +416,7 @@ pub fn convert(docs: Vec<SourceDoc>, book_name: &str, code: &str) -> Converted {
             source_number: number,
             verses: parsed.verses,
             file: String::new(),
+            extra: Extra::new(),
         });
     }
     // Chants numérotés d'abord, dans l'ordre des numéros ; les autres ensuite,
@@ -372,55 +428,63 @@ pub fn convert(docs: Vec<SourceDoc>, book_name: &str, code: &str) -> Converted {
 /// Lit les fichiers choisis : `.zip` (toutes les entrées `.xml`, sous-dossiers
 /// compris) ou fichier XML direct.
 pub fn read_sources(paths: &[String]) -> Result<Vec<SourceDoc>, String> {
-    read_sources_limited(paths, MAX_XML_BYTES)
-}
-
-/// Comme `read_sources`, avec une taille maximale par fichier XML (au-delà, le
-/// contenu est tronqué).
-pub fn read_sources_limited(paths: &[String], max_bytes: u64) -> Result<Vec<SourceDoc>, String> {
+    let mut left = MAX_TOTAL_BYTES;
     let mut out = Vec::new();
     for p in paths {
         let path = Path::new(p);
         let display = path.file_name().and_then(|n| n.to_str()).unwrap_or(p).to_string();
         let is_zip = display.to_lowercase().ends_with(".zip");
-        let file = fs::File::open(path).map_err(|e| msg!("Lecture de {display} : {e}", "Cannot read {display}: {e}"))?;
+        let file = fs::File::open(path).map_err(io_text).map_err(|e| msg!("Lecture de {display} : {e}", "Cannot read {display}: {e}"))?;
         if is_zip {
-            read_zip(file, &display, max_bytes, &mut out)?;
+            read_zip(file, &display, &mut left, &mut out)?;
         } else {
             let mut bytes = Vec::new();
-            file.take(max_bytes)
+            file.take(MAX_XML_BYTES)
                 .read_to_end(&mut bytes)
+                .map_err(io_text)
                 .map_err(|e| msg!("Lecture de {display} : {e}", "Cannot read {display}: {e}"))?;
+            spend(&mut left, bytes.len())?;
             out.push(SourceDoc { name: p.clone(), bytes });
         }
     }
     Ok(out)
 }
 
+/// Décompte `read` octets de ce que l'import peut encore lire.
+fn spend(left: &mut u64, read: usize) -> Result<(), String> {
+    *left = left.checked_sub(read as u64).ok_or_else(|| {
+        msg!("Les fichiers sont trop volumineux une fois décompressés.", "The files are too large once uncompressed.")
+    })?;
+    Ok(())
+}
+
+/// Ajoute à `out` les fichiers `.xml` d'une archive. Les autres (images, notes…)
+/// ne sont pas ouverts ; un XML chiffré ou abîmé est rendu vide, donc compté
+/// comme ignoré à la conversion, sans faire échouer les autres.
 fn read_zip<R: Read + std::io::Seek>(
     reader: R,
     display: &str,
-    max_bytes: u64,
+    left: &mut u64,
     out: &mut Vec<SourceDoc>,
 ) -> Result<(), String> {
     let mut archive =
-        zip::ZipArchive::new(reader).map_err(|e| msg!("Archive {display} illisible : {e}", "Unreadable archive {display}: {e}"))?;
+        zip::ZipArchive::new(reader).map_err(|_| {
+            msg!("{display} n'est pas une archive .zip valable, ou elle est incomplète.", "{display} is not a valid .zip archive, or it is incomplete.")
+        })?;
     for i in 0..archive.len() {
-        let mut entry = archive
-            .by_index(i)
-            .map_err(|e| msg!("Archive {display} illisible : {e}", "Unreadable archive {display}: {e}"))?;
-        let name = entry.name().to_string();
+        let name = archive.name_for_index(i).unwrap_or_default().to_string();
         let hidden = name
             .split(['/', '\\'])
-            .any(|part| part.starts_with('.') || part == "__MACOSX");
-        if entry.is_dir() || hidden || !name.to_lowercase().ends_with(".xml") {
+            .any(|part| (part.starts_with('.') && part != "." && part != "..") || part == "__MACOSX");
+        if hidden || !name.to_lowercase().ends_with(".xml") {
             continue;
         }
         let mut bytes = Vec::new();
-        if (&mut entry).take(max_bytes).read_to_end(&mut bytes).is_err() {
-            // Entrée corrompue : comptée comme fichier ignoré à la conversion.
+        let read = archive.by_index(i).map(|entry| entry.take(MAX_XML_BYTES).read_to_end(&mut bytes));
+        if !matches!(read, Ok(Ok(_))) {
             bytes.clear();
         }
+        spend(left, bytes.len())?;
         out.push(SourceDoc { name: format!("{display}/{name}"), bytes });
     }
     Ok(())
@@ -438,6 +502,7 @@ pub(crate) fn esc(s: &str) -> String {
             '"' => o.push_str("&quot;"),
             // Caractères de contrôle interdits en XML 1.0 (hors tab/LF/CR).
             c if (c as u32) < 0x20 && !matches!(c, '\t' | '\n' | '\r') => {}
+            '\u{FFFE}' | '\u{FFFF}' => {}
             c => o.push(c),
         }
     }
@@ -461,13 +526,15 @@ fn type_prefix(vtype: &str) -> char {
 
 /// Noms OpenLyrics des sections d'un chant : une section identique (même type,
 /// même numéro de strophe, même texte) réutilise le nom de la première. Les
-/// strophes gardent leur numéro (`v1`, `v2`…) ; pour les autres types, une seule
-/// section distincte s'écrit sans numéro (`c`), plusieurs sont numérotées
-/// (`c1`, `c2`), conformément au motif du schéma 0.9.
+/// strophes gardent leur numéro (`v1`, `v2`…) ; plusieurs textes sous un même
+/// numéro en deviennent les parties (`v1a`, `v1b`), et une strophe sans numéro
+/// prend le premier libre. Pour les autres types, une seule section distincte
+/// s'écrit sans numéro (`c`), plusieurs sont numérotées (`c1`, `c2`),
+/// conformément au motif du schéma 0.9.
 fn section_names(verses: &[Verse]) -> (Vec<String>, Vec<(String, usize)>) {
     let key = |v: &Verse| {
         let p = type_prefix(&v.vtype);
-        let n = if p == 'v' { v.number } else { None };
+        let n = v.number.filter(|n| p == 'v' && *n > 0);
         (p, n, v.text.clone())
     };
     // Sections distinctes par initiale, dans l'ordre d'apparition.
@@ -479,24 +546,34 @@ fn section_names(verses: &[Verse]) -> (Vec<String>, Vec<(String, usize)>) {
         }
     }
     let mut per_prefix: HashMap<char, usize> = HashMap::new();
-    for ((p, _, _), _) in &distinct {
+    let mut per_number: HashMap<i64, usize> = HashMap::new();
+    for ((p, n, _), _) in &distinct {
         *per_prefix.entry(*p).or_default() += 1;
+        if let Some(n) = n {
+            *per_number.entry(*n).or_default() += 1;
+        }
     }
-    let mut taken: HashSet<String> = HashSet::new();
+    let mut next_free = 0;
+    let mut parts: HashMap<i64, u8> = HashMap::new();
     let mut counters: HashMap<char, i64> = HashMap::new();
     let mut names: HashMap<(char, Option<i64>, String), String> = HashMap::new();
     let mut unique: Vec<(String, usize)> = Vec::new();
     for (k, first) in &distinct {
         let (p, n, _) = k;
+        let part = n.map(|n| parts.entry(n).or_default());
         let name = if *p == 'v' {
-            match n.map(|n| format!("v{n}")).filter(|c| !taken.contains(c)) {
-                Some(c) => c,
-                None => {
-                    let mut i = 1;
-                    while taken.contains(&format!("v{i}")) {
-                        i += 1;
+            match (*n, part) {
+                (Some(n), _) if per_number[&n] == 1 => format!("v{n}"),
+                (Some(n), Some(part)) if *part < 26 => {
+                    *part += 1;
+                    format!("v{n}{}", (b'a' + *part - 1) as char)
+                }
+                _ => {
+                    next_free += 1;
+                    while per_number.contains_key(&next_free) {
+                        next_free += 1;
                     }
-                    format!("v{i}")
+                    format!("v{next_free}")
                 }
             }
         } else if per_prefix[p] == 1 {
@@ -506,7 +583,6 @@ fn section_names(verses: &[Verse]) -> (Vec<String>, Vec<(String, usize)>) {
             *c += 1;
             format!("{p}{c}")
         };
-        taken.insert(name.clone());
         names.insert(k.clone(), name.clone());
         unique.push((name, *first));
     }
@@ -563,6 +639,17 @@ pub fn song_to_xml(song: &Song, book_name: &str, generator: &str, modified: &str
     x
 }
 
+/// Vrai pour un nom que Windows réserve à un périphérique.
+fn is_reserved(name: &str) -> bool {
+    let stem = name.split('.').next().unwrap_or_default().trim().to_ascii_uppercase();
+    match stem.as_str() {
+        "CON" | "PRN" | "AUX" | "NUL" => true,
+        s => ["COM", "LPT"].iter().any(|p| {
+            s.strip_prefix(p).is_some_and(|n| matches!(n.as_bytes(), [b'1'..=b'9']))
+        }),
+    }
+}
+
 /// Nom de fichier d'un chant dans l'archive (« 27 - Gloire à ton nom.xml »),
 /// sans caractère interdit sous Windows ou macOS, unique dans l'archive.
 fn entry_filename(song: &Song, used: &mut HashSet<String>) -> String {
@@ -578,6 +665,8 @@ fn entry_filename(song: &Song, used: &mut HashSet<String>) -> String {
     }
     let base = match song.source_number {
         Some(n) => format!("{n} - {title}"),
+        // Windows réserve ces noms, quelle que soit l'extension (« Con.xml »).
+        None if is_reserved(&title) => format!("_{title}"),
         None => title,
     };
     let mut name = format!("{base}.xml");
@@ -710,12 +799,55 @@ mod tests {
         assert_eq!(texts, vec!["Un", "Deux"]);
     }
 
+    /// `verseOrder` vide ou sans section connue : ordre du fichier. Sections
+    /// répétées, sans nom ou en double : toutes gardées.
+    #[test]
+    fn odd_orders_and_names() {
+        let texts = |order: &str, verses: &[(&str, &str)]| -> Vec<String> {
+            let verses: String = verses.iter().map(|(attrs, text)| format!("<verse {attrs}><lines>{text}</lines></verse>")).collect();
+            let xml = format!(
+                "<song><properties><titles><title/><title>T</title></titles>{order}</properties><lyrics><instrument name=\"i\"/>{verses}</lyrics></song>"
+            );
+            parse_song(&xml).unwrap().verses.into_iter().map(|v| v.text).collect()
+        };
+        let two = [("name='v1'", "A"), ("name='c'", "R")];
+        for order in ["", "<verseOrder/>", "<verseOrder> \n </verseOrder>", "<verseOrder>x9 intro</verseOrder>"] {
+            assert_eq!(texts(order, &two), ["A", "R"], "{order}");
+        }
+        assert_eq!(texts("<verseOrder>C V1 c\n c zz</verseOrder>", &two), ["R", "A", "R", "R"]);
+        assert_eq!(texts("", &[("name='v1'", "A"), ("", "B"), ("name='v1'", "C"), ("name='v2'", "<comment>x</comment>")]), ["A", "B", "C"]);
+        assert_eq!(texts("", &[("name='v1' lang='he'", "A"), ("name='v1' lang='he' translit='fr'", "B")]), ["A"]);
+        // Accords 0.8 et 0.9, espaces voulues, entités.
+        assert_eq!(texts("", &[("name='v1'", "<chord name='D'/>Dieu <chord root='G'>est</chord>  &amp; l&#224;<br/>\n   <tag name='b'>fin</tag>")]), ["Dieu est  & là\nfin"]);
+    }
+
+    #[test]
+    fn namespaces() {
+        let ok = r#"<o:song xmlns:o="http://openlyrics.info/namespace/2009/song"><o:properties><o:titles><o:title>T</o:title></o:titles></o:properties>
+            <o:lyrics><o:verse name="v1"><o:lines>a<o:br/>b</o:lines></o:verse></o:lyrics></o:song>"#;
+        assert_eq!(parse_song(ok).unwrap().verses[0].text, "a\nb");
+        let other = ok.replace("openlyrics.info", "exemple.org");
+        assert!(parse_song(&other).unwrap_err().contains("not an OpenLyrics song"));
+    }
+
     #[test]
     fn lines_without_br_keep_raw_line_breaks() {
         let xml = "<song xmlns=\"http://openlyrics.info/namespace/2009/song\" version=\"0.9\">\
           <properties><titles><title>T</title></titles></properties>\
           <lyrics><verse name=\"v1\"><lines>\n  Ligne un\n  Ligne deux\n</lines></verse></lyrics></song>";
         assert_eq!(parse_song(xml).unwrap().verses[0].text, "Ligne un\nLigne deux");
+    }
+
+    #[test]
+    fn deeply_nested_tags_do_not_overflow_the_stack() {
+        let n = 200_000;
+        let xml = format!(
+            r#"<song><properties><titles><title>T</title></titles></properties>
+              <lyrics><verse name="v1"><lines>a{}b{}c<br/>d</lines></verse></lyrics></song>"#,
+            "<tag>".repeat(n),
+            "</tag>".repeat(n)
+        );
+        assert_eq!(parse_song(&xml).unwrap().verses[0].text, "abc\nd");
     }
 
     #[test]
@@ -756,8 +888,22 @@ mod tests {
         assert!(out.songs.iter().all(|s| s.songbook_code.as_deref() == Some("ALF")));
     }
 
+    #[test]
+    fn latin1_utf16_and_doctype_are_accepted() {
+        let xml = r#"<?xml version="1.0" encoding="ISO-8859-1"?><!DOCTYPE song [<!ENTITY nb "&#160;">]>
+            <song><properties><titles><title>Été&nb;!</title></titles></properties>
+            <lyrics><verse name="v1"><lines><![CDATA[<b> & ]]>c&#339;ur</lines></verse></lyrics></song>"#;
+        let latin1: Vec<u8> = xml.chars().map(|c| c as u32 as u8).collect();
+        let utf16 = [0xFEFF].into_iter().chain(xml.encode_utf16()).flat_map(u16::to_be_bytes).collect();
+        for bytes in [xml.as_bytes().to_vec(), latin1, utf16] {
+            let out = convert(vec![SourceDoc { name: "a.xml".into(), bytes }], "X", "X");
+            assert_eq!(out.songs[0].title, "Été\u{a0}!");
+            assert_eq!(out.songs[0].verses[0].text, "<b> & cœur");
+        }
+    }
+
     fn verse(t: &str, n: Option<i64>, text: &str) -> Verse {
-        Verse { vtype: t.into(), number: n, text: text.into() }
+        Verse { vtype: t.into(), number: n, text: text.into(), extra: Extra::new() }
     }
 
     #[test]
@@ -779,6 +925,7 @@ mod tests {
                 verse("outro", None, "Fin"),
             ],
             file: String::new(),
+            extra: Extra::new(),
         };
         let xml = song_to_xml(&song, "Sur les ailes de la foi", "Verso 0.7.0", "2026-11-26T15:20:00+01:00");
         assert!(xml.contains("<verseOrder>v1 c v2 c o e</verseOrder>"));
@@ -806,8 +953,64 @@ mod tests {
             verse("verse", Some(1), "B"),
         ];
         let (order, unique) = section_names(&verses);
-        assert_eq!(order, vec!["c1", "v1", "c2", "v2"]);
+        assert_eq!(order, vec!["c1", "v2", "c2", "v1"]);
         assert_eq!(unique.len(), 4);
+    }
+
+    /// Une strophe garde son numéro, même si un autre texte porte le même.
+    #[test]
+    fn export_keeps_verse_numbers() {
+        let mut song = Song {
+            id: 0,
+            title: "T\u{ffff}".into(),
+            author: None,
+            copyright: None,
+            ccli: None,
+            songbook_code: None,
+            source_number: None,
+            verses: vec![
+                verse("verse", Some(1), "A"),
+                verse("verse", Some(1), "B"),
+                verse("verse", Some(2), "C\u{1}"),
+                verse("verse", Some(0), "D"),
+                verse("verse", Some(1), "A"),
+            ],
+            file: String::new(),
+            extra: Extra::new(),
+        };
+        let (order, _) = section_names(&song.verses);
+        assert_eq!(order, ["v1a", "v1b", "v2", "v3", "v1a"]);
+        let back = parse_song(&song_to_xml(&song, "", "Verso", "")).unwrap();
+        assert_eq!(back.title, "T");
+        let got: Vec<_> = back.verses.iter().map(|v| (v.number, v.text.as_str())).collect();
+        assert_eq!(got, [(Some(1), "A"), (Some(1), "B"), (Some(2), "C"), (Some(3), "D"), (Some(1), "A")]);
+
+        // Au-delà de 26 textes sous un même numéro, les noms restent distincts.
+        song.verses = (0..40).map(|i| verse("verse", Some(1), &format!("t{i}"))).collect();
+        let (order, unique) = section_names(&song.verses);
+        assert_eq!((order.iter().collect::<HashSet<_>>().len(), unique.len()), (40, 40));
+    }
+
+    #[test]
+    fn archive_names_are_valid_on_windows() {
+        let mut used = HashSet::new();
+        let mut name = |title: &str, number| {
+            let song = Song { title: title.into(), source_number: number, ..empty_song() };
+            entry_filename(&song, &mut used)
+        };
+        assert_eq!(name("Con", None), "_Con.xml");
+        assert_eq!(name("aux. armes", None), "_aux. armes.xml");
+        assert_eq!(name("LPT1", None), "_LPT1.xml");
+        assert_eq!(name("Con", Some(3)), "3 - Con.xml");
+        assert_eq!(name("Conduis-moi", None), "Conduis-moi.xml");
+        assert_eq!(name("conduis-MOI", None), "conduis-MOI (2).xml");
+        assert_eq!(name("a/b\\c:d*e?\"<>|\u{7}", None), "a b c d e.xml");
+        assert_eq!(name(" ... ", None), "Song.xml");
+        assert_eq!(name(&"é".repeat(300), None).chars().count(), 104);
+    }
+
+    fn empty_song() -> Song {
+        serde_json::from_str(r#"{"title":"","verses":[]}"#).unwrap()
     }
 
     #[test]
@@ -822,17 +1025,99 @@ mod tests {
             source_number: n,
             verses: vec![verse("verse", Some(1), "x")],
             file: String::new(),
+            extra: Extra::new(),
         };
         let songs = vec![song("A/B", Some(1)), song("A/B", Some(1)), song("C", None)];
         let bytes = songbook_zip(&songs, "ALF", "Verso", "2026-11-26T15:20:00Z").unwrap();
         let mut docs = Vec::new();
-        read_zip(Cursor::new(bytes), "x.zip", MAX_XML_BYTES, &mut docs).unwrap();
+        read_zip(Cursor::new(bytes), "x.zip", &mut MAX_TOTAL_BYTES.clone(), &mut docs).unwrap();
         let mut names: Vec<&str> = docs.iter().map(|d| d.name.as_str()).collect();
         names.sort();
         assert_eq!(names, vec!["x.zip/1 - A B (2).xml", "x.zip/1 - A B.xml", "x.zip/C.xml"]);
         let out = convert(docs, "ALF", "ALF");
         assert_eq!(out.ignored, 0);
         assert_eq!(out.songs.len(), 3);
+    }
+
+    fn zip_of(files: &[(&str, &[u8])]) -> Vec<u8> {
+        let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        for (name, bytes) in files {
+            zip.start_file(*name, zip::write::SimpleFileOptions::default()).unwrap();
+            zip.write_all(bytes).unwrap();
+        }
+        zip.finish().unwrap().into_inner()
+    }
+
+    /// Position de l'en-tête central de chaque fichier de l'archive.
+    fn central_headers(zip: &[u8]) -> Vec<usize> {
+        (0..zip.len() - 4).filter(|&i| &zip[i..i + 4] == b"PK\x01\x02").collect()
+    }
+
+    fn read_all(zip: Vec<u8>, max_total: u64) -> Result<Vec<(String, bool)>, String> {
+        let mut docs = Vec::new();
+        read_zip(Cursor::new(zip), "x.zip", &mut max_total.clone(), &mut docs)?;
+        Ok(docs.into_iter().map(|d| (d.name, d.bytes.is_empty())).collect())
+    }
+
+    #[test]
+    fn zip_reads_every_xml_and_skips_stray_files() {
+        let zip = zip_of(&[
+            ("a/b/un.xml", b"x"),
+            ("./deux.XML", b"x"),
+            ("a/../trois.xml", b"x"),
+            ("__MACOSX/a/._un.xml", b"x"),
+            (".cache/quatre.xml", b"x"),
+            ("a/._cinq.xml", b"x"),
+            ("dossier.xml/", b""),
+            ("note.txt", b"x"),
+        ]);
+        let mut names: Vec<_> = read_all(zip, 100).unwrap().into_iter().filter(|(_, empty)| !empty).map(|(n, _)| n).collect();
+        names.sort();
+        assert_eq!(names, ["x.zip/./deux.XML", "x.zip/a/../trois.xml", "x.zip/a/b/un.xml"]);
+        assert!(read_all(zip_of(&[]), 100).unwrap().is_empty());
+        for broken in [&b""[..], b"pas un zip"] {
+            assert!(read_all(broken.to_vec(), 100).unwrap_err().contains("x.zip"));
+        }
+        let whole = zip_of(&[("un.xml", b"x")]);
+        assert!(read_all(whole[..whole.len() - 30].to_vec(), 100).is_err());
+    }
+
+    /// Un fichier que l'archive ne sait pas rendre ne bloque pas les autres.
+    #[test]
+    fn unreadable_zip_entries_do_not_block_the_others() {
+        // Méthode de compression inconnue, sur un fichier qui n'est pas un chant.
+        let mut zip = zip_of(&[("note.txt", b"x"), ("un.xml", b"x")]);
+        let header = central_headers(&zip)[0];
+        zip[8] = 12;
+        zip[header + 10] = 12;
+        assert_eq!(read_all(zip, 100).unwrap(), [("x.zip/un.xml".to_string(), false)]);
+
+        // Chant chiffré : compté parmi les fichiers ignorés.
+        let mut zip = zip_of(&[("un.xml", b"x"), ("deux.xml", b"x")]);
+        let header = central_headers(&zip)[0];
+        zip[6] |= 1;
+        zip[header + 8] |= 1;
+        assert_eq!(read_all(zip, 100).unwrap(), [("x.zip/un.xml".to_string(), true), ("x.zip/deux.xml".to_string(), false)]);
+    }
+
+    #[test]
+    fn oversized_archives_are_refused() {
+        let spaces = vec![b' '; 60];
+        let zip = zip_of(&[("un.xml", &spaces), ("deux.xml", &spaces)]);
+        assert!(read_all(zip.clone(), 120).is_ok());
+        assert!(read_all(zip, 119).unwrap_err().contains("too large"));
+
+        // Un seul chant démesuré est tronqué, donc ignoré.
+        let huge = vec![b' '; MAX_XML_BYTES as usize + 1];
+        let mut docs = Vec::new();
+        read_zip(Cursor::new(zip_of(&[("un.xml", &huge)])), "x.zip", &mut MAX_TOTAL_BYTES.clone(), &mut docs).unwrap();
+        assert_eq!(docs[0].bytes.len() as u64, MAX_XML_BYTES);
+        assert_eq!(convert(docs, "X", "X").ignored, 1);
+
+        // Entités imbriquées (« billion laughs ») : refusées sans être développées.
+        let entities: String = (0..9).map(|i| format!("<!ENTITY e{} \"{}\">", i + 1, format!("&e{i};").repeat(10))).collect();
+        let bomb = format!("<!DOCTYPE song [<!ENTITY e0 \"ha\">{entities}]><song><properties><titles><title>&e9;</title></titles></properties></song>");
+        assert!(parse_song(&bomb).unwrap_err().contains("Unreadable XML"));
     }
 
     fn manifest_path(rel: &str) -> std::path::PathBuf {
@@ -874,15 +1159,15 @@ mod tests {
                 .collect();
             let zip = songbook_zip(&songs, &name, "Verso", "2026-11-26T15:20:00Z").unwrap();
             let mut docs = Vec::new();
-            read_zip(Cursor::new(zip), "x.zip", MAX_XML_BYTES, &mut docs).unwrap();
+            read_zip(Cursor::new(zip), "x.zip", &mut MAX_TOTAL_BYTES.clone(), &mut docs).unwrap();
             let back = convert(docs, &name, "X");
             assert_eq!(back.ignored, 0, "{}", file.display());
             assert_eq!(back.songs.len(), songs.len(), "{}", file.display());
             let sig = |s: &Song| {
-                let verses: Vec<(String, String)> = s
+                let verses: Vec<(String, Option<i64>, String)> = s
                     .verses
                     .iter()
-                    .map(|v| (v.vtype.clone(), v.text.lines().map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>().join("\n")))
+                    .map(|v| (v.vtype.clone(), v.number.filter(|_| v.vtype == "verse"), v.text.lines().map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>().join("\n")))
                     .collect();
                 (s.source_number, s.title.trim().to_string(), s.author.clone().filter(|a| !a.trim().is_empty()), verses)
             };

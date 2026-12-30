@@ -31,7 +31,7 @@ fn settings_path(app: &AppHandle) -> PathBuf {
 /// pas remplacer un fichier valide mais momentanément inaccessible.
 fn read_settings_file(path: &Path) -> Result<Settings, String> {
     match fs::read(path) {
-        Ok(bytes) => Ok(serde_json::from_slice(&bytes).unwrap_or_default()),
+        Ok(bytes) => Ok(from_user_json(&bytes).unwrap_or_default()),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Settings::new()),
         Err(e) => Err(msg!("Lecture des réglages : {e}", "Settings read error: {e}")),
     }
@@ -95,5 +95,60 @@ mod tests {
         assert_eq!(read_settings_file(&path).unwrap()["language"], "en");
 
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn odd_files_never_block_the_settings() {
+        let dir = test_support::test_dir("settings-odd");
+        let path = dir.join("settings.json");
+        let english = serde_json::json!({ "language": "en" });
+        for text in ["", "null", "[]", "3", "\"fr\"", "{\"language\":}"] {
+            fs::write(&path, text).unwrap();
+            assert!(read_settings_file(&path).unwrap().is_empty(), "{text}");
+            merge_settings_file(&path, english.as_object().unwrap().clone()).unwrap();
+            assert_eq!(read_settings_file(&path).unwrap()["language"], "en", "{text}");
+        }
+        // Réglage d'une autre version, valeur inattendue : gardés tels quels.
+        fs::write(&path, r#"{"ancien":[1],"projection_align":7,"projection_screen":null}"#).unwrap();
+        merge_settings_file(&path, english.as_object().unwrap().clone()).unwrap();
+        let settings = read_settings_file(&path).unwrap();
+        assert_eq!(settings["ancien"], serde_json::json!([1]));
+        assert_eq!(settings["projection_align"], 7);
+        assert!(settings["projection_screen"].is_null());
+        // Bloc-notes de Windows : BOM, puis UTF-16.
+        let text = "\u{feff}{\"language\":\"fr\"}";
+        let utf16: Vec<u8> = text.encode_utf16().flat_map(u16::to_le_bytes).collect();
+        for bytes in [text.as_bytes(), &utf16] {
+            fs::write(&path, bytes).unwrap();
+            assert_eq!(read_settings_file(&path).unwrap()["language"], "fr");
+        }
+        // Fichier présent mais illisible : erreur, sans rien remplacer.
+        fs::remove_file(&path).unwrap();
+        fs::create_dir(&path).unwrap();
+        assert!(read_settings_file(&path).is_err());
+        assert!(merge_settings_file(&path, english.as_object().unwrap().clone()).is_err());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// Les huit réglages enregistrés en même temps par plusieurs fenêtres.
+    #[test]
+    fn simultaneous_changes_are_all_kept() {
+        let dir = test_support::test_dir("settings-race");
+        let path = dir.join("settings.json");
+        let state = AppState::default();
+        std::thread::scope(|scope| {
+            for key in SETTING_KEYS {
+                let (path, state) = (&path, &state);
+                scope.spawn(move || {
+                    for i in 0..20 {
+                        let _guard = state.settings.lock().unwrap();
+                        merge_settings_file(path, Settings::from_iter([(key.to_string(), i.into())])).unwrap();
+                    }
+                });
+            }
+        });
+        let settings = read_settings_file(&path).unwrap();
+        assert!(SETTING_KEYS.iter().all(|key| settings[*key] == 19), "{settings:?}");
+        fs::remove_dir_all(dir).unwrap();
     }
 }

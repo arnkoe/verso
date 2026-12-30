@@ -32,6 +32,10 @@ const I18N = {
     'browse.otherSongs': 'Autres chants',
     'pdf.empty': 'Aucun PDF dans le dossier',
     'images.empty': 'Aucune image dans le dossier',
+    'pdf.pages': '{count} pages',
+    'pdf.pagesOne': '1 page',
+    'pdf.password': 'PDF protégé par un mot de passe',
+    'media.unreadable': 'Fichier illisible',
     'media.addPdf': 'Ajouter un PDF',
     'media.addImage': 'Ajouter une image',
     // Retour projection + contrôles
@@ -279,6 +283,7 @@ const I18N = {
     'list.noSongbookAvailable': 'Aucun recueil disponible.',
     'list.noBook': 'Aucun livre trouvé',
     'song.minOneVerse': 'Le chant doit avoir au moins une strophe.',
+    'song.changed': 'Ce chant a changé dans le dossier Verso depuis son ouverture. Copiez votre texte, puis rouvrez le chant.',
     'common.error': 'Erreur : {err}',
     'screen.main': 'Écran principal',
     'screen.numbered': 'Écran {n}',
@@ -287,6 +292,7 @@ const I18N = {
     'screen.disconnected': '{name} (non connecté)',
     'screen.listFailed': 'Impossible de lister les écrans : {err}',
     'screen.noneDetected': 'Aucun écran détecté.',
+    'screen.openFailed': 'Impossible d’ouvrir la projection : {err}',
     'screen.primary': ' (principal)',
     'screen.position': 'position',
     'common.cancel': 'Annuler',
@@ -298,14 +304,18 @@ const I18N = {
     'tab.images': 'Images',
     'search.songsPlaceholder': 'e.g. 240',
     'search.biblePlaceholder': 'e.g. col3',
-    'search.pdfPlaceholder': 'Search a PDF',
-    'search.imagePlaceholder': 'Search an image',
+    'search.pdfPlaceholder': 'Search for a PDF',
+    'search.imagePlaceholder': 'Search for an image',
     'search.clear': 'Clear the search',
     'browse.allSongbooks': 'All songbooks',
     'browse.allBooks': 'All books',
     'browse.otherSongs': 'Other songs',
     'pdf.empty': 'No PDF in the folder',
     'images.empty': 'No image in the folder',
+    'pdf.pages': '{count} pages',
+    'pdf.pagesOne': '1 page',
+    'pdf.password': 'Password-protected PDF',
+    'media.unreadable': 'Unreadable file',
     'media.addPdf': 'Add a PDF',
     'media.addImage': 'Add an image',
     'monitor.controls': 'Projection controls',
@@ -366,8 +376,8 @@ const I18N = {
     'feedback.errorNetwork': 'Could not send. Check the Internet connection and try again.',
     'feedback.errorRate': 'Too many messages in a short time. Try again in an hour.',
     'feedback.errorEmail': 'This e-mail address is not valid.',
-    'feedback.errorType': '"{name}": this type of file cannot be attached.',
-    'feedback.errorSize': '"{name}" is larger than 10 MB.',
+    'feedback.errorType': '“{name}”: this type of file cannot be attached.',
+    'feedback.errorSize': '“{name}” is larger than 10 MB.',
     'feedback.errorTotal': 'The attachments exceed 20 MB in total.',
     'feedback.errorCount': '{max} files at most.',
     'feedback.errorAttach': 'An attachment was refused. Remove it and try again.',
@@ -546,6 +556,7 @@ const I18N = {
     'list.noSongbookAvailable': 'No songbook available.',
     'list.noBook': 'No book found',
     'song.minOneVerse': 'The song must have at least one verse.',
+    'song.changed': 'This song has changed in the Verso folder since it was opened. Copy your text, then open the song again.',
     'common.error': 'Error: {err}',
     'screen.main': 'Main screen',
     'screen.numbered': 'Screen {n}',
@@ -554,6 +565,7 @@ const I18N = {
     'screen.disconnected': '{name} (not connected)',
     'screen.listFailed': 'Cannot list screens: {err}',
     'screen.noneDetected': 'No screen detected.',
+    'screen.openFailed': 'Cannot open the projection: {err}',
     'screen.primary': ' (primary)',
     'screen.position': 'position',
     'common.cancel': 'Cancel',
@@ -573,7 +585,7 @@ function currentLang() {
   return _lang;
 }
 
-/** Traduit une clé, avec interpolation de {vars}. Repli sur FR puis la clé. */
+/** Traduit une clé, avec interpolation de {vars}. Repli sur l'anglais puis la clé. */
 function t(key, vars) {
   const table = I18N[_lang] || I18N[DEFAULT_LANG];
   let s = table[key];

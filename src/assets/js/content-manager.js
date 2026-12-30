@@ -20,12 +20,21 @@ const CONTENT_ADD_KEY = {
   images:    'settings.addImages',
 };
 
-// Boîte de fichiers du système (`null` si elle est annulée). Sur macOS, sa
-// fermeture ne rend pas le focus au bouton `btn` qui l'a ouverte.
+// Boîte de fichiers du système (`null` si elle est annulée, ou si une autre est déjà
+// ouverte : double clic). Sur macOS, sa fermeture ne rend pas le focus au bouton
+// `btn` qui l'a ouverte.
+let _systemDialogOpen = false;
 async function _systemDialog(open, btn) {
+  if (_systemDialogOpen) return null;
+  _systemDialogOpen = true;
+  // Retenue avant l'attente : le bouton peut avoir quitté la page entre-temps.
+  const modal = btn.closest('.content-modal');
   try { return await open(); }
   catch (_) { return null; }
-  finally { _restoreModalFocus(btn.closest('.content-modal'), btn); }
+  finally {
+    _systemDialogOpen = false;
+    _restoreModalFocus(modal, btn);
+  }
 }
 
 // « Annuler » et la croix d'une boîte, inactifs pendant un enregistrement.
@@ -34,7 +43,7 @@ function _setCloseDisabled(action, disabled) {
 }
 
 let _contentKind = null; // rubrique de contenus affichée, ou null
-let _contentItems = []; // derniers contenus listés (voir `list_content`)
+let _contentItems = []; // contenus de cette rubrique (voir `list_content`), vide avant leur lecture
 
 // Message au pied du volet. `contentKind` : type concerné par une opération qui a
 // pu durer ; le message est abandonné si une autre rubrique est affichée.
@@ -138,9 +147,8 @@ function _countMsg(key, count) {
   return count === 1 ? t(key + 'One') : t(key, { count: String(count) });
 }
 
-async function _importPaths(paths) {
-  const kind = _contentKind;
-  if (!kind || !paths?.length) return;
+async function _importPaths(kind, paths) {
+  if (!paths.length) return;
   let ok = 0;
   let lastErr = '';
   for (const path of paths) {
@@ -148,7 +156,7 @@ async function _importPaths(paths) {
     catch (err) { lastErr = String(err); }
   }
   if (ok) {
-    await refreshContentList();
+    if (kind === _contentKind) await refreshContentList();
     applyContentChange(kind);
   }
   const refused = paths.length - ok;
@@ -166,46 +174,65 @@ async function _importPaths(paths) {
 }
 
 async function addCurrentContent() {
-  if (!_contentKind) return;
+  const kind = _contentKind;
+  if (!kind) return;
   // Recueils et Bibles : le bouton ouvre directement la boîte d'import, qui
   // porte le choix des fichiers.
-  if (CONTENT_IMPORTS[_contentKind]) { openContentImport(_contentKind); return; }
+  if (CONTENT_IMPORTS[kind]) { openContentImport(kind); return; }
   const selected = await _systemDialog(() => window.__TAURI__.dialog.open({
     multiple: true,
-    filters: [MEDIA_FILTERS[_contentKind]],
+    filters: [MEDIA_FILTERS[kind]],
   }), document.getElementById('contentAddBtn'));
   if (!selected) return;
-  await _importPaths(Array.isArray(selected) ? selected : [selected]);
+  await _importPaths(kind, Array.isArray(selected) ? selected : [selected]);
 }
 
-// Case « Afficher » : enregistrée aussitôt ; rétablie si l'enregistrement échoue.
+// Case « Afficher » : enregistrée aussitôt ; si l'enregistrement échoue, elle reprend
+// la dernière valeur enregistrée, même après plusieurs clics rapides.
 async function _setContentVisible(box) {
   const kind = _contentKind;
   if (!kind) return;
   const visible = box.checked;
+  const item = _contentItems.find(it => it.filename === box.dataset.showFile);
   try {
     await apiSetContentVisible(box.dataset.showFile, visible);
   } catch (err) {
-    box.checked = !visible;
+    box.checked = item.visible;
     _setContentStatus(t('common.error', { err: String(err) }), 'error', kind);
     return;
   }
+  box.checked = item.visible = visible;
   _setContentStatus('', '', kind);
   applyContentChange(kind);
 }
 
+// `_deleting` : jusqu'à la relecture de la liste, un second clic ou un Entrée répété
+// demanderait de supprimer à nouveau la même ligne.
+let _deleting = false;
 async function _deleteContent(filename) {
   const kind = _contentKind;
-  if (!kind) return;
+  if (!kind || _deleting) return;
+  _deleting = true;
   try {
     await apiDeleteContent(kind, filename);
+    await refreshContentList();
+    applyContentChange(kind);
+    // Publiée sur un poste synchronisé : sinon la récupération suivante ramènerait le recueil.
+    if (kind === 'songbooks') _scheduleSyncPush();
+    _setContentStatus('', '', kind);
+    _restoreModalFocus(document.getElementById('settingsModal'), document.getElementById('contentAddBtn'));
   } catch (err) {
     _setContentStatus(t('settings.deleteError', { err: String(err) }), 'error', kind);
-    return;
+  } finally {
+    _deleting = false;
   }
+}
+
+// La liste est réécrite : le focus revient au bouton « Supprimer » de la ligne.
+async function _cancelDelete(el) {
+  const { file } = el.closest('.content-mgr-item').dataset;
   await refreshContentList();
-  applyContentChange(kind);
-  _setContentStatus('', '', kind);
+  _contentList.querySelector(`[data-del-file="${CSS.escape(file)}"]`)?.focus();
 }
 
 function _askDeleteConfirm(item, filename) {
@@ -242,7 +269,7 @@ _contentList.addEventListener('change', e => {
 
 _contentList.addEventListener('click', e => {
   const cancel = e.target.closest('[data-confirm="cancel"]');
-  if (cancel) { refreshContentList(); return; }
+  if (cancel) { _cancelDelete(cancel); return; }
   const confirm = e.target.closest('[data-confirm="delete"]');
   if (confirm) {
     if (!confirm.disabled) _deleteContent(confirm.dataset.delFile);
@@ -290,17 +317,24 @@ function _setEditStatus(text) {
   el.className = 'settings-update-status' + (text ? ' error' : '');
 }
 
+// Partie du nom de fichier tirée d'un code, comme `slug` (storage.rs) : deux codes qui
+// donnent le même fichier (« A B » et « a-b ») sont le même code.
+function _codeSlug(code) {
+  return (code || '').trim().toLowerCase().replace(/[ _]/g, '-').replace(/[^a-z0-9-]/g, '');
+}
+
 // Vérifie le nom et le code saisis, avec les mêmes règles que côté Rust : ni l'un
-// ni l'autre déjà pris parmi `others` (sans casse), et un code qui contient une
-// lettre ou un chiffre ASCII. Marque les champs fautifs, remplit la ligne d'erreur
-// et renvoie son texte. Ce qui est resté comme dans `current` est accepté.
+// ni l'autre déjà pris parmi `others` (nom sans casse, code par son fichier), et un
+// code qui contient une lettre ou un chiffre ASCII. Marque les champs fautifs,
+// remplit la ligne d'erreur et renvoie son texte. Ce qui est resté comme dans
+// `current` est accepté.
 function _checkNameAndCode(kind, others, nameInput, codeInput, errorLine, current = {}) {
   const name = nameInput.value.trim();
   const code = codeInput.value.trim();
-  const same = (a, b) => (a || '').toLowerCase() === b.toLowerCase();
-  const nameTaken = !!name && name !== current.label && others.some(it => same(it.label, name));
-  const codeTaken = code && code !== current.code ? others.find(it => same(it.code, code))?.code : '';
+  const nameTaken = !!name && name !== current.label && others.some(it => (it.label || '').toLowerCase() === name.toLowerCase());
   const invalid = !!code && !/[A-Za-z0-9]/.test(code);
+  const codeTaken = code && !invalid && code !== current.code
+    ? others.find(it => _codeSlug(it.code) === _codeSlug(code))?.code : '';
   nameInput.classList.toggle('error', nameTaken);
   codeInput.classList.toggle('error', !!codeTaken || invalid);
   const keys = CONTENT_IMPORTS[kind].keys;
@@ -464,6 +498,6 @@ _contentList.addEventListener('keydown', e => {
   } else if (e.key === 'Escape') {
     e.preventDefault();
     e.stopPropagation();
-    refreshContentList();
+    _cancelDelete(input);
   }
 });

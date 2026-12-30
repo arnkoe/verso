@@ -20,6 +20,7 @@ function _closePopMenu(focusTrigger) {
 // valeur est retenue, et cochée.
 function _openPopMenu(trigger, { items, onPick, parent = document.body, choice = false }) {
   _closePopMenu(false);
+  if (!items.length) return;
   const el = document.createElement('div');
   el.className = 'pop-menu';
   el.setAttribute('role', 'menu');

@@ -22,5 +22,12 @@ function prepareForOpen() {
   applySavedThemes();
 }
 
+// Cmd+W vient du menu natif sur macOS ; ailleurs, il y porte Alt+F4.
+document.addEventListener('keydown', e => {
+  if (_isMac || !e.ctrlKey || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'w') return;
+  e.preventDefault();
+  window.__TAURI__.window.getCurrentWindow().close();
+});
+
 tauriEvent.listen('utility-opened', prepareForOpen);
 window.addEventListener('focus', prepareForOpen);

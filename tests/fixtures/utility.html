@@ -5,9 +5,13 @@
 // Charge la vraie page utilitaire (src/utility.html) avec une API Tauri simulée
 // (operator-song-stub.js) injectée avant ses scripts (?lang=en pour l'anglais).
 (async () => {
+  // ?platform=Win32 ou MacIntel : libellés propres au système, quel que soit le poste.
+  const platform = new URLSearchParams(location.search).get('platform');
   const html = await (await fetch('../../src/utility.html')).text();
   const inject = '<base href="../../src/">'
-    + '<script src="../tests/fixtures/operator-song-stub.js"><\/script>';
+    + (platform ? `<script>Object.defineProperty(navigator, 'platform', { value: '${platform.replace(/\W/g, '')}' })<\/script>` : '')
+    + '<script src="../tests/fixtures/operator-song-stub.js"><\/script>'
+    + '<script>if (parent !== window) parent.__fixtureSetup?.(window)<\/script>';
   document.open();
   document.write(html.replace('<head>', '<head>' + inject));
   document.close();

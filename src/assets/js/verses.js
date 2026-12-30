@@ -46,13 +46,16 @@ function verseShortLabel(type, number) {
 }
 
 // Le numéro est écrit pour tous les types, même ceux dont le badge ne le montre
-// pas (« R2 ») : sans lui, enregistrer le chant l'effacerait.
+// pas (« R2 ») : sans lui, enregistrer le chant l'effacerait. Une ligne vide sépare
+// deux sections : celle qu'un texte contiendrait est retirée, pour ne pas le couper.
 function versesToText(verses) {
-  return verses.map(v => verseShortLabel(v.type) + (v.number ?? '') + '\n' + v.text).join('\n\n');
+  return verses.map(v => verseShortLabel(v.type) + (v.number ?? '') + '\n'
+    + v.text.replace(/\n(?:[^\S\n]*\n)+/g, '\n')).join('\n\n');
 }
 
 function textToVerses(text) {
-  const blocks = text.trim().split(/\n{2,}/);
+  // Une ligne qui ne contient que des espaces est vide, elle aussi.
+  const blocks = text.trim().split(/\n(?:[^\S\n]*\n)+/);
   // En-tête de bloc : un mot (lettres/accents/tiret) suivi d'un numéro
   // optionnel, ex. « Refrain », « Strophe 2 », « V1 », « PC ».
   const labelRe = /^([\p{L}-]+)\s*(\d*)$/u;
@@ -62,19 +65,20 @@ function textToVerses(text) {
     const lines = block.trim().split('\n');
     if (!lines.length) continue;
     let type = 'verse', number = null, bodyLines = lines;
-    const m = lines[0].trim().match(labelRe);
+    const m = lines[0].trim().normalize('NFC').match(labelRe);
     const alias = m ? VERSE_TYPE_ALIASES[m[1].toLowerCase()] : undefined;
     if (alias) {
       type = alias;
       number = m[2] ? parseInt(m[2], 10) : null;
       bodyLines = lines.slice(1);
     }
-    if (type === 'verse' && number === null) {
-      sNum++;
-      number = sNum;
-    }
     const txt = bodyLines.join('\n').trim();
     if (!txt) continue;
+    // Sans numéro, une strophe suit la précédente, que son numéro soit saisi ou non.
+    if (type === 'verse') {
+      number ??= sNum + 1;
+      sNum = number;
+    }
     verses.push({ type, number, text: txt });
   }
   return verses;

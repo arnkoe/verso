@@ -110,7 +110,7 @@ async function pickImportFiles() {
   const pickBtn = document.getElementById('importPickBtn');
   const { filter, multiple } = CONTENT_IMPORTS[kind];
   const selected = await _systemDialog(() => window.__TAURI__.dialog.open({ multiple, filters: [filter] }), pickBtn);
-  if (!selected) return;
+  if (!selected || _import.kind !== kind) return;
   const paths = [selected].flat();
   _setImportStatus('', '');
   let field = null;
@@ -200,6 +200,8 @@ async function _runContentImport(replace) {
   closeContentImport();
   await refreshContentList();
   applyContentChange(kind);
+  // Comme une modification de chant : sinon la récupération suivante l'annulerait.
+  if (replace && kind === 'songbooks') _scheduleSyncPush();
   _setContentStatus(msg, 'ok', kind);
 }
 

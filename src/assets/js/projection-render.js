@@ -8,7 +8,8 @@
 // Numéro du dernier contenu demandé : un média prêt trop tard est abandonné.
 let _contentSeq = 0;
 
-function renderProjectionContent(state, container) {
+// `pdfBox` : place maximale d'une page PDF en pixels, l'écran entier par défaut.
+function renderProjectionContent(state, container, pdfBox) {
   const seq = ++_contentSeq;
   const isActive = state && state.type && state.type !== 'blank';
 
@@ -19,11 +20,11 @@ function renderProjectionContent(state, container) {
   }
 
   if (state.type === 'pdf') {
-    showMedia(container, seq, isCurrent => renderPdfPage(state.filename, state.page, isCurrent));
+    showMedia(container, seq, isCurrent => renderPdfPage(state, isCurrent, pdfBox));
     return;
   }
   if (state.type === 'image') {
-    showMedia(container, seq, () => loadImage(state.filename));
+    showMedia(container, seq, () => loadImage(state));
     return;
   }
 
@@ -91,10 +92,18 @@ async function showMedia(container, seq, load) {
   container.replaceChildren(...(media ? [media] : []));
 }
 
-async function loadImage(filename) {
+// Adresse d'un PDF ou d'une image. `rev` (voir openMedia, media.js) la rend différente à
+// chaque ouverture : sans lui, la WebView ressortirait l'ancien contenu d'un fichier
+// remplacé. Le protocole asset l'ignore.
+async function mediaSource(kind, { filename, rev }) {
+  const url = await mediaUrl(kind, filename);
+  return rev ? `${url}?rev=${rev}` : url;
+}
+
+async function loadImage(file) {
   const img = document.createElement('img');
   img.className = 'proj-image';
-  img.src = await mediaUrl('images', filename);
+  img.src = await mediaSource('images', file);
   await img.decode();
   return img;
 }
@@ -189,46 +198,51 @@ function fitBodyText(box, inner, varName) {
   box.style.setProperty(varName, best + 'px');
 }
 
-// Cache borné de documents PDF décodés. Chaque PDFDocumentProxy retient ses
-// buffers en mémoire ; on garde au plus PDF_CACHE_MAX docs (LRU) et on détruit
-// le plus ancien à l'éviction pour éviter une croissance illimitée.
+// Derniers documents PDF ouverts, du moins au plus récemment utilisé. Chacun garde ses
+// données en mémoire : au-delà de PDF_CACHE_MAX, le plus ancien est détruit. Le cache
+// garde la promesse, pour qu'un document demandé deux fois de suite ne soit lu qu'une.
 const PDF_CACHE_MAX = 3;
 const _pdfDocCache = new Map();
 
-function _cachePdfDoc(cache, key, doc) {
-  cache.set(key, doc);
-  while (cache.size > PDF_CACHE_MAX) {
-    const oldestKey = cache.keys().next().value;
-    const old = cache.get(oldestKey);
-    cache.delete(oldestKey);
-    try { old.destroy(); } catch (_) {}
-  }
-}
-
-// Récupère (ou décode puis met en cache) le document PDF d'un fichier.
-async function _loadPdfDoc(filename, cache) {
-  let doc = cache.get(filename);
-  if (!doc) {
-    const url = await mediaUrl('pdf', filename);
-    doc = await pdfjsLib.getDocument({ url }).promise;
-    _cachePdfDoc(cache, filename, doc);
+function _loadPdfDoc(file) {
+  const key = JSON.stringify([file.filename, file.rev]);
+  const doc = _pdfDocCache.get(key) || _openPdfDoc(file);
+  _pdfDocCache.delete(key);
+  _pdfDocCache.set(key, doc);
+  // Un échec n'est pas gardé : le fichier peut être réparé ou remis en place.
+  doc.catch(() => { if (_pdfDocCache.get(key) === doc) _pdfDocCache.delete(key); });
+  if (_pdfDocCache.size > PDF_CACHE_MAX) {
+    const [oldest, old] = _pdfDocCache.entries().next().value;
+    _pdfDocCache.delete(oldest);
+    old.then(d => d.destroy()).catch(() => {});
   }
   return doc;
 }
 
-// Rend une page PDF dans un canvas à la largeur cible `targetWidth` (px). La
-// hauteur découle du ratio de la page. Renvoie le viewport utilisé.
-async function _renderPdfPageToCanvas(page, canvas, targetWidth) {
+async function _openPdfDoc(file) {
+  const url = await mediaSource('pdf', file);
+  return pdfjsLib.getDocument({ url }).promise;
+}
+
+// Rend une page PDF dans un canvas, aussi grande que possible dans `width` × `height`
+// pixels. Une page très haute n'est donc pas agrandie sur toute la largeur, dans un canvas
+// de plus de cent mégapixels.
+async function _renderPdfPageToCanvas(page, canvas, width, height) {
+  const viewport = _sizePdfCanvas(page, canvas, width, height);
+  await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+}
+
+// Donne au canvas la taille de la page, sans la dessiner. Renvoie son viewport.
+function _sizePdfCanvas(page, canvas, width, height = Infinity) {
   const base = page.getViewport({ scale: 1 });
-  const viewport = page.getViewport({ scale: targetWidth / base.width });
+  const viewport = page.getViewport({ scale: Math.min(width / base.width, height / base.height) });
   canvas.width = viewport.width;
   canvas.height = viewport.height;
-  await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
   return viewport;
 }
 
-/** Rend une page PDF dans un nouveau canvas, ou null si `isCurrent` devient faux. */
-async function renderPdfPage(filename, pageNum, isCurrent) {
+/** Rend la page `file.page` d'un PDF dans un nouveau canvas, ou null si `isCurrent` devient faux. */
+async function renderPdfPage(file, isCurrent, box = _screenBox()) {
   let waited = 0;
   while (!window.pdfjsLib && waited < 5000) {
     await new Promise(r => setTimeout(r, 50));
@@ -236,14 +250,18 @@ async function renderPdfPage(filename, pageNum, isCurrent) {
     if (!isCurrent()) return null;
   }
   if (!window.pdfjsLib) throw new Error('pdf.js unavailable');
-  const doc = await _loadPdfDoc(filename, _pdfDocCache);
+  const doc = await _loadPdfDoc(file);
   if (!isCurrent()) return null;
-  const page = await doc.getPage(pageNum);
+  const page = await doc.getPage(file.page);
   if (!isCurrent()) return null;
 
   const canvas = document.createElement('canvas');
   canvas.className = 'proj-pdf';
-  const targetWidth = Math.max(window.screen.width, 1920) * (window.devicePixelRatio || 1);
-  await _renderPdfPageToCanvas(page, canvas, targetWidth);
+  await _renderPdfPageToCanvas(page, canvas, box.width, box.height);
   return canvas;
+}
+
+function _screenBox() {
+  const ratio = window.devicePixelRatio || 1;
+  return { width: Math.max(window.screen.width, 1920) * ratio, height: Math.max(window.screen.height, 1080) * ratio };
 }

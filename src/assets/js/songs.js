@@ -30,9 +30,12 @@ async function loadSongCache() {
   // Réutilise la promesse en cours et la réinitialise en cas d'échec
   // pour permettre une nouvelle tentative au prochain appel.
   if (!songCachePromise) {
-    songCachePromise = Promise.all([apiListSongs(), loadSongbookNames()])
-      .then(([s]) => { songCache = s; return s; })
-      .catch(err => { songCachePromise = null; throw err; });
+    // Une lecture lancée avant une invalidation ne remplit plus le cache : ses
+    // identifiants de session sont périmés.
+    const reading = Promise.all([apiListSongs(), loadSongbookNames()])
+      .then(([s]) => { if (songCachePromise === reading) songCache = s; return s; })
+      .catch(err => { if (songCachePromise === reading) songCachePromise = null; throw err; });
+    songCachePromise = reading;
   }
   return songCachePromise;
 }
@@ -134,17 +137,16 @@ function searchSongs(q) {
   if (!songCache) return;
   const isNumeric = /^\d+$/.test(q.trim());
   const num       = isNumeric ? parseInt(q, 10) : NaN;
-  // Recherche par phrase insensible aux accents : la requête (espaces normalisés)
-  // doit apparaître telle quelle dans le titre OU dans la 1re ligne d'une strophe.
-  // Chaque candidat est testé séparément pour éviter un match à cheval.
-  const needle = foldAccents(q).replace(/\s+/g, ' ').trim();
-  const norm = s => foldAccents(s).replace(/\s+/g, ' ').trim();
+  // Recherche par phrase (voir searchKey) : la requête doit apparaître dans le
+  // titre OU dans la 1re ligne d'une strophe. Chaque candidat est testé séparément
+  // pour éviter un match à cheval.
+  const needle = searchKey(q);
   let hits = isNumeric
     ? songCache.filter(s => s.source_number === num)
-    : songCache.filter(s =>
-        norm(s.title).includes(needle) ||
-        (s.incipits || []).some(line => norm(line).includes(needle))
-      );
+    : songCache.filter(s => needle && (
+        searchKey(s.title).includes(needle) ||
+        (s.incipits || []).some(line => searchKey(line).includes(needle))
+      ));
   // Recueil ouvert : la recherche s'y limite, dans l'ordre de sa liste.
   if (state.openSongbook !== null) {
     hits = hits.filter(s => (s.songbook_code || '') === state.openSongbook).sort(bySourceNumber);
@@ -186,14 +188,37 @@ function markActiveSong() {
   });
 }
 
+// Un recueil a été modifié dans le dossier Verso : les identifiants de la liste sont
+// périmés, et plus aucun de ses chants ne s'ouvrirait.
+function _rereadSongList() {
+  invalidateSongCache();
+  return loadSongCache().then(refreshSongList).catch(showSongsError);
+}
+
+let songReqSeq = 0;
 async function loadSong(id) {
-  const song = await apiGetSong(id);
+  const seq = ++songReqSeq;
+  let song;
+  try { song = await apiGetSong(id); }
+  catch (err) {
+    if (seq !== songReqSeq) return;
+    alert(t('common.error', { err: String(err) }));
+    _rereadSongList();
+    return;
+  }
+  // Un autre chant a été demandé entre-temps.
+  if (seq !== songReqSeq) return;
   state.song      = song;
   // L'id n'est pas sérialisé dans l'objet Song (skip_serializing côté Rust) :
   // on conserve donc l'id de session passé ici pour les opérations ultérieures
   // (sauvegarde). Sans ça, state.song.id serait undefined.
   state.songId    = id;
-  state.songVerse = -1;
+  // Rouvert ou corrigé pendant sa projection : la suite reprend à la strophe projetée.
+  // Comparé par sa référence, l'id de session pouvant changer.
+  state.songVerse = projectedVerse('song', shown => shown.title === song.title
+    && (shown.songbook_code || '') === (song.songbook_code || '')
+    && (shown.source_number ?? null) === (song.source_number ?? null)
+    && shown.verse < song.verses.length);
 
   markActiveSong();
 
@@ -201,7 +226,8 @@ async function loadSong(id) {
   updateEmptyState();
   renderSongHeader();
 
-  showPanel('panelCantique');
+  // L'onglet a pu changer pendant le chargement.
+  if (state.activeTab === 'cantiques') showPanel('panelCantique');
   renderVerseList();
   exitEditMode();
 }
@@ -308,21 +334,32 @@ async function saveSong() {
   if (!verses.length) { alert(t('song.minOneVerse')); return; }
 
   const btn = document.getElementById('btnSaveSong');
-  if (btn) btn.disabled = true;
+  btn.disabled = true;
 
+  const id = state.songId;
+  const seq = songReqSeq;
   try {
-    const id = state.songId;
+    if (id == null) throw t('song.changed');
     await apiUpdateSong(id, verses);
-    state.song = null;
-    // Les premières lignes, où porte la recherche, ont pu changer.
-    invalidateSongCache();
-    await loadSongCache();
-    await loadSong(id);
-    // Publication automatique différée vers le dépôt partagé (no-op si le poste
-    // n'est pas configuré pour la synchronisation). Non bloquant pour l'UI.
-    _scheduleSyncPush();
   } catch (e) {
     alert(t('common.error', { err: String(e) }));
-    if (btn) btn.disabled = false;
+    // Le recueil a pu changer sur le disque : cet identifiant désigne alors un autre
+    // chant, qu'un second essai écraserait.
+    const now = id == null ? null : await apiGetSong(id).catch(() => null);
+    if (seq === songReqSeq && JSON.stringify(now) !== JSON.stringify(state.song)) {
+      state.songId = null;
+      await _rereadSongList();
+    }
+    btn.disabled = false;
+    return;
   }
+  // Publication automatique différée vers le dépôt partagé (no-op si le poste
+  // n'est pas configuré pour la synchronisation). Non bloquant pour l'UI.
+  _scheduleSyncPush();
+  // Les premières lignes, où porte la recherche, ont pu changer. Un échec s'affiche
+  // dans la liste à la recherche suivante.
+  invalidateSongCache();
+  loadSongCache().catch(() => {});
+  // Un autre chant a pu être ouvert pendant l'enregistrement : il reste affiché.
+  if (seq === songReqSeq) await loadSong(id);
 }

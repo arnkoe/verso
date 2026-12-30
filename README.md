@@ -72,7 +72,7 @@ It contains four folders:
 
 It also contains the **`settings.json`** file, where Verso saves the projection screen, the default Bible (the last one chosen), the language, the layout and font of the projected text and the light or dark themes. These settings are kept when Verso is updated.
 
-The easiest way to add PDFs or images is to drag them onto the operator window, whatever tab is shown, or to click the **+** button to the right of the search field in the **PDF** and **Images** tabs. Verso copies them into the `pdf` or `images` folder, shows the tab of the first file added and selects it, without changing what is projected. Files of any other type are ignored. A file with the same name as one already present replaces it. You can also put them directly into the `pdf` or `images` folder.
+The easiest way to add PDFs or images is to drag them onto the operator window, whatever tab is shown, or to click the **+** button to the right of the search field in the **PDF** and **Images** tabs. Verso copies them into the `pdf` or `images` folder, shows the tab of the first file added and selects it, without changing what is projected. Files of any other type are ignored. A file with the same name as one already present replaces it; if it is on screen, its new version appears as soon as you project it again. You can also put them directly into the `pdf` or `images` folder.
 
 ### Content included with Verso
 
@@ -104,7 +104,7 @@ The search covers the open songbook, or all of them when none is open. Inside an
 
 Below the projection preview, **Previous** and **Next** project the verse, stanza or page before and after (**↑** and **↓** keys). **Project** opens the projection window on the screen chosen in Settings, and **Hide** temporarily replaces its content with a white screen. Their shortcuts, **Cmd/Ctrl P** and **Cmd/Ctrl M**, are shown on the buttons. They also work when the projection window is active: **Cmd/Ctrl M** clears the screen without closing or minimizing the window, and **Cmd/Ctrl P** restores the last projected content. To close the projection window, move the mouse over the preview and click the cross, or press **Esc** in that window.
 
-Song search is forgiving: it ignores accents and apostrophes, accepts several words, and finds a song by its number as well as by its opening words (incipit).
+Song search is forgiving: it ignores accents, apostrophes and punctuation, accepts several words, and finds a song by its number as well as by its opening words (incipit). In the **PDF** and **Images** tabs, it looks at file names and is just as forgiving.
 
 ### Editing a song
 
@@ -116,7 +116,7 @@ The text uses simple formatting:
 
 - Verses, choruses and other sections are separated by a **blank line**.
 - The **first line** of a block gives its type, in one or two letters: `V` for verse, `C` for chorus, `B` for bridge, `I` for intro, `O` for outro, `PC` for pre-chorus. Add a number when needed (`V2`). `Middle`, `Solo` and `Other` are written in full.
-- Without a recognised type, the block is treated as a verse and numbered automatically, so you can type the lyrics with no labels at all.
+- Without a recognised type, the block is treated as a verse, numbered after the previous one, so you can type the lyrics with no labels at all.
 - The following lines are the projected text; each line break starts a new line.
 
 Example:
@@ -197,7 +197,7 @@ Only import Bibles that are in the public domain or whose license allows project
 | `v1`, `c`, `p`, `b`, `i`, `e`, `o` | `verse` (with its number), `chorus`, `prechorus`, `bridge`, `intro`, `outro`, `other` |
 | `m`, `s` | `middle`, `solo`; exported as `o`, because OpenLyrics 0.9 keeps `m` and `s` for instrumental parts |
 
-Not kept: chords (the lyrics are kept), comments, themes, key, tempo and the other properties. With several languages, only the first one is imported. With several `<songbook>`, Verso uses the one named like the new collection, otherwise the first. Songs without a number are found by their title or first line. [`examples/openlyrics-abc.xml`](examples/openlyrics-abc.xml) is the first song of the example collection in OpenLyrics format.
+Not kept: chords (the lyrics are kept), comments, themes, key, tempo and the other properties. With several languages, only the first one is imported. With several `<songbook>`, Verso uses the one named like the new collection, otherwise the first. Songs without a number are found by their title or first line. Encodings read: UTF-8, UTF-16 with BOM, otherwise Latin-1 (Windows-1252). [`examples/openlyrics-abc.xml`](examples/openlyrics-abc.xml) is the first song of the example collection in OpenLyrics format.
 
 ## Going further (technical section)
 
@@ -210,7 +210,7 @@ Collections and Bibles are exchanged in Verso format: one `.vsongs` file per col
 - `format`: `verso-songbook` for a collection, `verso-bible` for a Bible. Verso refuses a collection added as a Bible, and the other way around.
 - `format_version`: the format version, `1` for now. Verso refuses a file from a newer version than its own.
 
-Both fields are optional: older `.json` files without them are accepted too. The **Add a songbook** or **Add a Bible** window adds a single collection or a single Bible at a time: one Verso file, or files in a standard format (OpenLyrics for collections, Zefania XML for Bibles). With a Verso file, the **Name** and **Code** fields are hidden: the collection or Bible keeps the name and code from its file, and replaces the installed one with the same code once you confirm (except content included with Verso, which cannot be replaced: the codes `HEC`, `REF`, `DRB`, `DRR` and `LSG` are reserved). Once added, the content is stored in the Verso folder as a `songbook-<code>.json` or `bible-<code>.json` file, without the two fields. Export does not write `songbook_added_at`, which Verso fills in when the file is added.
+Both fields are optional: older `.json` files without them are accepted too. The **Add a songbook** or **Add a Bible** window adds a single collection or a single Bible at a time: one Verso file, or files in a standard format (OpenLyrics for collections, Zefania XML for Bibles). With a Verso file, the **Name** and **Code** fields are hidden: the collection or Bible keeps the name and code from its file, and replaces the installed one with the same code once you confirm (except content included with Verso, which cannot be replaced: the codes `HEC`, `REF`, `DRB`, `DRR` and `LSG` are reserved). Once added, the content is stored in the Verso folder as a `songbook-<code>.json` or `bible-<code>.json` file, without the two fields. Export does not write `songbook_added_at`, which Verso fills in when the file is added. Fields that Verso does not know are kept.
 
 ### Adding a song collection
 
@@ -240,7 +240,7 @@ The file holds the collection's code and name, then the list of songs:
 }
 ```
 
-- `songbook_code`: the collection code; the file name is derived from it.
+- `songbook_code`: the collection code, with at least one unaccented letter or digit; the file name is derived from it.
 - `songbook_name`: the collection name.
 - `songbook_added_at`: the date and time the collection was added to Verso (RFC 3339, UTC), shown under its name in **Settings → Songbooks**. Verso fills it in by itself when a collection is added or imported, and the first time an older collection without it is listed (it then takes the file's current date).
 - `songs`: the list of songs. Each song has:
@@ -292,7 +292,7 @@ A translation is a `bible-<code>.json` file kept in `bibles`. `<code>` is the tr
 
 [`examples/bible-abc.vbible`](examples/bible-abc.vbible) is a complete file in Verso format: copy it, fill it with your translation, then add it with **Add a Bible…**.
 
-- `bible_code`: the translation code; the file name is derived from it.
+- `bible_code`: the translation code, with at least one unaccented letter or digit; the file name is derived from it.
 - `bible_name`: *(optional)* the translation name (for example `Segond 21`), shown in the operator window and in the content manager. The code is shown instead when it is absent.
 - `bible_copyright`: *(optional)* the translation's credit (publisher, license), for licenses that require attribution (for example `CC BY-NC-ND`). Shown in the operator window when the translation is selected, and at the bottom of the projection while a verse is on screen.
 - `books`: the **ordered** list of books.
@@ -316,14 +316,14 @@ Once the file is read, the **Name** and **Code** fields appear. Enter the transl
 
 - **Numbering**: chapter `cnumber="3"` goes to `chapters[2]`, verse `vnumber="5"` to the fifth slot. Verso never renumbers (French versification, which for example counts Psalm titles as verse 1, is kept): a missing number leaves an empty chapter or verse. A range (`vnumber="5" e="7"`) puts the text on verse 5 and leaves 6 and 7 empty; two verses with the same number are joined.
 - **Text**: annotations (`GRAM`, Strong's numbers), formatting (`STYLE`) and superscripts (`SUP`) are walked through to keep their text; `BR` becomes a space; notes (`NOTE`), cross-references (`XREF`), section headings (`CAPTION`) and introductions (`PROLOG`) are removed.
-- **Book names**: reference search relies on them, while many Zefania files carry English names. For books numbered 1 to 66 (`bnumber`), Verso uses the French names of the Louis Segond ("Genèse" … "Apocalypse"), unless `<language>` starts with `en` (English names: "Genesis" … "Revelation"). For any other language, the file's `bname` is kept. Beyond 66 (deuterocanonical books), the `bname` is kept, otherwise the book is named "Livre N" ("Book N" for English).
+- **Book names**: reference search relies on them, while many Zefania files carry English names. For books numbered 1 to 66 (`bnumber`), Verso uses the French names of the Louis Segond ("Genèse" … "Apocalypse"), unless `<language>` starts with `en` (English names: "Genesis" … "Revelation"). For any other language, the file's `bname` is kept. Beyond 66 (deuterocanonical books), the `bname` is kept, otherwise the book is named "Livre N" ("Book N" for English). When two books share a `bnumber`, their `bname` tells them apart, otherwise a rank ("Jean (2)").
 - **Encoding**: UTF-8 (with or without BOM), UTF-16 with BOM, otherwise Latin-1 (Windows-1252).
 
 [`examples/zefania-abc.xml`](examples/zefania-abc.xml), imported with the proposed name and code, gives exactly [`examples/bible-abc.vbible`](examples/bible-abc.vbible).
 
 #### Exporting a Bible in Zefania XML format
 
-In **Settings → Bibles**, **Export**, on a Bible's row, then **Zefania XML (.xml)** opens the save dialog. Verso writes a single `.xml` file (zef2005) for the whole Bible, readable by other presentation programs: `<title>` holds the name, `<identifier>` the code and `<rights>` the `bible_copyright` notice when there is one. Each book gets the `bnumber` of its name in the French or English list of the 66 books, otherwise its position in the Bible. `<language>` (`FRE` or `ENG`) is only written when every book uses the names of one of these two lists. Empty verses are left out. A Bible whose books use these names is imported back into Verso unchanged.
+In **Settings → Bibles**, **Export**, on a Bible's row, then **Zefania XML (.xml)** opens the save dialog. Verso writes a single `.xml` file (zef2005) for the whole Bible, readable by other presentation programs: `<title>` holds the name, `<identifier>` the code and `<rights>` the `bible_copyright` notice when there is one. Each book gets the `bnumber` of its name in the French or English list of the 66 books; any other name gets its position in a 66-book Bible, otherwise a number after 66. `<language>` is `FRE` or `ENG` when every book uses the names of one of these two lists, otherwise `UND` (undetermined language). Empty verses are left out, except the last one of a chapter. The Bible is imported back into Verso unchanged, except for a public domain notice, which the import removes.
 
 **Rights**: many Bibles circulate as Zefania files without permission to distribute them. Only import translations that are in the public domain or whose license allows your use (including projection in church), and check the notice carried into `bible_copyright`.
 

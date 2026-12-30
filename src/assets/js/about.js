@@ -32,7 +32,8 @@ apiAppVersion()
 // transmet par e-mail. L'adresse saisie est gardée d'une ouverture à l'autre
 // pour ne pas la retaper. Les fichiers se joignent par le bouton, en les
 // déposant sur la boîte ou en collant une capture d'écran copiée.
-const _feedback = { open: false, kind: 'bug', prefill: '', files: [], pending: 0, busy: false, sent: false, closeTimer: 0, nextId: 1 };
+// `session` : jeton de l'ouverture en cours, pour ignorer un fichier lu trop tard.
+const _feedback = { open: false, session: null, kind: 'bug', prefill: '', files: [], pending: 0, busy: false, sent: false, closeTimer: 0, nextId: 1 };
 const _FEEDBACK_MAX_FILES = 5;
 const _FEEDBACK_MAX_FILE_BYTES = 10 * 1024 * 1024;
 const _FEEDBACK_MAX_TOTAL_BYTES = 20 * 1024 * 1024;
@@ -160,7 +161,7 @@ function openFeedback(kind) {
   const modal = document.getElementById('feedbackModal');
   if (!modal || _feedback.open) return;
   clearTimeout(_feedback.closeTimer);
-  Object.assign(_feedback, { open: true, kind: kind === 'idea' ? 'idea' : 'bug', files: [], pending: 0, busy: false, sent: false });
+  Object.assign(_feedback, { open: true, session: {}, kind: kind === 'idea' ? 'idea' : 'bug', files: [], pending: 0, busy: false, sent: false });
   const idea = _feedback.kind === 'idea';
   const title = document.getElementById('feedbackTitle');
   title.dataset.i18n = idea ? 'feedback.titleIdea' : 'feedback.titleBug';
@@ -274,6 +275,7 @@ async function _addFeedbackFiles(list) {
   const incoming = [...list];
   if (!incoming.length) return;
   _setFeedbackAttachError('');
+  const { session } = _feedback;
   let error = '';
   for (const file of incoming) {
     if (_feedback.files.length + _feedback.pending >= _FEEDBACK_MAX_FILES) {
@@ -296,8 +298,8 @@ async function _addFeedbackFiles(list) {
       ready = null;
       if (err === 'too_large') failure = 'feedback.errorSize';
     }
+    if (!_feedback.open || _feedback.session !== session) return;
     _feedback.pending--;
-    if (!_feedback.open) return;
     const total = _feedback.files.reduce((sum, item) => sum + item.file.size, 0);
     if (!ready) error = t(failure, { name });
     else if (ready.size > _FEEDBACK_MAX_FILE_BYTES) error = t('feedback.errorSize', { name });
@@ -342,11 +344,16 @@ _feedbackDialog.addEventListener('paste', e => {
 });
 
 document.getElementById('fbMessage')?.addEventListener('input', _renderFeedback);
-document.getElementById('fbEmail')?.addEventListener('input', e => e.target.classList.remove('error'));
+document.getElementById('fbEmail')?.addEventListener('input', e => {
+  if (!e.target.classList.contains('error')) return;
+  e.target.classList.remove('error');
+  _setFeedbackStatus('', '');
+});
 
 async function sendFeedback() {
+  // Cmd/Ctrl+Entrée suit les mêmes règles que le bouton (voir _renderFeedback).
+  if (!_feedback.open || document.getElementById('fbSendBtn').disabled) return;
   const message = document.getElementById('fbMessage');
-  if (!_feedback.open || _feedback.busy || _feedback.pending || _feedback.sent || !message?.value.trim()) return;
   const email = document.getElementById('fbEmail');
   if (email.value.trim() && !email.checkValidity()) {
     email.classList.add('error');
@@ -376,6 +383,7 @@ async function sendFeedback() {
     if (error === 'email') email.classList.add('error');
     _setFeedbackStatus(t(key), 'error');
     _renderFeedback();
+    _restoreModalFocus(document.getElementById('feedbackModal'), error === 'email' ? email : document.getElementById('fbSendBtn'));
     return;
   }
   _feedback.sent = true;

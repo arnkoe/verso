@@ -37,7 +37,7 @@ struct FormatHeader {
 /// attendu). Un fichier sans en-tête lisible est accepté : sa structure est
 /// validée ensuite.
 pub(super) fn check_format(bytes: &[u8], expected: &str) -> Result<(), String> {
-    let Ok(header) = serde_json::from_slice::<FormatHeader>(bytes) else {
+    let Ok(header) = serde_json::from_slice::<FormatHeader>(&json_bytes(bytes)) else {
         return Ok(());
     };
     match header.format.as_deref() {
@@ -51,6 +51,12 @@ pub(super) fn check_format(bytes: &[u8], expected: &str) -> Result<(), String> {
         return Err(msg!("Ce fichier vient d'une version plus récente de Verso.", "This file comes from a newer version of Verso."));
     }
     Ok(())
+}
+
+/// Retire l'en-tête, qu'un fichier déposé à la main dans le dossier peut garder.
+pub(super) fn remove_header(extra: &mut Extra) {
+    extra.remove("format");
+    extra.remove("format_version");
 }
 
 /// JSON indenté de `value`, précédé de l'en-tête du format Verso.
@@ -73,12 +79,14 @@ fn songbook_export_bytes(bytes: &[u8]) -> Result<Vec<u8>, String> {
         book.songbook_code = book.code();
     }
     book.songbook_added_at = None;
+    remove_header(&mut book.extra);
     with_format_header(SONGBOOK_FORMAT, &book)
 }
 
 /// Fichier `.vbible` d'une Bible installée (`bytes` : son JSON).
 fn bible_export_bytes(bytes: &[u8]) -> Result<Vec<u8>, String> {
-    let bible = parse_bible(bytes)?;
+    let mut bible = parse_bible(bytes)?;
+    remove_header(&mut bible.extra);
     with_format_header(BIBLE_FORMAT, &bible)
 }
 
@@ -114,7 +122,7 @@ fn export_content_in(dir: &Path, kind: &str, filename: &str, dest: &str) -> Resu
         "bibles" => bible_export_bytes(&read_exportable_bible(dir, filename)?)?,
         _ => return Err(msg!("Type de contenu invalide", "Invalid content type")),
     };
-    fs::write(dest, out).map_err(|e| msg!("Écriture : {e}", "Write error: {e}"))
+    fs::write(dest, out).map_err(io_text).map_err(|e| msg!("Écriture : {e}", "Write error: {e}"))
 }
 
 /// Bible lisible trouvée dans un fichier Zefania, proposée à l'utilisateur
@@ -140,6 +148,7 @@ fn read_zefania_xml(source: &str) -> Result<(String, Vec<u8>), String> {
     let mut bytes = Vec::new();
     fs::File::open(path)
         .and_then(|f| f.take(crate::zefania::MAX_XML_BYTES).read_to_end(&mut bytes))
+        .map_err(io_text)
         .map_err(|e| msg!("Lecture de {label} : {e}", "Cannot read {label}: {e}"))?;
     Ok((label, bytes))
 }
@@ -164,6 +173,7 @@ pub fn import_zefania(
     name: &str,
     code: &str,
 ) -> Result<(), String> {
+    let _guard = lock_content();
     import_zefania_into(&bibles_dir(app), source, name, code)?;
     invalidate_caches(state, "bibles");
     Ok(())
@@ -215,6 +225,20 @@ pub fn import_openlyrics(
     name: &str,
     code: &str,
 ) -> Result<OpenLyricsImport, String> {
+    let _guard = lock_content();
+    let writable = |file: &str| crate::library::check_writable(app, file);
+    let result = import_openlyrics_into(&songbooks_dir(app), sources, name, code, writable)?;
+    invalidate_caches(state, "songbooks");
+    Ok(result)
+}
+
+fn import_openlyrics_into(
+    dir: &Path,
+    sources: &[String],
+    name: &str,
+    code: &str,
+    writable: impl Fn(&str) -> Result<(), String>,
+) -> Result<OpenLyricsImport, String> {
     let name = name.trim();
     let code = code.trim();
     if name.is_empty() || code.is_empty() {
@@ -223,17 +247,15 @@ pub fn import_openlyrics(
     if !is_valid_code(code) {
         return Err(msg!("Le code doit contenir au moins une lettre ou un chiffre sans accent.", "The code must contain at least one unaccented letter or digit."));
     }
-    for book in list_songbooks(app) {
-        if book.code.eq_ignore_ascii_case(code) {
-            return Err(msg!("Un recueil porte déjà le code {code}.", "A songbook already uses the code {code}."));
-        }
-        if book.name.to_lowercase() == name.to_lowercase() {
-            return Err(msg!("Un recueil porte déjà le nom « {name} ».", "A songbook is already named “{name}”."));
-        }
+    if songbook_with_code(dir, code, None).is_some() {
+        return Err(msg!("Un recueil porte déjà le code {code}.", "A songbook already uses the code {code}."));
+    }
+    if list_songbooks_in(dir).iter().any(|book| book.name.to_lowercase() == name.to_lowercase()) {
+        return Err(msg!("Un recueil porte déjà le nom « {name} ».", "A songbook is already named “{name}”."));
     }
     let fname = songbook_file_name(code);
-    crate::library::check_writable(app, &fname)?;
-    let path = songbooks_dir(app).join(fname);
+    writable(&fname)?;
+    let path = dir.join(fname);
     if path.exists() {
         return Err(msg!("Le fichier {} existe déjà.", "The file {} already exists.", path.display()));
     }
@@ -247,10 +269,10 @@ pub fn import_openlyrics(
             songbook_name: Some(name.to_string()),
             songbook_added_at: Some(utc_stamp(std::time::SystemTime::now())),
             songs: converted.songs,
+            extra: Extra::new(),
         };
         let json = to_json(&book)?;
         write_atomic(&path, &json)?;
-        invalidate_caches(state, "songbooks");
     }
     Ok(OpenLyricsImport { imported, ignored: converted.ignored })
 }
@@ -259,11 +281,16 @@ pub fn import_openlyrics(
 /// `.zip` d'un fichier OpenLyrics par chant, au chemin `dest` choisi par
 /// l'utilisateur. Renvoie le nombre de chants exportés.
 pub fn export_openlyrics(app: &AppHandle, filename: &str, dest: &str) -> Result<usize, String> {
+    let generator = format!("Verso {}", app.package_info().version);
+    export_openlyrics_in(&songbooks_dir(app), filename, dest, &generator)
+}
+
+fn export_openlyrics_in(dir: &Path, filename: &str, dest: &str, generator: &str) -> Result<usize, String> {
     let fname = sanitize_filename(filename).ok_or_else(|| msg!("Nom de fichier invalide", "Invalid file name"))?;
     if !fname.starts_with("songbook-") || !fname.ends_with(".json") {
         return Err(msg!("Ce n'est pas un recueil.", "This is not a songbook."));
     }
-    let bytes = read_file(&songbooks_dir(app).join(&fname))?;
+    let bytes = read_file(&dir.join(&fname))?;
     let mut book = parse_songbook(&bytes).map_err(|e| msg!("Recueil invalide : {e}", "Invalid songbook: {e}"))?;
     let name = book.name().unwrap_or_default();
     for s in &mut book.songs {
@@ -271,10 +298,9 @@ pub fn export_openlyrics(app: &AppHandle, filename: &str, dest: &str) -> Result<
             v.vtype = canonical_vtype(&v.vtype).to_string();
         }
     }
-    let generator = format!("Verso {}", app.package_info().version);
     let modified = chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false);
-    let zip = crate::openlyrics::songbook_zip(&book.songs, &name, &generator, &modified)?;
-    fs::write(dest, zip).map_err(|e| msg!("Écriture : {e}", "Write error: {e}"))?;
+    let zip = crate::openlyrics::songbook_zip(&book.songs, &name, generator, &modified)?;
+    fs::write(dest, zip).map_err(io_text).map_err(|e| msg!("Écriture : {e}", "Write error: {e}"))?;
     Ok(book.songs.len())
 }
 
@@ -286,7 +312,7 @@ pub fn export_zefania(app: &AppHandle, filename: &str, dest: &str) -> Result<(),
 fn export_zefania_in(dir: &Path, filename: &str, dest: &str) -> Result<(), String> {
     let bytes = read_exportable_bible(dir, filename)?;
     let bible = parse_bible(&bytes)?;
-    fs::write(dest, crate::zefania::to_xml(&bible)).map_err(|e| msg!("Écriture : {e}", "Write error: {e}"))
+    fs::write(dest, crate::zefania::to_xml(&bible)).map_err(io_text).map_err(|e| msg!("Écriture : {e}", "Write error: {e}"))
 }
 
 #[cfg(test)]
@@ -328,6 +354,46 @@ mod tests {
         let back: Bible = serde_json::from_slice(&out).unwrap();
         assert_eq!(back.bible_code, "ABC");
         assert_eq!(back.books[0].chapters[0][0], "Au commencement");
+    }
+
+    /// Export puis ajout au format Verso, sur les exemples et les contenus fournis
+    /// (sous un autre code) : seule la date d'ajout change.
+    #[test]
+    fn verso_files_round_trip() {
+        let dir = test_dir("verso-round-trip");
+        let bibles = ["drb", "drr", "lsg"].map(|c| (format!("resources/bibles/bible-{c}.json"), true));
+        let songbooks = ["hec", "ref"].map(|c| (format!("resources/songbooks/songbook-{c}.json"), false));
+        let examples = [("../examples/bible-abc.vbible".to_string(), true), ("../examples/songbook-abc.vsongs".to_string(), false)];
+        for (file, is_bible) in bibles.into_iter().chain(songbooks).chain(examples) {
+            // Un champ inconnu et un en-tête resté dans le dossier.
+            let mut before: serde_json::Value = serde_json::from_slice(&fs::read(manifest_path(&file)).unwrap()).unwrap();
+            let kind = if is_bible { "bibles" } else { "songbooks" };
+            let field = if is_bible { "bible_code" } else { "songbook_code" };
+            before[field] = "COPIE".into();
+            before["langue"] = "fr".into();
+            before["format_version"] = 1.into();
+            let name = if is_bible { "bible-copie.json" } else { "songbook-copie.json" };
+            fs::write(dir.join(name), before.to_string()).unwrap();
+            let out = dir.join("export.txt");
+            export_content_in(&dir, kind, name, out.to_str().unwrap()).unwrap();
+            let text = fs::read_to_string(&out).unwrap();
+            assert_eq!(text.matches("\"format_version\"").count(), 1, "{file}");
+
+            let mut after: serde_json::Value = serde_json::from_str(&text).unwrap();
+            for value in [&mut before, &mut after] {
+                let value = value.as_object_mut().unwrap();
+                for key in ["format", "format_version", "songbook_added_at"] {
+                    value.remove(key);
+                }
+                // `author` et `source_number` absents s'écrivent `null`.
+                for song in value.get_mut("songs").and_then(|s| s.as_array_mut()).into_iter().flatten() {
+                    song.as_object_mut().unwrap().retain(|_, v| !v.is_null());
+                }
+            }
+            assert!(before == after, "{file}");
+            fs::remove_file(dir.join(name)).unwrap();
+        }
+        fs::remove_dir_all(dir).unwrap();
     }
 
     /// Ancien recueil installé (tableau de chants nu) : l'export reprend le
@@ -392,6 +458,47 @@ mod tests {
                 assert!(fs::read_to_string(file).unwrap().contains(text));
             }
         }
+        fs::remove_dir_all(dir).unwrap();
+        fs::remove_dir_all(out).unwrap();
+    }
+
+    /// Export d'un recueil en `.zip`, puis import dans un nouveau recueil.
+    #[test]
+    fn openlyrics_import_creates_one_new_songbook() {
+        let (dir, out) = (test_dir("ol-dir"), test_dir("ol-out"));
+        fs::copy(manifest_path("../examples/songbook-abc.vsongs"), dir.join("songbook-abc.json")).unwrap();
+        let zip = out.join("Recueil.ZIP").to_str().unwrap().to_string();
+        let count = export_openlyrics_in(&dir, "songbook-abc.json", &zip, "Verso").unwrap();
+        for bad in ["bible-abc.json", "songbook-abc.vsongs", "", "../songbook-absent.json"] {
+            assert!(export_openlyrics_in(&dir, bad, &zip, "Verso").is_err(), "{bad}");
+        }
+        let stray = out.join("note.txt").to_str().unwrap().to_string();
+        fs::write(&stray, "pas un chant").unwrap();
+
+        let sources = [zip, stray.clone()];
+        let import = |sources: &[String], name: &str, code: &str| import_openlyrics_into(&dir, sources, name, code, check_personal);
+        for (name, code, reason) in [
+            ("", "N", "needs a name"), ("N", " ", "needs a name"), ("N", "é", "unaccented"), ("N", "abc", "already uses"),
+            ("N", "A.B.C", "already uses"), ("mon RECUEIL", "N", "already named"), ("N", "HEC", "included with Verso"),
+        ] {
+            let error = import(&sources, name, code).unwrap_err();
+            assert!(error.contains(reason), "{name} / {code} : {error}");
+        }
+        assert!(import(&[out.join("absent.zip").to_str().unwrap().into()], "N", "N").unwrap_err().contains("not found"));
+        let none = import(&[stray], "N", "N").unwrap();
+        assert_eq!((none.imported, none.ignored), (0, 1));
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 1, "rien n'est écrit");
+
+        let done = import(&sources, " Nouveau ", " N 1 ").unwrap();
+        assert_eq!((done.imported, done.ignored), (count, 1));
+        let read = |file: &str| parse_songbook(&fs::read(dir.join(file)).unwrap()).unwrap();
+        let (old, new) = (read("songbook-abc.json"), read("songbook-n-1.json"));
+        assert_eq!((new.songbook_code.as_deref(), new.songbook_name.as_deref()), (Some("N 1"), Some("Nouveau")));
+        assert!(new.songbook_added_at.is_some());
+        let sig = |book: &Songbook| -> Vec<_> {
+            book.songs.iter().map(|s| (s.title.clone(), s.source_number, s.ccli, s.copyright.clone(), s.verses.iter().map(|v| (v.number, v.text.clone())).collect::<Vec<_>>())).collect()
+        };
+        assert_eq!(sig(&old), sig(&new));
         fs::remove_dir_all(dir).unwrap();
         fs::remove_dir_all(out).unwrap();
     }

@@ -54,6 +54,22 @@ pris.
 `__fixtureFail.import = 'nom'` ne refuse que les fichiers dont le chemin contient
 `nom` (bilan partiel de plusieurs PDF ou images, choisis avec `__fixturePick`).
 
+Le formulaire de signalement n'envoie rien : `window.__fixtureFeedback.sent` garde les
+envois (`FormData`), et `window.__fixtureFeedback.reply` (une fonction qui renvoie une
+`Response`, ou lève une erreur) remplace la réponse « ok ». `&platform=Win32` affiche
+les libellés de Windows, ici comme dans la fixture Utilitaire.
+
+Contrôles automatiques des Réglages, des modales, du signalement, des mises à jour, des
+raccourcis et de l'affichage (environ une minute et demie) :
+
+- `http://127.0.0.1:4173/tests/fixtures/settings-checks.html`
+  (`?only=supprimer` ne garde que les cas dont le nom contient ce texte)
+
+Chaque cas recharge la fixture dans un cadre ; les échecs sont listés en haut de la
+page. Les cas sont dans `settings-checks.js` (Réglages), `settings-checks-content.js`
+(contenus) et `settings-checks-modals.js` (le reste). `npm test` contrôle à part les
+traductions et `website/feedback.php` (si PHP est installé).
+
 La fixture Utilitaire charge la page de la fenêtre Raccourcis
 (`src/utility.html`) :
 
@@ -81,3 +97,31 @@ l'alignement de cette ligne sur la grille des chapitres, la recherche limitée a
 recueil ou au livre ouvert, la croix d'effacement et les boutons Précédent et
 Suivant. « Projeter » y simule l'ouverture de la fenêtre de projection : la croix
 apparaît alors au survol de l'aperçu.
+
+La page de contrôles automatiques charge la fixture Parcours une fois par cas, la
+pilote au clavier et à la souris (recherche, références, éditeur, projection, réponses
+en retard, tailles de fenêtre), puis liste les réussites et les échecs :
+
+- `http://127.0.0.1:4173/tests/fixtures/operator-checks.html`
+  (ajouter `?only=éditeur` pour n'exécuter que les cas dont le nom contient ce texte)
+
+L'API simulée répond comme le Rust, erreurs comprises. `window.__fixtureDelay`
+(commande → millisecondes, ou fonction des arguments) retarde une réponse,
+`window.__fixtureThrow` (commande → message) la fait échouer, `window.__fixtureErrors`
+liste les erreurs JavaScript, et `?projection=<JSON>` simule l'état projeté laissé par
+la session précédente.
+
+La fixture Projection charge la vraie page de projection (`src/projection.html`) ;
+`?projection=<JSON>` donne l'état projeté :
+
+- `http://127.0.0.1:4173/tests/fixtures/projection.html`
+
+Une seconde page de contrôles ouvre ensemble la fenêtre opérateur et la page de
+projection, reliées comme par le Rust (textes sur six tailles d'écran, aperçu, PDF,
+images, transitions, fichiers remplacés, choix de l'écran, mémoire) :
+
+- `http://127.0.0.1:4173/tests/fixtures/projection-checks.html` (même `?only=`)
+
+Les PDF et images de
+`media/` sont recréés par `media/generer.sh` (Ghostscript et ImageMagick 7) ;
+`media-sw.js` simule un fichier remplacé sur le disque sans changer d'adresse.

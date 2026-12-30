@@ -6,8 +6,11 @@
 // simulée (operator-song-stub.js, complétée par settings-stub.js) injectée avant
 // ses scripts. Les Réglages s'ouvrent dès le chargement, sauf avec ?closed.
 (async () => {
+  // ?platform=Win32 ou MacIntel : libellés propres au système, quel que soit le poste.
+  const platform = new URLSearchParams(location.search).get('platform');
   const html = await (await fetch('../../src/operator.html')).text();
   const inject = '<base href="../../src/">'
+    + (platform ? `<script>Object.defineProperty(navigator, 'platform', { value: '${platform.replace(/\W/g, '')}' })<\/script>` : '')
     + '<script src="../tests/fixtures/operator-song-stub.js"><\/script>'
     + '<script src="../tests/fixtures/settings-stub.js"><\/script>';
   document.open();
