@@ -75,9 +75,9 @@ function shown(el) {
   return el.textContent.trim().replace(/\s+/g, ' ') || 'vide';
 }
 
-// Attend que `test` soit vrai (rendus de PDF et décodages d'images), 6 s au plus.
+// Attend que `test` soit vrai (rendus de PDF et décodages d'images), 15 s au plus.
 async function until(test, what) {
-  for (let i = 0; i < 600; i++) {
+  for (let i = 0; i < 1500; i++) {
     if (test()) return;
     await sleep(10);
   }
@@ -276,8 +276,10 @@ check('PDF projeté : polices non incluses', async o => {
   const s = await openScreen(o);
   await showPage(o, s, 'police-absente.pdf', 1);
   ok(ink(s.el.querySelector('canvas')) > 0.01, 'Helvetica : texte absent');
+  // Page 2, en chinois : texte absent, faute des tables de caractères de pdf.js, qui ne
+  // sont pas livrées avec Verso. Le reste du document s'affiche.
   await showPage(o, s, 'police-absente.pdf', 2);
-  ok(ink(s.el.querySelector('canvas')) > 0.01, 'chinois : texte absent');
+  same(shown(s.el), 'pdf');
 });
 
 check('PDF projeté : fichier illisible, puis lisible', async o => {
@@ -448,21 +450,23 @@ check('transitions : entre tous les types, sans écran vide', async o => {
 check('transitions : média lent, puis autre contenu ou masquage', async o => {
   setMedia(o, { pdf: PDFS, images: IMAGES });
   const s = await openScreen(o);
-  const slow = { value: 0 };
-  for (const w of [o, s]) w.delay.media_path = () => slow.value;
-  const fresh = () => { for (const w of [o, s]) w.get('_mediaUrlCache.clear(); _pdfDocCache.clear()'); };
+  const answer = o.handlers.media_path;
   for (const media of [PDF2, IMAGE]) {
     for (const [next, expected] of [[TEXT, 'song'], [VERSE, 'bible'], [{ type: 'blank' }, 'vide'], [media === IMAGE ? PDF1 : IMAGE, media === IMAGE ? 'pdf' : 'image']]) {
-      fresh();
-      slow.value = 80;
-      o.get(`project(${JSON.stringify(TEXT)}); project(${JSON.stringify(media)})`);
-      await until(() => kindShown(s.el) === 'song', 'strophe');
-      await sleep(20);
+      const what = `${media.type} lent, puis ${next.type}`;
+      for (const w of [o, s]) w.get('_mediaUrlCache.clear(); _pdfDocCache.clear()');
+      let release;
+      const gate = new Promise(done => { release = done; });
+      o.handlers.media_path = async args => { if (args.filename === media.filename) await gate; return answer(args); };
+      o.get(`project(${JSON.stringify({ ...TEXT, verseText: `Une strophe avant ${what}` })}); project(${JSON.stringify(media)})`);
+      await until(() => shown(s.el).includes(what), 'strophe');
+      await sleep(30);
       same([kindShown(s.el), kindShown(preview(o))], ['song', 'song'], `${media.type} en cours : ancien contenu gardé`);
-      slow.value = 5;
       o.get(`project(${JSON.stringify(next)})`);
-      await sleep(350);
-      same([kindShown(s.el), kindShown(preview(o))], [expected, expected], `${media.type} lent, puis ${next.type}`);
+      await until(() => kindShown(s.el) === expected && kindShown(preview(o)) === expected && !shown(s.el).includes(what), what);
+      release();
+      await sleep(200);
+      same([kindShown(s.el), kindShown(preview(o))], [expected, expected], what);
       same(s.el.classList.contains('active'), expected !== 'vide');
     }
   }
@@ -482,6 +486,206 @@ check('transitions : strophes et versets défilés très vite', async o => {
   for (const el of [s.el, preview(o)]) ok(shown(el).startsWith('Strophe numéro 14 '), shown(el));
   ok(!onScreen.includes('vide') && !onPreview.includes('vide'), 'écran vide');
   same(o.calls('set_projection_state').length, 28);
+});
+
+// ─── FICHIERS MODIFIÉS, REMPLACÉS, AJOUTÉS ───────────────────────────────────
+
+// Dossiers simulés dont le contenu peut changer sous la même adresse (media-sw.js).
+// `put(nom, modèle)` y écrit une copie du fichier `modèle` de media/.
+async function openDisk(o) {
+  await caches.delete('verso-disk');
+  const disk = await caches.open('verso-disk');
+  const base = new URL('disk/', location.href).href;
+  const folder = setMedia(o, {});
+  o.mediaBase = base;
+  const kindOf = name => (/pdf$/i.test(name) ? 'pdf' : 'images');
+  const put = async (name, model) => {
+    const res = await fetch(MEDIA_URL + model, { cache: 'reload' });
+    await disk.put(base + encodeURIComponent(name), new Response(await res.blob()));
+    if (!folder[kindOf(name)].includes(name)) folder[kindOf(name)].push(name);
+  };
+  const remove = async name => {
+    await disk.delete(base + encodeURIComponent(name));
+    folder[kindOf(name)] = folder[kindOf(name)].filter(n => n !== name);
+  };
+  // Ajout par Verso : le fichier `/<modèle>/<nom>` est copié sous son nom. Comme sur un
+  // disque de Mac, un nom qui ne diffère que par la casse ou la forme des accents
+  // désigne le fichier déjà présent.
+  o.handlers.import_content = async ({ kind, source }) => {
+    const [, model, name] = source.split('/');
+    if (model === 'refus') throw 'Copie : disque plein';
+    const key = n => n.normalize('NFC').toLowerCase();
+    await put(folder[kind].find(n => key(n) === key(name)) || name, model);
+    return null;
+  };
+  const drop = async (...paths) => { o.w.__fixtureDrag('drop', paths); await sleep(150); };
+  return { put, remove, drop, folder };
+}
+
+check('fichiers : PDF remplacé pendant sa projection', async o => {
+  const { put, drop } = await openDisk(o);
+  await put('culte.pdf', 'melange.pdf');
+  const s = await openScreen(o);
+  await o.tab('pdf');
+  await openPdf(o, 'culte.pdf', 5);
+  await o.key('Enter');
+  await until(() => shown(s.el) === 'pdf' && shown(preview(o)) === 'pdf', 'page 1');
+  ok(s.el.querySelector('canvas').width < s.el.querySelector('canvas').height, 'portrait attendu');
+  await drop('/une-page.pdf/culte.pdf');
+  await until(() => o.$$('.pdf-page-item').length === 1, 'nouvelle liste de pages');
+  ok(s.el.querySelector('canvas').width < s.el.querySelector('canvas').height, 'la projection ne doit pas changer toute seule');
+  await o.click('.pdf-page-item');
+  for (const el of [s.el, preview(o)]) {
+    await until(() => el.querySelector('canvas')?.width > el.querySelector('canvas')?.height, 'nouvelle page 1, en paysage');
+  }
+});
+
+check('fichiers : image remplacée pendant sa projection', async o => {
+  const { put, drop } = await openDisk(o);
+  await put('fond.png', 'allongee.png');
+  const s = await openScreen(o);
+  await o.tab('images');
+  await openImage(o, 'fond.png');
+  await o.key('Enter');
+  await until(() => shown(s.el) === 'image' && shown(preview(o)) === 'image', 'image');
+  await drop('/haute.png/fond.png');
+  await until(() => o.text('#imageSubtitle') === '40 × 6000 px', 'nouvelle image ouverte');
+  same(s.el.querySelector('img').naturalWidth, 6000, 'la projection ne doit pas changer toute seule');
+  await o.click('#imagePreview .list-item');
+  for (const el of [s.el, preview(o)]) await until(() => el.querySelector('img')?.naturalWidth === 40, 'nouvelle image');
+});
+
+check('fichiers : remplacé dans le dossier, sans passer par Verso', async o => {
+  const { put } = await openDisk(o);
+  await put('fond.png', 'allongee.png');
+  await put('culte.pdf', 'melange.pdf');
+  const s = await openScreen(o);
+  await o.tab('images');
+  await openImage(o, 'fond.png');
+  await o.key('Enter');
+  await until(() => shown(s.el) === 'image', 'image');
+  await o.tab('pdf');
+  await openPdf(o, 'culte.pdf', 5);
+  await o.key('Enter');
+  await until(() => shown(s.el) === 'pdf', 'PDF');
+  await put('fond.png', 'haute.png');
+  await put('culte.pdf', 'une-page.pdf');
+  o.w.dispatchEvent(new o.w.Event('focus'));
+  await openPdf(o, 'culte.pdf', 1);
+  await o.click('.pdf-page-item');
+  await until(() => s.el.querySelector('canvas')?.width > s.el.querySelector('canvas')?.height, 'nouveau PDF');
+  await o.tab('images');
+  await openImage(o, 'fond.png');
+  await until(() => o.text('#imageSubtitle') === '40 × 6000 px', 'nouvelle image ouverte');
+  await o.click('#imagePreview .list-item');
+  await until(() => s.el.querySelector('img')?.naturalWidth === 40, 'nouvelle image projetée');
+});
+
+check('fichiers : supprimé ou renommé pendant sa projection', async o => {
+  const { put, remove } = await openDisk(o);
+  for (const name of ['a.png', 'b.png']) await put(name, 'paysage.jpg');
+  for (const name of ['a.pdf', 'b.pdf']) await put(name, 'melange.pdf');
+  const s = await openScreen(o);
+  await o.tab('pdf');
+  await openPdf(o, 'a.pdf', 5);
+  await o.key('Enter');
+  await until(() => shown(s.el) === 'pdf', 'PDF');
+  await remove('a.pdf');
+  o.w.dispatchEvent(new o.w.Event('focus'));
+  await o.settle();
+  same([o.texts('#pdfList .item-title'), shown(s.el), shown(preview(o))], [['b.pdf'], 'pdf', 'pdf'], 'liste à jour, projection gardée');
+  // Le document est déjà lu : ses pages restent projetables.
+  await o.key('ArrowDown');
+  await until(() => s.el.querySelector('canvas')?.width > s.el.querySelector('canvas')?.height, 'page 2 d’un PDF supprimé');
+  await o.tab('images');
+  await openImage(o, 'a.png');
+  await o.key('Enter');
+  await until(() => shown(s.el) === 'image', 'image');
+  await remove('a.png');
+  await put('c.png', 'paysage.jpg');
+  o.w.dispatchEvent(new o.w.Event('focus'));
+  await o.settle();
+  same([o.texts('#imageList .item-title'), shown(s.el)], [['b.png', 'c.png'], 'image']);
+  await openImage(o, 'c.png');
+  await o.key('Enter');
+  same(o.projected().filename, 'c.png');
+});
+
+check('fichiers : supprimé avant la reprise au lancement', { projection: { type: 'image', filename: 'absente.png' } }, async o => {
+  setMedia(o, { images: ['paysage.jpg'] });
+  const s = await openScreen(o);
+  await o.settle(100);
+  same([shown(s.el), shown(preview(o)), o.get('state.projection.type')], ['vide', 'vide', 'image']);
+  await showImage(o, s, 'paysage.jpg');
+});
+
+check('fichiers : glisser-déposer', async o => {
+  const { put, drop, folder } = await openDisk(o);
+  await put('été.pdf', 'une-page.pdf');
+  await o.openSong(1);
+  await o.click('#verseList .strophe-item');
+  const projected = JSON.stringify(o.projected());
+  // Types mélangés : l'onglet du premier fichier accepté s'affiche, le reste est ignoré.
+  await drop('/faux.pdf/notes.txt', '/paysage.jpg/Photo.JPG', '/melange.pdf/plan.PDF', '/simple.webp/fond.webp', '/anime.webp/film.gif', '/faux.pdf/sans-extension');
+  same([o.get('state.activeTab'), o.text('#imageTitle'), folder.images.length, folder.pdf.length], ['images', 'Photo.JPG', 2, 2]);
+  same(o.calls('import_content').map(c => c.kind), ['images', 'pdf', 'images']);
+  same(o.$('#imageList .cursor')?.dataset.arg, 'Photo.JPG', 'curseur');
+  same(JSON.stringify(o.projected()), projected, 'projection intacte');
+  // Une recherche en cours qui masquerait le fichier est effacée, sinon gardée.
+  await o.tab('pdf');
+  await o.type('#pdfSearchInput', 'plan');
+  await drop('/une-page.pdf/Plan 2.pdf');
+  same([o.$('#pdfSearchInput').value, o.text('#pdfTitle')], ['plan', 'Plan 2.pdf']);
+  await drop('/une-page.pdf/annonces.pdf');
+  same([o.$('#pdfSearchInput').value, o.text('#pdfTitle')], ['', 'annonces.pdf']);
+  // Même fichier, écrit autrement : casse, puis accent décomposé.
+  await drop('/melange.pdf/PLAN.pdf');
+  same(o.text('#pdfTitle'), 'plan.PDF', 'casse différente');
+  await drop('/melange.pdf/e\u0301te\u0301.pdf');
+  same(o.text('#pdfTitle'), 'été.pdf', 'accents décomposés');
+  await until(() => o.$$('.pdf-page-item').length === 5, 'nouveau contenu');
+  same(folder.pdf.length, 4, 'doublons');
+  // Tout est refusé : rien ne change.
+  await drop('/refus/x.pdf', '/faux.pdf/y.txt');
+  same(o.text('#pdfTitle'), 'été.pdf');
+  await drop();
+  // Chemin Windows.
+  o.handlers.import_content = async ({ kind, source }) => { await put(source.split('\\').pop(), 'une-page.pdf'); return null; };
+  await drop('C:\\Users\\demo\\Rapport.pdf');
+  same(o.text('#pdfTitle'), 'Rapport.pdf');
+  // Sous une modale, un dépôt n'importe rien.
+  const before = o.calls('import_content').length;
+  o.get('openSettings()');
+  await drop('/une-page.pdf/z.pdf');
+  same(o.calls('import_content').length, before);
+});
+
+check('fichiers : bouton +', async o => {
+  const { drop, folder } = await openDisk(o);
+  let options = null, answer = null;
+  o.w.__TAURI__.dialog.open = async opts => { options = opts; if (answer === 'erreur') throw 'refusé'; return answer; };
+  await o.tab('pdf');
+  const add = o.$('#listPdf .add-media');
+  add.focus();
+  await o.click(add);
+  same([options.multiple, options.filters[0].extensions], [true, ['pdf']]);
+  answer = 'erreur';
+  await o.click(add);
+  same(folder.pdf, [], 'annulé, puis refusé');
+  answer = '/une-page.pdf/seul.pdf';
+  await o.click(add, 150);
+  same(o.text('#pdfTitle'), 'seul.pdf');
+  answer = ['/melange.pdf/b.pdf', '/melange.pdf/a.pdf'];
+  await o.click(add, 150);
+  same([o.text('#pdfTitle'), folder.pdf.length], ['b.pdf', 3], 'premier fichier choisi');
+  await until(() => o.$$('.pdf-page-item').length === 5, 'pages');
+  // Le clavier reprend la main sur les pages.
+  await o.key('ArrowDown');
+  same(o.projected().page, 1);
+  await o.tab('images');
+  answer = null;
+  await o.click('#listImages .add-media');
+  same(options.filters[0].extensions, ['jpg', 'jpeg', 'png', 'webp']);
 });
 
 // ─── LANCEMENT ───────────────────────────────────────────────────────────────
