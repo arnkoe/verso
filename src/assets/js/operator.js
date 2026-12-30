@@ -150,15 +150,6 @@ function _dispatchAction(el, fn) {
   }
 }
 
-// Prépare la fenêtre Raccourcis lorsque le navigateur est au repos : le lancement
-// de l'opérateur reste prioritaire, et l'ouverture du menu devient ensuite un simple
-// affichage de fenêtre déjà chargée.
-function _scheduleShortcutsWarmup() {
-  const warm = () => apiWarmShortcutsWindow().catch(() => {});
-  if ('requestIdleCallback' in window) requestIdleCallback(warm, { timeout: 2000 });
-  else setTimeout(warm, 250);
-}
-
 // ─── LANCEMENT ───────────────────────────────────────────────────────────────
 // Tout ce qui lit des données au démarrage est lancé ici, une fois tous les scripts
 // chargés : une réponse peut arriver entre deux balises <script>.
@@ -245,7 +236,3 @@ _scheduleOnLaunch(_updateLibraryOnLaunch);
 // les ressources de la page et peut retarder indéfiniment l'indicateur. Le DOM
 // utile est déjà prêt puisque ce script est chargé à la fin de <body>.
 checkUpdate(true);
-
-window.addEventListener('load', () => {
-  setTimeout(_scheduleShortcutsWarmup, 500);
-}, { once: true });

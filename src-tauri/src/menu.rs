@@ -1,4 +1,4 @@
-//! Menu natif de l'application, fenêtre Raccourcis et langue des titres natifs.
+//! Menu natif de l'application et sa langue.
 
 use std::cell::RefCell;
 
@@ -6,8 +6,7 @@ use tauri::menu::{
     IsMenuItem, Menu, MenuEvent, MenuItem, MenuItemKind, PredefinedMenuItem, Submenu,
     HELP_SUBMENU_ID, WINDOW_SUBMENU_ID,
 };
-use tauri::window::Color;
-use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder, Wry};
+use tauri::{AppHandle, Emitter, Manager, Wry};
 
 use crate::lang;
 
@@ -18,9 +17,6 @@ const MENU_ABOUT: &str = "about-verso";
 const MENU_ABOUT_HELP: &str = "about-verso-help";
 const MENU_REPORT_PROBLEM: &str = "report-problem";
 const MENU_SUGGEST_IDEA: &str = "suggest-idea";
-
-/// Fond de la fenêtre Raccourcis en sombre (`--sidebar`).
-const UTILITY_DARK_BG: Color = Color(0x1b, 0x1f, 0x24, 0xff);
 
 /// Libellé en français, puis en anglais.
 type Label = (&'static str, &'static str);
@@ -190,7 +186,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
 pub fn on_event(app: &AppHandle, event: MenuEvent) {
     let _ = match event.id().as_ref() {
         MENU_SETTINGS => open_operator_modal(app, "open-settings"),
-        MENU_SHORTCUTS => open_shortcuts_window(app),
+        MENU_SHORTCUTS => open_operator_modal(app, "open-shortcuts"),
         #[cfg(target_os = "macos")]
         MENU_ABOUT => open_operator_modal(app, "open-about"),
         MENU_ABOUT_HELP => open_operator_modal(app, "open-about"),
@@ -200,15 +196,14 @@ pub fn on_event(app: &AppHandle, event: MenuEvent) {
     };
 }
 
-/// Aligne le menu natif et le titre de la fenêtre Raccourcis sur la langue choisie
-/// dans l'interface web.
+/// Aligne le menu natif sur la langue choisie dans l'interface web.
 #[tauri::command]
 pub fn set_menu_language(app: AppHandle, lang: String) -> Result<(), String> {
     lang::set_french(lang == "fr");
-    apply_language(&app, &lang).map_err(|e| e.to_string())
+    apply_language(&app).map_err(|e| e.to_string())
 }
 
-fn apply_language(app: &AppHandle, lang: &str) -> tauri::Result<()> {
+fn apply_language(app: &AppHandle) -> tauri::Result<()> {
     for (item, label) in &app.state::<MenuLabels>().0 {
         let text = in_language(*label);
         match item {
@@ -218,73 +213,10 @@ fn apply_language(app: &AppHandle, lang: &str) -> tauri::Result<()> {
             _ => {}
         }
     }
-    if let Some(window) = app.get_webview_window("shortcuts") {
-        window.set_title(in_language(SHORTCUTS))?;
-    }
-    app.emit("language-changed", lang)
-}
-
-/// Construit au plus une fois la fenêtre Raccourcis. La page dédiée ne charge
-/// aucun des contenus lourds de l'opérateur.
-fn ensure_shortcuts_window(
-    app: &AppHandle,
-    visible: bool,
-) -> tauri::Result<tauri::WebviewWindow> {
-    if let Some(window) = app.get_webview_window("shortcuts") {
-        return Ok(window);
-    }
-
-    let builder = WebviewWindowBuilder::new(
-        app,
-        "shortcuts",
-        WebviewUrl::App("utility.html".into()),
-    )
-    .title(in_language(SHORTCUTS))
-    .inner_size(620.0, 720.0)
-    .min_inner_size(540.0, 480.0)
-    .visible(visible)
-    .focused(visible)
-    .center();
-    let builder = if crate::is_dark(app, "operator_theme") {
-        builder.background_color(UTILITY_DARK_BG)
-    } else {
-        builder
-    };
-    builder.build()
-}
-
-/// Préchauffe la fenêtre Raccourcis en arrière-plan après le chargement de
-/// l'opérateur.
-#[tauri::command]
-pub fn warm_shortcuts_window(app: AppHandle) -> Result<(), String> {
-    // Sous Windows, une WebView2 construite invisible puis réaffichée peut
-    // rester blanche. On la crée donc seulement au moment où l'utilisateur
-    // l'ouvre. Les autres plateformes conservent le préchauffage.
-    #[cfg(target_os = "windows")]
-    {
-        let _ = app;
-        Ok(())
-    }
-    #[cfg(not(target_os = "windows"))]
-    {
-        ensure_shortcuts_window(&app, false)
-            .map(|_| ())
-            .map_err(|e| e.to_string())
-    }
-}
-
-/// Affiche la fenêtre Raccourcis déjà préchauffée, ou la construit au premier
-/// usage si l'utilisateur ouvre le menu avant la fin du préchauffage.
-fn open_shortcuts_window(app: &AppHandle) -> tauri::Result<()> {
-    let window = ensure_shortcuts_window(app, true)?;
-    window.emit("utility-opened", ())?;
-    window.show()?;
-    window.unminimize()?;
-    window.set_focus()?;
     Ok(())
 }
 
-/// Ouvre les Réglages ou À propos, des modales de la fenêtre opérateur : celle-ci
+/// Ouvre une modale de la fenêtre opérateur (Réglages, Raccourcis…) : celle-ci
 /// passe au premier plan et sa page, prévenue par `event`, fait le reste (voir
 /// settings.js et about.js).
 fn open_operator_modal(app: &AppHandle, event: &str) -> tauri::Result<()> {

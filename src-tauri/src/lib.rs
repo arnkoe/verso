@@ -674,40 +674,18 @@ pub fn run() {
             simulated_update_version,
             store_managed_updates,
             menu::set_menu_language,
-            menu::warm_shortcuts_window,
         ])
-        // Hors Windows, la fenêtre Raccourcis reste chargée quand l'utilisateur
-        // la ferme : une réouverture n'est alors qu'un show().
-        // Sous Windows elle est détruite normalement. La fermeture de
-        // l'opérateur détruit dans tous les cas les fenêtres encore présentes.
-        .on_window_event(|window, event| {
-            if matches!(event, tauri::WindowEvent::Destroyed) && window.label() == "projection" {
+        // Fermer l'opérateur ferme aussi la projection.
+        .on_window_event(|window, event| match (window.label(), event) {
+            ("projection", tauri::WindowEvent::Destroyed) => {
                 let _ = window.app_handle().emit(PROJECTION_WINDOW_EVENT, false);
             }
-            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                if window.label() == "operator" {
-                    for label in ["projection", "shortcuts"] {
-                        if let Some(other) = window.app_handle().get_webview_window(label) {
-                            let _ = other.destroy();
-                        }
-                    }
-                } else if window.label() == "shortcuts" {
-                    // WebView2 supporte mal le couple prevent_close + hide
-                    // depuis le callback de fermeture : la fenêtre peut rester
-                    // blanche puis faire tomber l'application. Sous Windows on
-                    // laisse donc la fermeture la détruire ; elle sera recréée
-                    // proprement à la prochaine ouverture.
-                    #[cfg(not(target_os = "windows"))]
-                    {
-                        api.prevent_close();
-                        let _ = window.hide();
-                    }
-                    #[cfg(target_os = "windows")]
-                    {
-                        let _ = api;
-                    }
+            ("operator", tauri::WindowEvent::CloseRequested { .. }) => {
+                if let Some(projection) = window.app_handle().get_webview_window("projection") {
+                    let _ = projection.destroy();
                 }
             }
+            _ => {}
         })
         .run(context())
         .expect("erreur au lancement de Verso");
@@ -809,9 +787,6 @@ mod tests {
             ("projection", "plugin:window|close", true),
             ("projection", "plugin:updater|download_and_install", false),
             ("projection", "plugin:dialog|open", false),
-            ("shortcuts", "plugin:event|listen", true),
-            ("shortcuts", "plugin:event|emit", false),
-            ("shortcuts", "plugin:window|close", true),
         ]
         .into_iter()
         .filter(|(window, command, expected)| allowed(window, command) != *expected)

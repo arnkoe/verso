@@ -1,8 +1,8 @@
 // Thèmes clair et sombre. Deux réglages indépendants : `operator_theme` (fenêtre
-// principale et fenêtres utilitaires) et `projection_theme` (slide projeté et son
-// aperçu). Chargé dans le <head> de chaque fenêtre pour poser les attributs avant
-// le premier rendu, depuis la copie locale de settings.json (voir api.js). Le
-// clair est le thème par défaut : il ne pose aucun attribut.
+// principale) et `projection_theme` (slide projeté et son aperçu). Chargé dans le
+// <head> de chaque fenêtre pour poser les attributs avant le premier rendu, depuis
+// la copie locale de settings.json (voir api.js). Le clair est le thème par
+// défaut : il ne pose aucun attribut.
 const THEME_SETTINGS = {
   operator_theme:   { key: 'verso.operatorTheme',   attr: 'data-theme' },
   projection_theme: { key: 'verso.projectionTheme', attr: 'data-projection-theme' },

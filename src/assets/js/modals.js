@@ -59,8 +59,8 @@ function _closeModal(modal) {
   if (top) opener?.focus();
 }
 
-/** Réglages et À propos ne se superposent pas : ferme celle qui est ouverte pour
- *  laisser la place à l'autre. Faux si une boîte attend une réponse. */
+/** Les modales ouvertes par les menus ne se superposent pas : ferme celle qui est
+ *  ouverte pour laisser la place à l'autre. Faux si une boîte attend une réponse. */
 function _makeRoomForModal() {
   if (_modalStack.length > 1) return false;
   _topModal()?.close('outside');

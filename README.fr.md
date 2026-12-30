@@ -134,19 +134,17 @@ Les noms complets (`Strophe 1`, `Refrain`, `Pont`…) fonctionnent aussi.
 
 ### Raccourcis clavier
 
-Des raccourcis clavier permettent de changer d'onglet, de chercher et de projeter sans la souris. La liste complète, toujours à jour, s'ouvre dans une fenêtre séparée par **Aide → Raccourcis clavier**.
+Des raccourcis clavier permettent de changer d'onglet, de chercher et de projeter sans la souris. La liste complète, toujours à jour, s'ouvre par **Aide → Raccourcis clavier**, ou avec le bouton **Raccourcis clavier** affiché dans la fenêtre principale tant qu'aucun contenu n'est sélectionné. Elle se ferme avec sa croix, avec **Échap**, avec `Cmd/Ctrl W` ou d'un clic en dehors.
 
 ### Réglages
 
 Ouvrez les Réglages par **Verso → Réglages…** (`⌘,`) sur macOS, **Fichier → Réglages…** (`Ctrl+,`) sous Windows, ou le menu **Aide** sous Linux. Ils s'ouvrent par-dessus la fenêtre principale, avec leurs rubriques à gauche :
 
-- **Général** : la langue de l'interface ; le thème, clair ou sombre, de l'opérateur (fenêtre principale et Raccourcis) ; l'accès au dossier Verso ; et les mises à jour, avec la version installée, la vérification manuelle et l'installation d'une nouvelle version.
+- **Général** : la langue de l'interface ; le thème, clair ou sombre, de l'opérateur (fenêtre principale) ; l'accès au dossier Verso ; et les mises à jour, avec la version installée, la vérification manuelle et l'installation d'une nouvelle version.
 - **Projection** : l'écran utilisé pour la projection, à choisir dans la liste déroulante. Ce choix est mémorisé, même quand l'écran est débranché : Verso utilise alors un autre écran en attendant, puis revient à l'écran choisi dès qu'il est rebranché et que vous cliquez sur **Projeter**. Vous pouvez aussi choisir la disposition des chants et des versets : **Alignement du texte** (à gauche ou centré) s'applique à la référence, au texte et au crédit ; **Position verticale du texte** place le texte en haut, sous la référence, ou au centre de l'écran. Le **Thème de la projection**, clair ou sombre, se choisit séparément de celui de l'opérateur : le thème sombre affiche les chants et les versets en blanc sur fond noir ; les PDF et les images gardent leurs couleurs, sur fond noir. **Police du texte** propose deux choix, **Sans serif** (Figtree, par défaut) et **Serif** (Source Serif 4) ; les deux sont livrées avec Verso, donc le texte a le même aspect sous macOS et Windows. Ces changements sont visibles aussitôt sur le vidéoprojecteur et dans l'aperçu, même pendant une projection.
 - **Recueils**, **Bibles**, **PDF** et **Images** : chaque rubrique affiche la liste de vos éléments : vous pouvez les **Supprimer**, et en ajouter avec le bouton placé sous la liste (**Ajouter un recueil…**, **Ajouter une Bible…**, **Ajouter des PDF…** ou **Ajouter des images…**). Vous pouvez aussi **Modifier** le nom et le code de vos recueils et de vos Bibles. Chacun de vos recueils indique sa date d'ajout. Les recueils et les Bibles [fournis avec Verso](#les-contenus-fournis-avec-verso) ont leur propre section, avec la date de leur dernière mise à jour sur votre ordinateur ; vous pouvez seulement choisir de les **Afficher** ou non. Les recueils et les Bibles s'ajoutent et s'exportent au format Verso (fichiers `.vsongs` et `.vbible`), les recueils peuvent aussi être importés et exportés au format OpenLyrics, et les Bibles au format Zefania XML (voir plus bas).
 
 Les Réglages se ferment avec leur croix, avec **Échap** ou d'un clic en dehors. Tant qu'ils sont ouverts, la projection reste affichée telle quelle : les raccourcis de la fenêtre principale, y compris `Cmd/Ctrl P` et `Cmd/Ctrl M`, sont sans effet.
-
-La fenêtre **Raccourcis clavier** se ferme avec son bouton de fermeture ou `Cmd/Ctrl W`. Elle reste prête en arrière-plan et se rouvre donc instantanément.
 
 **À propos de Verso** (menu **Aide**, et menu **Verso** sur macOS) s'ouvre par-dessus la fenêtre principale, comme les Réglages, et se ferme de la même façon. Vous y trouvez la version et l'adresse de contact. Lorsqu'une mise à jour est disponible, un bouton permet de l'installer ; la vérification manuelle se fait dans **Réglages** > **Général**.
 
@@ -374,7 +372,6 @@ Le mode d'emploi du site (https://verso.akurba.com/fr/guide.html) reprend le tex
 src/                       frontend (HTML/JS, pas d'étape de build)
   operator.html            fenêtre opérateur
   projection.html          fenêtre de projection
-  utility.html             fenêtre Raccourcis
   assets/js/api.js         tous les appels au backend Rust
   assets/js/operator.js    lancement de la fenêtre opérateur, chargé en dernier
   assets/js/state.js       état partagé, onglets
@@ -385,17 +382,16 @@ src/                       frontend (HTML/JS, pas d'étape de build)
   assets/js/theme.js       thèmes clair et sombre (opérateur, projection)
   assets/js/settings.js    Réglages (modale de la fenêtre opérateur)
   assets/js/content-manager.js, content-import.js   contenus dans les Réglages
-  assets/js/about.js       À propos et formulaire de signalement (modales)
+  assets/js/about.js       À propos, raccourcis clavier et formulaire de signalement (modales)
   assets/js/modals.js      pile des modales : focus, Échap, clic en dehors
   assets/js/updates.js     recherche et installation des mises à jour
-  assets/js/utility.js     logique légère des fenêtres utilitaires
   assets/js/i18n.js        traductions de l'interface (anglais/français)
   assets/fonts/            polices de la projection et leurs licences (SIL OFL)
   vendor/pdfjs/            pdf.js embarqué localement
 
 src-tauri/                 backend Rust
   src/lib.rs               commandes Tauri, fenêtre de projection
-  src/menu.rs              menu natif, fenêtre Raccourcis
+  src/menu.rs              menu natif
   src/monitors.rs          écrans branchés et leurs noms
   src/storage.rs           stockage fichiers, un module par type de contenu dans src/storage/
   src/library.rs           contenus fournis avec Verso (lecture seule, masquage, mise à jour en ligne)

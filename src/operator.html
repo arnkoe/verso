@@ -168,6 +168,7 @@
         </div>
         <div class="empty-state-title" data-i18n="empty.title">Aucun contenu sélectionné</div>
         <div class="empty-state-text" data-i18n="empty.text">Choisissez un contenu dans la barre latérale</div>
+        <button class="hdr-btn empty-state-shortcuts" data-action="openShortcuts" data-i18n="help.title">Raccourcis clavier</button>
         <button class="empty-state-update" id="emptyStateUpdate" data-action="openSettings" data-i18n="update.available" hidden>Mise à jour disponible</button>
       </div>
 
@@ -276,7 +277,7 @@
           <div class="settings-row">
             <div>
               <div class="settings-row-label" data-i18n="settings.operatorTheme">Thème de l'opérateur</div>
-              <div class="settings-row-desc" data-i18n="settings.operatorThemeDesc">Fenêtre principale et Raccourcis.</div>
+              <div class="settings-row-desc" data-i18n="settings.operatorThemeDesc">Fenêtre principale.</div>
             </div>
             <select class="settings-select" id="operatorThemeSelect" data-i18n-aria-label="settings.operatorTheme">
               <option value="light" data-i18n="settings.themeLight">Clair</option>
@@ -466,6 +467,40 @@
       <p class="about-version"><span data-i18n="about.version">Version</span> <span id="aboutVersion">-</span></p>
       <button class="hdr-btn" data-action="installUpdate" id="aboutUpdateBtn" hidden></button>
       <p class="about-legal">© <span id="aboutYear"></span> AKurba - <a href="mailto:verso@akurba.com">verso@akurba.com</a></p>
+    </div>
+  </div>
+</div>
+
+<!-- RACCOURCIS CLAVIER : modale ouverte par openShortcuts() (about.js). -->
+<div class="content-modal shortcuts-modal" id="shortcutsModal" role="dialog" aria-modal="true" aria-labelledby="shortcutsTitle" hidden>
+  <div class="content-modal-dialog content-modal-dialog-fit" id="shortcutsDialog" tabindex="-1">
+    <div class="content-modal-head">
+      <h2 class="content-modal-title" id="shortcutsTitle" data-i18n="help.title">Raccourcis clavier</h2>
+      <button class="settings-close" data-action="closeShortcuts" title="Fermer" aria-label="Fermer" data-i18n-title="settings.close" data-i18n-aria-label="settings.close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
+    </div>
+    <div class="content-modal-body shortcuts-body">
+      <section class="shortcuts-group">
+        <h3 class="info-h" data-i18n="help.navigate">Naviguer</h3>
+        <ul class="shortcuts-list">
+          <li><span data-i18n="help.tabs">Changer d'onglet</span> <span class="keys"><span class="combo"><kbd data-key="tab">Tab</kbd></span><span class="key-sep" data-i18n="help.or">ou</span><span class="combo"><kbd data-key="shift">Maj</kbd><kbd data-key="tab">Tab</kbd></span></span></li>
+          <li><span data-i18n="help.goToSearch">Aller à la recherche</span> <span class="keys"><span class="combo"><kbd>/</kbd></span><span class="key-sep" data-i18n="help.or">ou</span><span class="combo"><kbd data-key="mod">Ctrl</kbd><kbd>F</kbd></span></span></li>
+          <li><span data-i18n="help.browse">Parcourir les résultats</span> <span class="keys"><span class="combo"><kbd>↑</kbd></span><span class="key-sep" data-i18n="help.or">ou</span><span class="combo"><kbd>↓</kbd></span></span></li>
+          <li><span data-i18n="help.validate">Valider la sélection</span> <span class="keys"><span class="combo"><kbd data-key="enter">Entrée</kbd></span></span></li>
+          <li><span data-i18n="help.back">Revenir aux recueils ou aux livres</span> <span class="keys"><span class="combo"><kbd data-key="esc">Échap</kbd></span></span></li>
+        </ul>
+      </section>
+      <section class="shortcuts-group">
+        <h3 class="info-h" data-i18n="help.project">Projeter</h3>
+        <ul class="shortcuts-list">
+          <li><span data-i18n="help.next">Élément suivant</span> <span class="keys"><span class="combo"><kbd>↓</kbd></span><span class="key-sep" data-i18n="help.or">ou</span><span class="combo"><kbd>→</kbd></span><span class="key-sep" data-i18n="help.or">ou</span><span class="combo"><kbd data-key="enter">Entrée</kbd></span></span></li>
+          <li><span data-i18n="help.previous">Élément précédent</span> <span class="keys"><span class="combo"><kbd>↑</kbd></span><span class="key-sep" data-i18n="help.or">ou</span><span class="combo"><kbd>←</kbd></span></span></li>
+          <li><span data-i18n="help.openProjection">Ouvrir ou réafficher la projection</span> <span class="keys"><span class="combo"><kbd data-key="mod">Ctrl</kbd><kbd>P</kbd></span></span></li>
+          <li><span data-i18n="help.clear">Vider la projection</span> <span class="keys"><span class="combo"><kbd data-key="mod">Ctrl</kbd><kbd>M</kbd></span></span></li>
+          <li><span data-i18n="help.closeProjection">Fermer la projection (depuis sa fenêtre)</span> <span class="keys"><span class="combo"><kbd data-key="esc">Échap</kbd></span></span></li>
+        </ul>
+      </section>
     </div>
   </div>
 </div>

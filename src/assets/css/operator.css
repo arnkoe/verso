@@ -15,8 +15,8 @@
      les uns des autres. Toute nouvelle valeur doit suivre cette règle, sans quoi
      elle jurera à côté des autres.
      --surface-1 est LE gris des fonds interactifs : piste des contrôles
-     segmentés, ligne de résultat survolée, touches de la page
-     Raccourcis (les boutons ont leur propre fond, --btn-bg). Ne pas en dériver de
+     segmentés, ligne de résultat survolée (les boutons et les touches des
+     Raccourcis ont leur propre fond, --btn-bg et --key-bg). Ne pas en dériver de
      variante : ces fonds doivent rester rigoureusement identiques. Seul le
      survol des lignes de la carte de contenu fait exception, avec son propre
      gris (--content-row-hover).
@@ -74,6 +74,9 @@
      il ne se presse pas. */
   --field-line: #a0a8b4 #b9c0ca #c3c9d2;
   --field-shadow: inset 0 1px 2px rgba(20, 28, 40, 0.08);
+  /* Touches de clavier des Raccourcis : face, puis liseré et tranche basse. */
+  --key-bg: var(--bg);
+  --key-line: var(--line-strong);
   --shadow-panel: -2px 0 10px rgba(0, 0, 0, 0.04);
   --shadow-raised: 0 8px 28px rgba(0, 0, 0, 0.14);
   --shadow-overlay: 0 10px 40px rgba(0, 0, 0, 0.2);
@@ -101,9 +104,9 @@
      d'une boîte : écart picto → libellé, retrait d'une touche, écart d'un
      libellé à sa description.
      Trois familles échappent volontairement à l'échelle, parce qu'elles ne
-     règlent pas l'espacement : les filets et bordures (1px de liseré, 3px du
-     capuchon des touches, 2px du cercle vert), les tailles de picto et de
-     pastille, et les compensations optiques dérivées d'un autre token
+     règlent pas l'espacement : les filets et bordures (1px de liseré, 2px de
+     tranche des touches, 3px entre celles d'une combinaison, 2px du cercle
+     vert), les tailles de picto et de pastille, et les compensations optiques dérivées d'un autre token
      (calc(… - 1px) pour rattraper une bordure, retraits en em). */
   --sp-1: 4px;
   --sp-2: 8px;
@@ -113,14 +116,14 @@
   --sp-6: 32px;
   --sp-7: 48px;
   /* Hauteur des rangées aérées : contenu lu (versets, strophes), lignes de
-     Réglages et d'Aide, listes de contenus. Une boîte de bouton
-     plus --sp-2 de part et d'autre, ces rangées portant presque toutes un
-     .hdr-btn ou une touche.
+     Réglages, listes de contenus. Une boîte de bouton plus --sp-2 de part et
+     d'autre, ces rangées portant presque toutes un .hdr-btn.
      C'est l'une des DEUX densités de rangée de l'app, et il n'en existe pas de
      troisième. L'autre est --segmented-track-h, celle des listes d'index de la
      sidebar : plus compacte, parce qu'une ligne de résultat n'y porte que du
      texte et qu'elle doit s'aligner sur la piste des onglets juste au-dessus.
-     Une nouvelle rangée choisit l'une ou l'autre, elle n'en invente pas. */
+     Une nouvelle rangée choisit l'une ou l'autre, elle n'en invente pas. Seule la
+     liste des Raccourcis, lue et jamais cliquée, se cale sur ses touches (36px). */
   --row-h: calc(var(--control-h) + 2 * var(--sp-2));
   /* Gouttières communes : les fonds interactifs partagent un même axe et
      leur contenu utilise partout le même retrait horizontal. Les deux valant
@@ -187,6 +190,10 @@
   --btn-shadow-active: inset 0 1px 3px rgba(0, 0, 0, 0.5);
   --field-line: #3a414b #434b56 #4a525e;
   --field-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4);
+  /* La tranche reste plus foncée que la face, et la face plus claire que la
+     modale : --bg, le fond le plus sombre, ferait un creux. */
+  --key-bg: var(--line-strong);
+  --key-line: var(--line);
   --shadow-panel: -2px 0 10px rgba(0, 0, 0, 0.2);
   --shadow-raised: 0 8px 28px rgba(0, 0, 0, 0.5);
   --shadow-overlay: 0 10px 40px rgba(0, 0, 0, 0.6);
@@ -225,36 +232,6 @@ body {
   min-height: 0;
 }
 
-/* La fenêtre Raccourcis (utility.html) partage les styles visuels de
-   l'opérateur, sans charger sa navigation ni ses contenus. */
-html[data-window-mode="shortcuts"] .body {
-  grid-template-columns: minmax(0, 1fr);
-}
-html[data-window-mode="shortcuts"] .sidebar-left {
-  display: none;
-}
-html[data-window-mode="shortcuts"] .main.card {
-  height: 100vh;
-}
-html[data-window-mode="shortcuts"] .body::before {
-  display: none;
-}
-html[data-window-mode="shortcuts"] .main > :not(#panelHelp) {
-  display: none !important;
-}
-html[data-window-mode="shortcuts"] #panelHelp {
-  display: flex;
-}
-/* Cette fenêtre garde un seul rendu multiplateforme. Son fond
-   reprend exactement celui de la sidebar ; seules les cases à cocher
-   sont dessinées par le moteur du système. */
-html[data-window-mode="shortcuts"] {
-  color-scheme: light;
-}
-html[data-window-mode="shortcuts"] body,
-html[data-window-mode="shortcuts"] .main.card {
-  background: var(--sidebar);
-}
 /* La barre de titre macOS est superposée au contenu (titleBarStyle: Overlay).
    Cette hauteur réserve la bande des feux tricolores, sous laquelle onglets et
    en-tête de contenu se décalent, tandis que le fond blanc de la sidebar
@@ -820,6 +797,15 @@ html[data-window-mode="shortcuts"] .main.card {
   max-width: 320px;
   line-height: 1.5;
 }
+/* Dans une fenêtre très étroite, le libellé passe sur deux lignes au lieu de
+   déborder. */
+.hdr-btn.empty-state-shortcuts {
+  height: auto;
+  min-height: var(--control-h);
+  margin-top: var(--sp-2);
+  padding-block: var(--sp-1);
+  white-space: normal;
+}
 .empty-state-update {
   appearance: none;
   border: 0;
@@ -1242,68 +1228,10 @@ html[data-window-mode="shortcuts"] .main.card {
 
 }
 
-/* ─── Fenêtre Raccourcis et À propos ───────────────────────────────────────── */
-/* Contenu centré horizontalement et déroulant dans sa fenêtre dédiée. */
-#panelHelp {
-  grid-row: 1 / -1;
-  justify-content: flex-start;
-  align-items: center;
-  overflow-y: auto;
-}
-#panelHelp .info-pane {
-  padding-top: var(--sp-5);
-}
-.info-pane {
-  width: 100%;
-  padding: var(--sp-5) var(--sp-6) var(--sp-6);
-  max-width: 680px;
-  margin: 0 auto;
-  color: var(--ink);
-}
+/* ─── À PROPOS ET RACCOURCIS CLAVIER ───────────────────────────────────────── */
 .info-title {
   font-size: var(--fs-2xl);
   font-weight: 600;
-  color: var(--ink);
-}
-.utility-section + .utility-section { margin-top: var(--sp-5); }
-.utility-group {
-  overflow: hidden;
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-}
-.info-h {
-  font-size: var(--fs-lg);
-  font-weight: 600;
-  letter-spacing: 0;
-  color: var(--ink);
-  margin: var(--sp-5) 0 var(--sp-2);
-}
-.info-keys {
-  list-style: none;
-  display: grid;
-  gap: var(--sp-2);
-}
-.info-keys li {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  font-size: var(--fs-lg);
-}
-.info-keys kbd {
-  font-family: inherit;
-  font-size: var(--fs-sm);
-  min-width: var(--sp-5);
-  padding: var(--sp-1) var(--sp-2);
-  text-align: center;
-  border: 1px solid var(--line-strong);
-  border-bottom-width: 3px;
-  border-radius: 5px;
-  /* Touches non cliquables : leur fond uni les distingue des boutons, satinés
-     (.hdr-btn), et le bord bas épaissi achève de les lire comme un
-     capuchon de clavier plutôt que comme un contrôle actionnable. */
-  background: var(--surface-1);
   color: var(--ink);
 }
 
@@ -1356,71 +1284,80 @@ html[data-window-mode="shortcuts"] .main.card {
 .about-legal a { color: inherit; text-decoration: none; }
 .about-legal a:hover { text-decoration: underline; }
 
-/* En-tête de section de la page Aide et des listes de contenus des Réglages.
-   Toutes sont bâties pareil - des sections de rangées séparées par des filets -
-   et partagent donc une seule règle : deux règles jumelles avaient fini par
-   diverger. */
-.info-pane-help .info-h,
-#settingsContentList .info-h {
+/* En-tête de section : colonnes des Raccourcis et listes de contenus des
+   Réglages. */
+.info-h {
   margin: 0 0 var(--sp-2);
   padding: 0 var(--sp-3);
-  border: 0;
   font-size: var(--fs-md);
   font-weight: 600;
   color: var(--ink);
 }
-.info-pane-help .info-h:first-of-type { margin-top: 0; }
 
-/* Le titre de la page ferait doublon avec celui de la barre de fenêtre. */
-html[data-window-mode="shortcuts"] .info-pane > .info-title { display: none; }
-
-.info-pane-help .info-keys {
-  gap: 0;
+/* Raccourcis clavier : deux colonnes, une ligne par raccourci. */
+.shortcuts-modal .content-modal-dialog {
+  width: min(840px, 92vw);
+  max-height: 86vh;
+  outline: none; /* reçoit le focus à l'ouverture, sans être un contrôle */
 }
-/* Densité aérée : même rangée que .settings-row, dont ces lignes reprennent la
-   structure (libellé à gauche, contrôle à droite). */
-.info-pane-help .info-keys li {
+.content-modal-body.shortcuts-body {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-4);
+  padding: var(--sp-4) var(--sp-3);
+}
+.shortcuts-body .info-h { margin-bottom: var(--sp-1); }
+.shortcuts-list {
+  /* Toutes les touches ont la même largeur, celle du libellé le plus long : un
+     mot (« Entrée ») hors de macOS, un glyphe ou « esc » sur macOS. */
+  --key-w: 48px;
+  list-style: none;
+}
+.platform-macos .shortcuts-list { --key-w: 28px; }
+.shortcuts-list li {
+  display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: var(--sp-4);
-  min-height: var(--row-h);
-  padding: var(--sp-2) var(--sp-3);
+  min-height: 36px;
+  padding: var(--sp-1) var(--sp-3);
   border-top: 1px solid var(--line);
   font-size: var(--fs-md);
   color: var(--ink);
 }
-.info-pane-help .info-keys li:first-child { border-top: none; }
-html[data-window-mode="shortcuts"] .info-pane {
-  padding-top: var(--sp-4);
-  padding-bottom: var(--sp-5);
-}
-html[data-window-mode="shortcuts"] .utility-section + .utility-section {
-  margin-top: var(--sp-4);
-}
-/* Les touches (kbd) regroupées et poussées à droite, comme les boutons des
-   réglages. Le texte descriptif reste à gauche. */
-.info-pane-help .info-keys .keys {
+.shortcuts-list li:first-child { border-top: none; }
+.shortcuts-list .keys {
   flex: none;
   display: flex;
   align-items: center;
   gap: var(--sp-2);
 }
-/* Séparateur « ou » entre deux touches équivalentes : texte discret, pas une touche. */
-.info-pane-help .info-keys .key-sep {
-  font-size: var(--fs-md);
-  opacity: 0.7;
-}
-/* Les touches reprennent exactement la boîte de contrôle commune. */
-.info-pane-help .info-keys kbd {
+/* Touches d'une combinaison : collées, là où « ou » sépare deux raccourcis
+   équivalents. */
+.shortcuts-list .combo { display: flex; align-items: center; gap: 3px; }
+.shortcuts-list .key-sep { font-size: var(--fs-sm); color: var(--mute); }
+/* Touche de clavier : face unie et tranche basse, pour ne pas la confondre avec
+   un bouton, satiné (.hdr-btn). La marge basse réserve la place de la tranche. */
+.shortcuts-list kbd {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  box-sizing: border-box;
-  padding: 0 var(--sp-2);
-  height: var(--control-h);
-  min-width: var(--sp-7);
-  border-width: 1px;
-  border-radius: var(--radius-sm);
-  background: var(--surface-1);
+  width: var(--key-w);
+  height: 26px;
+  margin-bottom: 2px;
+  font-family: inherit;
+  font-size: var(--fs-sm);
+  line-height: 1;
+  color: var(--ink);
+  border: 1px solid var(--key-line);
+  border-radius: 6px;
+  background: var(--key-bg);
+  box-shadow: 0 2px 0 var(--key-line);
+}
+/* Trop étroit pour deux colonnes : elles s'empilent. */
+@media (max-width: 900px) {
+  .shortcuts-modal .content-modal-dialog { width: min(520px, 92vw); }
+  .content-modal-body.shortcuts-body { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* ─── MODALES ────────────────────────────────────────────────────────────────
