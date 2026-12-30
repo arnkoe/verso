@@ -1071,6 +1071,62 @@ check('mémoire : 300 contenus à la suite', async o => {
   window.__liveMedia = o.liveMedia();
 });
 
+// ─── CLAVIER ─────────────────────────────────────────────────────────────────
+
+for (const lang of ['fr', 'en']) {
+  check(`clavier seul : PDF et images (${lang})`, { lang }, async o => {
+    setMedia(o, { pdf: ['a.pdf', 'melange.pdf', 'nombreuses.pdf'], images: ['geante.png', 'paysage.jpg'] });
+    const s = await openScreen(o);
+    await o.key('Tab');
+    await o.key('Tab');
+    same([o.get('state.activeTab'), o.get('document.activeElement.id')], ['pdf', 'pdfSearchInput']);
+    await o.settle();
+    await o.key('ArrowDown');
+    await o.key('Enter');
+    await until(() => o.$$('.pdf-page-item').length === 5, 'pages');
+    same(o.text('#pdfTitle'), 'melange.pdf');
+    await o.key('Enter');
+    await o.key('ArrowDown');
+    await o.key('ArrowRight');
+    await o.key('ArrowUp');
+    same([o.projected().page, o.live('#pdfPageList')], [2, [2]]);
+    for (let i = 0; i < 8; i++) await o.key('ArrowDown');
+    same([o.projected().page, o.$('#btnNext').disabled, o.$('#btnPrev').disabled], [5, true, false], 'dernière page');
+    await until(() => shown(s.el) === 'pdf', 'PDF projeté');
+    // Rappeler l'onglet affiché referme le PDF ; ↓ parcourt alors la liste.
+    o.get("activateTab('pdf')");
+    same([o.visible('#pdfHeader'), o.text('#pdfPageList')], [false, '']);
+    await o.key('Tab');
+    await o.settle();
+    same(o.get('state.activeTab'), 'images');
+    await o.key('ArrowDown');
+    await o.key('Enter');
+    await until(() => o.$('#imagePreview img'), 'image ouverte');
+    await o.key('Enter');
+    await until(() => shown(s.el) === 'image', 'image projetée');
+    same([o.projected().filename, !!o.$('#imagePreview .active')], ['paysage.jpg', true]);
+    // Revenue au PDF, la suite reprend où l'on était.
+    await o.key('Tab', { shiftKey: true });
+    await o.settle();
+    same(o.live('#pdfPageList'), []);
+    const texts = o.$$('.app [data-i18n]').filter(el => /^[a-z]+\.[a-zA-Z.]+$/.test(el.textContent.trim()));
+    ok(!texts.length, 'clé non traduite');
+  });
+}
+
+check('PDF : la page projetée est visible à la réouverture', async o => {
+  setMedia(o, { pdf: ['nombreuses.pdf', 'melange.pdf'] });
+  await o.tab('pdf');
+  await openPdf(o, 'nombreuses.pdf', 120);
+  o.get('projectPdfPage(100)');
+  await openPdf(o, 'melange.pdf', 5);
+  await openPdf(o, 'nombreuses.pdf', 120);
+  await until(() => o.$$('.pdf-page-thumb canvas').length === 120, 'vignettes');
+  await sleep(700);
+  const list = o.$('#pdfPageList').getBoundingClientRect(), item = o.$('.pdf-page-item.active').getBoundingClientRect();
+  ok(item.bottom > list.top + 20 && item.top < list.bottom - 20, `page 100 hors de vue (${Math.round(item.top)}, liste ${Math.round(list.top)} à ${Math.round(list.bottom)})`);
+});
+
 // ─── LANCEMENT ───────────────────────────────────────────────────────────────
 
 (async () => {
