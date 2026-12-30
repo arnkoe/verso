@@ -309,7 +309,7 @@ check('PDF projeté : pages défilées très vite', async o => {
   same([o.projected().page, o.live('#pdfPageList')], [41, [41]]);
   // La page 41 est celle qu'on voit, comparée à un rendu isolé.
   await sleep(600);
-  const reference = await s.get(`renderPdfPage('nombreuses.pdf', 41, () => true).then(c => c.toDataURL())`);
+  const reference = await s.get(`renderPdfPage({ filename: 'nombreuses.pdf', page: 41 }, () => true).then(c => c.toDataURL())`);
   same(s.el.querySelector('canvas').toDataURL() === reference, true, 'page affichée');
   ok(onScreen.length && !onScreen.includes('vide'), `projection vide pendant le défilement : ${onScreen}`);
   ok(onPreview.length && !onPreview.includes('vide'), `aperçu vide pendant le défilement : ${onPreview}`);
@@ -687,6 +687,142 @@ check('fichiers : bouton +', async o => {
   await o.click('#listImages .add-media');
   same(options.filters[0].extensions, ['jpg', 'jpeg', 'png', 'webp']);
 });
+
+
+check('fichiers : PDF remplacé par un plus court', async o => {
+  const { put, drop } = await openDisk(o);
+  await put('culte.pdf', 'melange.pdf');
+  await o.tab('pdf');
+  await openPdf(o, 'culte.pdf', 5);
+  o.get('projectPdfPage(4)');
+  await drop('/une-page.pdf/culte.pdf');
+  await until(() => o.$$('.pdf-page-item').length === 1, 'nouvelle liste');
+  same([o.live('#pdfPageList'), o.$('#btnNext').disabled], [[], false]);
+  await o.key('ArrowDown');
+  same([o.projected().page, o.live('#pdfPageList')], [1, [1]]);
+});
+
+// ─── TEXTES ──────────────────────────────────────────────────────────────────
+
+const lines = (n, text = 'Que ton amour, Seigneur, soit sur nous') => Array.from({ length: n }, (_, i) => `${text} ${i + 1}`).join('\n');
+const song = (verseText, extra = {}) => ({ type: 'song', songbook_code: 'HEC', source_number: 12, title: 'Grand Dieu, nous te bénissons', verse: 1, verseLabels: ['S1', 'R', 'S2', 'S3'], verseText, copyright: 'Paroles : Auteur Fictif', ...extra });
+const bible = (text, extra = {}) => ({ type: 'bible', bibleCode: 'LSG', bibleName: 'Louis Segond 1910', translationLabel: 'Traduction : Louis Segond 1910', book: 'Cantique des Cantiques', chapter: 2, verse: 0, reference: 'Cantique des Cantiques 2:1', text, copyright: null, ...extra });
+const VERSE_TEXT = 'Je suis un narcisse de Saron, un lis des vallées. Comme un lis au milieu des épines, telle est mon amie parmi les jeunes filles. ';
+
+const TEXTS = {
+  '1 mot': song('Amen'),
+  '1 lettre': song('Ô'),
+  ...Object.fromEntries([1, 2, 4, 6, 8, 10, 11, 12, 13, 16, 20].map(n => [`${n} lignes`, song(lines(n))])),
+  '60 lignes': song(lines(60)),
+  'ligne de 300 caractères': song('Seigneur, '.repeat(30)),
+  'mot de 300 lettres': song('Alléluia'.repeat(38)),
+  'HTML et caractères spéciaux': song('<b>Gras</b> & <script>alert(1)</script> "cité" \'x\' &amp; &lt;\n<img src=x onerror=alert(1)>\n✝ ♪ « Œuvre » - ’ … € ½ ² Ñ ß ł\nΑγάπη Любовь שלום محبة 愛 😀'),
+  'accents et jambages': song('ÂÊÎÔÛ ÉÈË Ç\ngjpqy ÇŞ Ąę'),
+  'espaces, tabulation et retours Windows': song('  Retrait\tet tabulation\r\n\r\nDeux blocs'),
+  'sans titre, plan ni crédit': song(lines(4), { title: '', songbook_code: null, source_number: null, verseLabels: [], copyright: '' }),
+  'titre de 200 caractères': song(lines(4), { title: 'Très long titre '.repeat(13) }),
+  'plan de 10 parties': song(lines(6), { verse: 9, verseLabels: ['S1', 'R', 'S2', 'R', 'S3', 'R', 'S4', 'R', 'S5', 'R'] }),
+  'crédit de 500 caractères': song(lines(8), { copyright: 'Texte : Auteur ; musique : Compositeur ; © Éditeur. '.repeat(10) }),
+  'strophe vide': song(''),
+  'verset court': bible('Jésus pleura.'),
+  'verset moyen': bible(VERSE_TEXT),
+  ...Object.fromEntries([3, 5, 8, 20].map(n => [`verset × ${n}`, bible(VERSE_TEXT.repeat(n))])),
+  'verset avec crédit': bible(VERSE_TEXT.repeat(4), { copyright: 'Texte factice - © Éditeur fictif, utilisé avec autorisation. '.repeat(6) }),
+  'verset d’un mot de 400 lettres': bible('Maherschalal'.repeat(34)),
+  'verset HTML': bible('<i>x</i> & "y" <br> ✝ ‘z’', { reference: '<b>Jean</b> 3:16' }),
+  'verset, référence très longue': bible(VERSE_TEXT, { reference: 'Cantique des Cantiques 12:123', translationLabel: 'Traduction : ' + 'Nom de traduction très long '.repeat(6) }),
+};
+
+// Rectangles des lignes de texte, en fraction du slide.
+function textLines(win, slide, node) {
+  const range = win.document.createRange();
+  range.selectNodeContents(node);
+  const s = slide.getBoundingClientRect();
+  const rows = new Map();
+  for (const r of range.getClientRects()) {
+    if (r.width === 0) continue;
+    const key = Math.round((r.top - s.top) / s.height * 1000);
+    const near = [...rows.keys()].find(k => Math.abs(k - key) < 8) ?? key;
+    const row = rows.get(near) || { left: Infinity, right: -Infinity };
+    rows.set(near, { left: Math.min(row.left, (r.left - s.left) / s.width), right: Math.max(row.right, (r.right - s.left) / s.width) });
+  }
+  return [...rows].sort(([a], [b]) => a - b).map(([top, { left, right }]) => ({ top: top / 1000, left, right }));
+}
+
+// Contrôle un slide de texte : rien ne déborde. Renvoie ses mesures.
+function inspectText(win, slide, state, what) {
+  const q = selector => slide.querySelector(selector);
+  const s = slide.getBoundingClientRect();
+  const tolerance = 1.6 * s.height / 900;
+  const inside = (el, parent, name) => {
+    const [a, b] = [el.getBoundingClientRect(), parent];
+    ok(a.left >= b.left - tolerance && a.right <= b.right + tolerance && a.top >= b.top - tolerance && a.bottom <= b.bottom + tolerance,
+      `${what} : ${name} déborde (${[a.left - b.left, a.top - b.top, b.right - a.right, b.bottom - a.bottom].map(v => v.toFixed(1))})`);
+  };
+  const [box, inner] = [q('.verse-text, .bible-text'), q('.verse-inner, .bible-inner')];
+  inside(box, s, 'zone de texte');
+  inside(inner, box.getBoundingClientRect(), 'texte');
+  same(inner.textContent, (state.verseText ?? state.text).replace(/\r\n/g, '\n'), `${what} : texte modifié`);
+  same(inner.children.length, 0, `${what} : HTML interprété`);
+  const rows = textLines(win, slide, inner);
+  // L'espace en fin de ligne dépasse un peu dans la marge, sans se voir.
+  for (const row of rows) ok(row.left >= 0.015 && row.right <= 0.993, `${what} : ligne hors du slide ${JSON.stringify(row)}`);
+  if (state.type === 'song' && state.verseText) {
+    same(rows.length, state.verseText.split('\n').filter(l => l.trim()).length, `${what} : nombre de lignes`);
+  }
+  const ref = q('.reference');
+  inside(ref, s, 'référence');
+  ok(ref.getBoundingClientRect().bottom <= box.getBoundingClientRect().top + tolerance, `${what} : référence sur le texte`);
+  if (q('.reference-plan')) for (const part of slide.querySelectorAll('.plan-part')) inside(part, s, 'plan');
+  const credit = q('.copyright');
+  same(!!credit, !!state.copyright, `${what} : crédit`);
+  if (credit) {
+    inside(credit, s, 'crédit');
+    ok(box.getBoundingClientRect().bottom <= credit.getBoundingClientRect().top + tolerance, `${what} : texte sur le crédit`);
+  }
+  const font = parseFloat(win.getComputedStyle(inner).fontSize);
+  return { font, rows, ref: textLines(win, slide, ref), credit: credit ? textLines(win, slide, credit) : [] };
+}
+
+const near = (a, b, gap) => a.length === b.length && a.every((row, i) => ['top', 'left', 'right'].every(k => Math.abs(row[k] - b[i][k]) < gap));
+
+const SIZES = { '4:3': [1024, 768], '720p': [1280, 720], '16:10': [1920, 1200], '1080p': [1920, 1080], '21:9': [2560, 1080], '4K': [3840, 2160] };
+
+for (const align of ['left', 'center']) for (const valign of ['top', 'center']) for (const font of ['sans', 'serif']) {
+  check(`textes : ${align}, ${valign}, ${font}`, async o => {
+    const s = await openScreen(o);
+    o.get(`for (const [name, value] of Object.entries({ align: '${align}', valign: '${valign}', font: '${font}' }))
+      localStorage.setItem(PROJECTION_LAYOUT['projection_' + name].key, value);
+      applyProjectionLayout()`);
+    o.w.__TAURI__.event.emit('projection-layout-changed');
+    await Promise.all([o, s].map(w => w.w.document.fonts.load(`700 1em ${font === 'serif' ? '"Source Serif 4"' : 'Figtree'}`)));
+    for (const [name, state] of Object.entries(TEXTS)) {
+      o.get(`project(${JSON.stringify(state)})`);
+      await sleep(40);
+      let first = null;
+      for (const [size, [width, height]] of Object.entries(SIZES)) {
+        [s.frame.width, s.frame.height] = [width, height];
+        await until(() => s.w.innerWidth === width && s.w.innerHeight === height, size);
+        s.w.dispatchEvent(new s.w.Event('resize'));
+        const what = `${name}, ${size}`;
+        const slide = s.el.getBoundingClientRect();
+        ok(slide.left >= -1 && slide.top >= -1 && slide.right <= width + 1 && slide.bottom <= height + 1, `${what} : slide hors de l’écran`);
+        ok(Math.abs(slide.width / slide.height - 16 / 9) < 0.01, `${what} : slide déformé`);
+        const seen = inspectText(s.w, s.el, state, what);
+        first ||= seen;
+        ok(near(first.rows, seen.rows, 0.004), `${what} : disposition différente du premier écran`);
+      }
+      const inPreview = inspectText(o.w, preview(o), state, `${name}, aperçu`);
+      for (const part of ['rows', 'ref', 'credit']) ok(near(first[part], inPreview[part], 0.006), `${name} : aperçu infidèle (${part}) ${JSON.stringify([first[part], inPreview[part]]).slice(0, 400)}`);
+      ok(Math.abs(first.font / inPreview.font - 1) < 0.01, `${name} : taille ${first.font} et ${inPreview.font}`);
+      if (valign === 'center' && first.rows.length && first.rows.length < 6 && !/sans titre/.test(name)) {
+        const rect = s.$('.verse-inner, .bible-inner').getBoundingClientRect(), slide = s.el.getBoundingClientRect();
+        const middle = ((rect.top + rect.bottom) / 2 - slide.top) / slide.height;
+        ok(Math.abs(middle - 0.5) < 0.01, `${name} : centré à ${middle.toFixed(3)}`);
+      }
+    }
+  });
+}
 
 // ─── LANCEMENT ───────────────────────────────────────────────────────────────
 

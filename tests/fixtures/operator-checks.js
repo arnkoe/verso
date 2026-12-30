@@ -670,7 +670,7 @@ check('images : sélection, projection, reprise', async o => {
   await o.click('#imageList .content-item');
   same([o.text('#imageTitle'), !!o.$('#imagePreview .active')], ['a <b>.png', false]);
   await o.click('#imagePreview .list-item');
-  same(o.projected(), { type: 'image', filename: 'a <b>.png' });
+  same(o.projected(), { type: 'image', filename: 'a <b>.png', rev: o.get('state.image.rev') });
   await o.click('#imageList .content-item:nth-child(2)');
   same(!!o.$('#imagePreview .active'), false, 'sélectionné, pas projeté');
   await o.click('#imageList .content-item:nth-child(1)');
@@ -723,7 +723,7 @@ check('PDF : sélection, projection, page suivante', async o => {
   await o.click('#pdfList .content-item', 600);
   same([o.text('#pdfTitle'), o.$$('#pdfPageList .pdf-page-item').length, o.live('#pdfPageList')], ['a.pdf', 3, []]);
   await o.key('Enter');
-  same([o.projected(), o.live('#pdfPageList')], [{ type: 'pdf', filename: 'a.pdf', page: 1 }, [1]]);
+  same([o.projected(), o.live('#pdfPageList')], [{ type: 'pdf', filename: 'a.pdf', page: 1, rev: o.get('state.pdf.rev') }, [1]]);
   await o.click('#btnNext');
   await o.click('#btnNext');
   same([o.projected().page, o.$('#btnNext').disabled], [3, true]);

@@ -120,8 +120,8 @@
     get_projection_state: () => projection,
     // Émis vers toutes les fenêtres, y compris celle qui l'a envoyé.
     set_projection_state({ payload }) {
-      projection = sortKeys(payload);
-      setTimeout(() => emit('projection-update', structuredClone(projection)));
+      const sent = projection = sortKeys(payload);
+      setTimeout(() => emit('projection-update', structuredClone(sent)));
       return null;
     },
     get_settings: () => settings,
