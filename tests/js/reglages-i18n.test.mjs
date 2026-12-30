@@ -32,7 +32,7 @@ test('aucune clé en double dans une langue', () => {
 const TYPE_KEYS = ['title', 'pick', 'formats', 'fromFile', 'codeHelp', 'codeExample', 'bothTaken', 'codeTaken', 'nameTaken', 'addedOne', 'replacedOne'];
 const built = new Set([
   ...['openlyrics', 'zefania'].flatMap(p => TYPE_KEYS.map(k => `${p}.${k}`)),
-  ...['settings.imported', 'settings.partialAdded', 'settings.partialRefused', 'settings.exported', 'openlyrics.imported', 'openlyrics.ignored'].map(k => k + 'One'),
+  ...['settings.imported', 'settings.partialAdded', 'settings.partialRefused', 'settings.exported', 'openlyrics.imported', 'openlyrics.ignored', 'pdf.pages'].map(k => k + 'One'),
   ...['title', 'text'].flatMap(k => ['Songbook', 'Bible'].map(s => `replace.${k}${s}`)),
   'sync.ok', 'sync.error',
   ...['shift', 'enter', 'esc', 'tab', 'ctrl'].map(k => 'key.' + k),
