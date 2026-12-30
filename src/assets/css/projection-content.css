@@ -1,4 +1,4 @@
-/* ─── CONTENU DE PROJECTION (partagé entre projection.php, watch, operator) ── */
+/* ─── CONTENU DE PROJECTION (partagé entre la projection et l'aperçu) ── */
 /* Ne définit que les styles du contenu lui-même, pas le layout du conteneur.   */
 
 /* Polices du slide, livrées avec Verso pour un rendu identique sous macOS et
@@ -67,6 +67,8 @@
 
 /* Bloc texte : occupe tout l'espace entre la référence et le crédit. Aligné à
    gauche et en haut par défaut (voir « Disposition » plus bas).
+   Sans `overflow: hidden` : avec cet interligne, le bas des lettres (g, p, ç) et l'anneau
+   de Å sortent de leur ligne, et seraient rognés quand le texte remplit l'écran.
    Taille de base 6.48cqh = 70px sur un écran 1080p (proportionnelle à la hauteur). */
 .content-text .verse-text,
 .content-text .bible-text {
@@ -92,7 +94,6 @@
    (scheduleFit) qui réduit la taille de police via --song-font-size. */
 .content-text .verse-text {
   font-size: var(--song-font-size, 8cqh);
-  overflow: hidden;
 }
 /* Texte du chant : aucun retour à la ligne automatique. Les sauts de ligne
    manuels (source) sont préservés. Hérite la taille de .verse-text (donc de
@@ -106,7 +107,6 @@
    hauteur du slide. Le wrap absorbe tout débordement horizontal. */
 .content-text .bible-text {
   font-size: var(--bible-font-size, 8cqh);
-  overflow: hidden;
 }
 .content-text .bible-inner {
   white-space: pre-wrap;
@@ -222,8 +222,7 @@
   flex-basis: max(0px, var(--slide-center-bias, 0px));
 }
 
-#screen.media-mode,
-#text-content.media-mode {
+#screen.media-mode {
   padding: 0;
   align-items: center;
   justify-content: center;

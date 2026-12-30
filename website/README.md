@@ -150,7 +150,8 @@ Fields (multipart/form-data): `kind` (`bug`, `idea` or `question`), `message` (r
 `attachments[]` (up to 5 files, 10 MB each and 20 MB in all) and `website`, a
 honeypot that must stay empty. Attachments must have one of the extensions
 `png`, `jpg`, `jpeg`, `webp`, `pdf`, `zip`, `txt`, `log`, `xml`, `json`,
-`vsongs`, `vbible`, and content that matches it (checked with `finfo`); the list
+`vsongs`, `vbible`, and content that matches it (checked with `finfo` for images,
+PDF and ZIP; the others only have to be text, not binary); the list
 is `ATTACHMENT_TYPES` in `feedback.php` and `_FEEDBACK_EXTS` in
 `src/assets/js/about.js`. The app shrinks large screenshots to a 1920 px
 JPEG. The e-mail keeps each file's original name. The reply is

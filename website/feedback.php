@@ -25,6 +25,9 @@ const MAX_TOTAL_BYTES  = 20 * 1024 * 1024;
 const MAX_PER_IP_HOUR  = 5;
 const MAX_PER_DAY      = 100;
 
+// A PHP notice printed before the JSON would make a sent message look failed.
+ini_set('display_errors', '0');
+
 header('Content-Type: application/json; charset=utf-8');
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: POST, OPTIONS');
@@ -72,9 +75,10 @@ function withinLimit(string $key, int $max, int $window): bool {
     return $allowed;
 }
 
-// Accepted extensions: the content types the file may be detected as, and the
-// type announced in the e-mail. Same list as _FEEDBACK_EXTS in about.js.
-const TEXT_TYPES = ['text/plain', 'text/xml', 'text/html', 'application/xml', 'application/json'];
+// Accepted extensions: the content types the file may be detected as (null: any
+// text), and the type announced in the e-mail. Same list as _FEEDBACK_EXTS in
+// about.js. Text is only checked not to be binary: a log with commas is detected
+// as CSV, a pasted e-mail as message/rfc822, and so on.
 const ATTACHMENT_TYPES = [
     'png'    => [['image/png'], 'image/png'],
     'jpg'    => [['image/jpeg'], 'image/jpeg'],
@@ -82,13 +86,19 @@ const ATTACHMENT_TYPES = [
     'webp'   => [['image/webp'], 'image/webp'],
     'pdf'    => [['application/pdf'], 'application/pdf'],
     'zip'    => [['application/zip', 'application/x-zip-compressed'], 'application/zip'],
-    'txt'    => [TEXT_TYPES, 'text/plain'],
-    'log'    => [TEXT_TYPES, 'text/plain'],
-    'xml'    => [TEXT_TYPES, 'application/xml'],
-    'json'   => [TEXT_TYPES, 'application/json'],
-    'vsongs' => [TEXT_TYPES, 'application/json'],
-    'vbible' => [TEXT_TYPES, 'application/json'],
+    'txt'    => [null, 'text/plain'],
+    'log'    => [null, 'text/plain'],
+    'xml'    => [null, 'application/xml'],
+    'json'   => [null, 'application/json'],
+    'vsongs' => [null, 'application/json'],
+    'vbible' => [null, 'application/json'],
 ];
+
+// No NUL byte, except in UTF-16 text, which starts with a byte order mark.
+function isText(string $path): bool {
+    $data = (string) file_get_contents($path);
+    return !str_contains($data, "\0") || in_array(substr($data, 0, 2), ["\xFF\xFE", "\xFE\xFF"], true);
+}
 
 // Uploaded files as a flat list, whether PHP received one or several.
 function uploadedFiles(string $field): array {
@@ -145,8 +155,12 @@ foreach ($uploads as $i => $upload) {
     $total += $upload['size'];
     if ($total > MAX_TOTAL_BYTES) reply(413, 'too_large');
     $ext = strtolower(pathinfo((string) $upload['name'], PATHINFO_EXTENSION));
-    $mime = (string) $finfo->file($upload['tmp_name']);
-    if (!isset(ATTACHMENT_TYPES[$ext]) || !in_array($mime, ATTACHMENT_TYPES[$ext][0], true)) reply(415, 'type');
+    if (!isset(ATTACHMENT_TYPES[$ext])) reply(415, 'type');
+    $types = ATTACHMENT_TYPES[$ext][0];
+    $valid = $types === null
+        ? isText($upload['tmp_name'])
+        : in_array($finfo->file($upload['tmp_name']), $types, true);
+    if (!$valid) reply(415, 'type');
     $attachments[] = [
         'mime' => ATTACHMENT_TYPES[$ext][1],
         'name' => safeName((string) $upload['name'], $ext, $i),
@@ -157,7 +171,8 @@ foreach ($uploads as $i => $upload) {
 }
 
 $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
-if (!withinLimit('day', MAX_PER_DAY, 86400) || !withinLimit('ip:' . $ip, MAX_PER_IP_HOUR, 3600)) {
+// The address first: once blocked, it must not use up the daily limit of everyone.
+if (!withinLimit('ip:' . $ip, MAX_PER_IP_HOUR, 3600) || !withinLimit('day', MAX_PER_DAY, 86400)) {
     reply(429, 'rate');
 }
 

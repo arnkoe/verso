@@ -99,10 +99,8 @@
       return list.map(s => ({
         id: s.id,
         title: s.title,
-        author: s.author || null,
         songbook_code: s.songbook_code,
         source_number: s.source_number ?? null,
-        verse_count: s.verses.length,
         incipits: s.verses.map(v => (v.text.split('\n')[0] || '').trim()).filter(Boolean),
       }));
     },
@@ -122,27 +120,14 @@
     },
     async bible_books({ bibleCode }) {
       const b = (await bibles())[bibleCode];
-      return {
-        bible_code: bibleCode,
-        books: b.books.map(x => x.name),
-        chapter_counts: b.books.map(x => x.chapters.length),
-      };
+      return { bible_code: bibleCode, books: b.books.map(x => x.name), chapter_counts: b.books.map(x => x.chapters.length) };
     },
-    // The operator resolves references itself and asks for "<Book> <chapter>".
-    async bible_search({ q, bibleCode }) {
+    async bible_chapter({ bibleCode, book, chapter }) {
       const b = (await bibles())[bibleCode];
-      const m = /^(.*\S)\s+(\d+)$/.exec(q.trim());
-      const book = m && b.books.find(x => x.name === m[1]);
-      const chapter = book && book.chapters[Number(m[2]) - 1];
-      if (!chapter) return { books: [], bible_code: bibleCode };
-      return {
-        verses: chapter.map((text, i) => ({ book: book.name, chapter: Number(m[2]), verse: i + 1, text })),
-        bible_code: bibleCode,
-        bible_copyright: b.bible_copyright || undefined,
-      };
+      const verses = b.books.find(x => x.name === book)?.chapters[chapter - 1];
+      if (!verses) throw 'Reference not found';
+      return { verses, copyright: b.bible_copyright || null };
     },
-    async list_pdfs() { return (cfg.pdfs || []).map(p => ({ filename: p.filename })); },
-    async list_images() { return []; },
     // Settings: the songbooks and Bibles included with Verso and the user's songbook, as the manager lists them.
     async list_content({ kind }) {
       const byLabel = (a, b) => a.label.localeCompare(b.label);
@@ -159,7 +144,7 @@
           .map(b => ({ filename: `bible-${b.bible_code.toLowerCase()}.json`, label: b.bible_name || b.bible_code, official: true, visible: true, installed_at: INSTALLED_AT[b.bible_code] }))
           .sort(byLabel);
       }
-      return [];
+      return kind === 'pdf' ? (cfg.pdfs || []).map(p => ({ filename: p.filename, label: p.filename })) : [];
     },
     async media_path({ kind, filename }) {
       const pdf = (cfg.pdfs || []).find(p => p.filename === filename);

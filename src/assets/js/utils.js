@@ -64,3 +64,8 @@ function findSavedMonitor(monitors, saved) {
   }
   return monitors.find(sameGeometry) || null;
 }
+
+/** Nom de fichier d'un chemin macOS ou Windows. */
+function fileName(path) {
+  return path.split(/[\\/]/).pop();
+}

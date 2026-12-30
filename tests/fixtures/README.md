@@ -1,30 +1,14 @@
 # Fixtures UI
 
-Ces pages statiques réutilisent directement les feuilles de style de
-l’application avec des données déterministes. Elles permettent de contrôler
-les alignements sans dépendre des API Tauri ni des fichiers locaux de
-l’opérateur.
+Ces pages chargent les vraies fenêtres de l'application avec une API Tauri
+simulée et des données fixes. Elles permettent de contrôler l'affichage et les
+interactions sans lancer Tauri ni toucher aux fichiers de l'opérateur.
 
 Depuis la racine du dépôt :
 
 ```sh
 python3 -m http.server 4173
 ```
-
-Puis ouvrir :
-
-- `http://127.0.0.1:4173/tests/fixtures/operator-bible.html`
-- `http://127.0.0.1:4173/tests/fixtures/operator-pdf.html`
-
-La fixture Bible expose des attributs `data-testid` sur les principaux axes à
-comparer : onglet et ligne actifs de la sidebar, kicker, traduction active et
-verset actif. Elle doit être vérifiée au-dessus et en dessous du breakpoint de
-900 px.
-
-La fixture PDF montre l’onglet PDF avec le bouton d’ajout (`data-testid="add-media"`)
-à droite du champ de recherche : il doit être carré, de la hauteur du champ
-(`--segmented-track-h`), et aligné sur lui. Le sélecteur de fichiers et le
-glisser-déposer ne sont pas testables ici (API Tauri absentes).
 
 La fixture Réglages charge la vraie fenêtre opérateur (`src/operator.html`) avec
 une API Tauri simulée (`operator-song-stub.js`, complétée par `settings-stub.js` :
@@ -70,6 +54,22 @@ pris.
 `__fixtureFail.import = 'nom'` ne refuse que les fichiers dont le chemin contient
 `nom` (bilan partiel de plusieurs PDF ou images, choisis avec `__fixturePick`).
 
+Le formulaire de signalement n'envoie rien : `window.__fixtureFeedback.sent` garde les
+envois (`FormData`), et `window.__fixtureFeedback.reply` (une fonction qui renvoie une
+`Response`, ou lève une erreur) remplace la réponse « ok ». `&platform=Win32` affiche
+les libellés de Windows, ici comme dans la fixture Utilitaire.
+
+Contrôles automatiques des Réglages, des modales, du signalement, des mises à jour, des
+raccourcis et de l'affichage (environ une minute et demie) :
+
+- `http://127.0.0.1:4173/tests/fixtures/settings-checks.html`
+  (`?only=supprimer` ne garde que les cas dont le nom contient ce texte)
+
+Chaque cas recharge la fixture dans un cadre ; les échecs sont listés en haut de la
+page. Les cas sont dans `settings-checks.js` (Réglages), `settings-checks-content.js`
+(contenus) et `settings-checks-modals.js` (le reste). `npm test` contrôle à part les
+traductions et `website/feedback.php` (si PHP est installé).
+
 La fixture Utilitaire charge la page de la fenêtre Raccourcis
 (`src/utility.html`) :
 
@@ -97,3 +97,31 @@ l'alignement de cette ligne sur la grille des chapitres, la recherche limitée a
 recueil ou au livre ouvert, la croix d'effacement et les boutons Précédent et
 Suivant. « Projeter » y simule l'ouverture de la fenêtre de projection : la croix
 apparaît alors au survol de l'aperçu.
+
+La page de contrôles automatiques charge la fixture Parcours une fois par cas, la
+pilote au clavier et à la souris (recherche, références, éditeur, projection, réponses
+en retard, tailles de fenêtre), puis liste les réussites et les échecs :
+
+- `http://127.0.0.1:4173/tests/fixtures/operator-checks.html`
+  (ajouter `?only=éditeur` pour n'exécuter que les cas dont le nom contient ce texte)
+
+L'API simulée répond comme le Rust, erreurs comprises. `window.__fixtureDelay`
+(commande → millisecondes, ou fonction des arguments) retarde une réponse,
+`window.__fixtureThrow` (commande → message) la fait échouer, `window.__fixtureErrors`
+liste les erreurs JavaScript, et `?projection=<JSON>` simule l'état projeté laissé par
+la session précédente.
+
+La fixture Projection charge la vraie page de projection (`src/projection.html`) ;
+`?projection=<JSON>` donne l'état projeté :
+
+- `http://127.0.0.1:4173/tests/fixtures/projection.html`
+
+Une seconde page de contrôles ouvre ensemble la fenêtre opérateur et la page de
+projection, reliées comme par le Rust (textes sur six tailles d'écran, aperçu, PDF,
+images, transitions, fichiers remplacés, choix de l'écran, mémoire) :
+
+- `http://127.0.0.1:4173/tests/fixtures/projection-checks.html` (même `?only=`)
+
+Les PDF et images de
+`media/` sont recréés par `media/generer.sh` (Ghostscript et ImageMagick 7) ;
+`media-sw.js` simule un fichier remplacé sur le disque sans changer d'adresse.

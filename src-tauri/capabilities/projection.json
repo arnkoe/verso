@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "projection",
+  "description": "Permissions de la fenêtre de projection",
+  "windows": ["projection"],
+  "permissions": ["core:default", "core:window:allow-close"]
+}

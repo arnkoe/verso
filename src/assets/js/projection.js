@@ -55,8 +55,9 @@ window.addEventListener('keydown', e => {
   }
 });
 
-// Event Tauri émis par l'opérateur (remplace BroadcastChannel).
-tauriEvent.listen('projection-update', e => applyState(e.payload));
+// Émis à chaque changement de l'état projeté.
+let updated = false;
+tauriEvent.listen('projection-update', e => { updated = true; applyState(e.payload); });
 
 // Disposition et police du texte : copie locale à l'ouverture, puis à chaque changement
 // fait dans les Réglages.
@@ -66,10 +67,11 @@ tauriEvent.listen('projection-layout-changed', applyProjectionLayout);
 // Thème de projection changé dans les Réglages, projection ouverte.
 tauriEvent.listen('theme-changed', e => setTheme(e.payload.name, e.payload.theme));
 
-// État initial : reprend le dernier état persisté.
+// État initial : reprend le dernier état persisté, sauf si un plus récent est arrivé
+// pendant sa lecture.
 (async function _init() {
   try {
     const s = await apiGetProjectionState();
-    if (s) applyState(s);
+    if (s && !updated) applyState(s);
   } catch (_) {}
 })();

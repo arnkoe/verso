@@ -13,8 +13,9 @@ Le JSON produit suit le schéma attendu par Verso (cf. examples/bible-abc.vbible
       ]
     }
 
-Les versets OSIS sont délimités par des jalons `<verse sID=… />` / `<verse eID=… />`.
-Le texte de chaque verset est reconstruit dans l'ordre du document ; les `<note>`
+Les versets OSIS sont délimités par des jalons `<verse sID=… />` / `<verse eID=… />`,
+ou contenus dans `<verse osisID=…>…</verse>`. Un chapitre ou un verset absent de la
+source laisse un vide : les suivants gardent leur numéro. Le texte de chaque verset est reconstruit dans l'ordre du document ; les `<note>`
 (notes de bas de page) et les `<title>` (titres de section/chapitre) sont ignorés,
 seul le texte biblique est conservé.
 
@@ -29,6 +30,7 @@ import json
 import re
 import sys
 import xml.etree.ElementTree as ET
+from xml.parsers.expat import ExpatError
 
 # OSIS book id -> nom français utilisé par Verso (aligné sur bible-drb.json,
 # pour que « Jean 3.16 » désigne le même livre quelle que soit la traduction).
@@ -78,6 +80,13 @@ def walk(elem, on_start, on_end, on_text):
             on_start(sid)
         if eid is not None:
             on_end(eid)
+        if sid is None and eid is None and elem.get("osisID"):
+            on_start(elem.get("osisID"))
+            if elem.text:
+                on_text(elem.text)
+            for child in elem:
+                walk(child, on_start, on_end, on_text)
+            on_end(elem.get("osisID"))
         if elem.tail:
             on_text(elem.tail)
         return
@@ -130,8 +139,9 @@ def sanitize(data):
         try:
             parser.Parse(data, True)
             return data
-        except expat.ExpatError:
-            if not stack:
+        except expat.ExpatError as error:
+            mismatch = expat.errors.codes[expat.errors.XML_ERROR_TAG_MISMATCH]
+            if error.code != mismatch or not stack:
                 raise
             bad = local(stack[-1])
             pattern = re.compile(
@@ -146,14 +156,30 @@ def sanitize(data):
     return data
 
 
-def parse_verse_ref(osis_id):
-    """'Gen.1.2' -> ('Gen', 1, 2). Gère les suffixes éventuels (Gen.1.2!a)."""
-    core = osis_id.split("!", 1)[0]
-    parts = core.split(".")
-    book = parts[0]
-    chap = int(parts[1])
-    vers = int(parts[2])
-    return book, chap, vers
+# Plus grand numéro de chapitre ou de verset accepté, comme à l'import Zefania :
+# un numéro aberrant ne doit pas créer des millions de cases vides.
+MAX_NUMBER = 1000
+
+
+def parse_verse_refs(osis_id):
+    """Versets désignés par un identifiant OSIS, premier et dernier compris.
+
+    'Gen.1.2' -> [('Gen', 1, 2)]. Gère les suffixes (`Gen.1.2!a`), le préfixe de
+    version (`Bible.LSG:Gen.1.2`), les listes (`Gen.1.1 Gen.1.2`) et les plages
+    (`Gen.1.1-Gen.1.3`).
+    """
+    refs = []
+    for part in re.split(r"[\s-]+", osis_id.strip()):
+        fields = part.rsplit(":", 1)[-1].split("!", 1)[0].split(".")
+        try:
+            book, chap, vers = fields[0], int(fields[1]), int(fields[2])
+        except (IndexError, ValueError):
+            continue
+        if 0 < chap <= MAX_NUMBER and 0 < vers <= MAX_NUMBER:
+            refs.append((book, chap, vers))
+    if not refs:
+        raise ValueError(f"référence de verset illisible : « {osis_id} »")
+    return refs
 
 
 def convert(xml_path):
@@ -161,16 +187,19 @@ def convert(xml_path):
         data = sanitize(f.read())
     root = ET.fromstring(data)
 
-    # Accumulateur : {(book, chap, verse): [fragments]} + ordre d'apparition.
+    # {(livre, chapitre, verset): [fragments]}, dans l'ordre d'apparition. Le
+    # texte d'une plage va au premier verset ; le dernier existe, vide.
     verses = {}
-    order = []
     current = {"id": None}
 
     def on_start(sid):
-        current["id"] = sid
-        if sid not in verses:
-            verses[sid] = []
-            order.append(sid)
+        refs = parse_verse_refs(sid)
+        for ref in refs:
+            verses.setdefault(ref, [])
+        current["id"] = refs[0]
+        if verses[refs[0]]:
+            # Suite d'un verset en plusieurs morceaux (`!a`, `!b`).
+            verses[refs[0]].append(" ")
 
     def on_end(_eid):
         current["id"] = None
@@ -185,26 +214,22 @@ def convert(xml_path):
             walk(book_div, on_start, on_end, on_text)
 
     # Reconstruit la structure livres -> chapitres -> versets.
-    books = {}  # osis book id -> {chap -> {verse -> texte}}
-    book_order = []
-    for vid in order:
-        book, chap, vnum = parse_verse_ref(vid)
-        if book not in books:
-            books[book] = {}
-            book_order.append(book)
-        books[book].setdefault(chap, {})[vnum] = normalize("".join(verses[vid]))
+    books = {}  # osis book id -> {chap -> {verse -> texte}}, ordre de la source
+    for (book, chap, vnum), parts in verses.items():
+        books.setdefault(book, {}).setdefault(chap, {})[vnum] = normalize("".join(parts))
 
     out_books = []
     unknown = []
-    for book in book_order:
+    for book, chaps in books.items():
         name = OSIS_TO_FR.get(book)
         if name is None:
             unknown.append(book)
             name = book
+        # Position = numéro : ce qui manque reste vide, sans rien décaler.
         chapters = []
-        for chap in sorted(books[book]):
-            vmap = books[book][chap]
-            chapters.append([vmap[v] for v in sorted(vmap)])
+        for chap in range(1, max(chaps) + 1):
+            vmap = chaps.get(chap, {})
+            chapters.append([vmap.get(v, "") for v in range(1, max(vmap, default=0) + 1)])
         out_books.append({"name": name, "chapters": chapters})
 
     if unknown:
@@ -223,7 +248,12 @@ def main():
                     help="mention de licence / copyright (optionnel)")
     args = ap.parse_args()
 
-    books = convert(args.input)
+    try:
+        books = convert(args.input)
+    except (OSError, ValueError, ET.ParseError, ExpatError) as error:
+        sys.exit(f"Erreur : {args.input} : {error}")
+    if not books:
+        sys.exit(f"Erreur : {args.input} : aucun verset OSIS trouvé, rien n'est écrit.")
 
     bible = {"bible_code": args.code, "bible_name": args.name}
     if args.copyright:
