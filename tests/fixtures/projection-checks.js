@@ -7,9 +7,17 @@ CASES.length = 0;
 
 const MEDIA_URL = new URL('media/', location.href).href;
 
+// pdf.js dessine au rythme de l'affichage, qui tombe à une image par seconde quand la page
+// est masquée : les cas qui portent sur des fichiers n'en dépendent pas.
+function freeFrames(w) {
+  w.requestAnimationFrame = fn => w.setTimeout(() => fn(w.performance.now()), 4);
+}
+
 // Fichiers présents dans les dossiers pdf/ et images/, modifiables ensuite.
 function setMedia(o, { pdf = [], images = [] }) {
   const folder = { pdf: [...pdf], images: [...images] };
+  freeFrames(o.w);
+  o.freeFrames = true;
   const byName = (a, b) => (a.toLowerCase() < b.toLowerCase() ? -1 : 1);
   o.handlers.list_content = ({ kind }) => [...(folder[kind] || [])].sort(byName).map(filename => ({ filename, label: filename }));
   o.handlers.media_path = ({ kind, filename }) => {
@@ -34,6 +42,7 @@ async function openScreen(o, size = [1920, 1080]) {
     if (i > 300) throw new Error('projection non chargée');
     await sleep(10);
   }
+  if (o.freeFrames) freeFrames(w);
   for (const name of ['projection-update', 'projection-layout-changed', 'theme-changed']) {
     o.w.__TAURI__.event.listen(name, e => { if (frame.isConnected) w.__TAURI__.event.emit(name, structuredClone(e.payload)); });
   }
@@ -75,10 +84,9 @@ function shown(el) {
   return el.textContent.trim().replace(/\s+/g, ' ') || 'vide';
 }
 
-// Attend que `test` soit vrai (rendus de PDF et décodages d'images), une minute au plus : pdf.js avance au rythme de l'affichage, très lent
-// si le volet du navigateur est masqué.
+// Attend que `test` soit vrai (rendus de PDF et décodages d'images), 15 s au plus.
 async function until(test, what) {
-  for (const start = performance.now(); performance.now() - start < 60000;) {
+  for (const start = performance.now(); performance.now() - start < 15000;) {
     if (test()) return;
     await sleep(10);
   }
@@ -1122,9 +1130,15 @@ check('PDF : la page projetée est visible à la réouverture', async o => {
   await openPdf(o, 'melange.pdf', 5);
   await openPdf(o, 'nombreuses.pdf', 120);
   await until(() => o.$$('.pdf-page-thumb canvas').length === 120, 'vignettes');
-  await sleep(700);
-  const list = o.$('#pdfPageList').getBoundingClientRect(), item = o.$('.pdf-page-item.active').getBoundingClientRect();
-  ok(item.bottom > list.top + 20 && item.top < list.bottom - 20, `page 100 hors de vue (${Math.round(item.top)}, liste ${Math.round(list.top)} à ${Math.round(list.bottom)})`);
+  // Le défilement est animé : il finit après les vignettes.
+  const list = o.$('#pdfPageList').getBoundingClientRect();
+  const visible = () => {
+    const item = o.$('.pdf-page-item.active').getBoundingClientRect();
+    return item.bottom > list.top + 20 && item.top < list.bottom - 20;
+  };
+  await until(visible, 'page 100 dans la liste');
+  await sleep(300);
+  ok(visible(), 'page 100 sortie de la liste');
 });
 
 // ─── LANCEMENT ───────────────────────────────────────────────────────────────

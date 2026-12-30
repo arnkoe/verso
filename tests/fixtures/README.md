@@ -106,6 +106,6 @@ images, transitions, fichiers remplacés, choix de l'écran, mémoire) :
 
 - `http://127.0.0.1:4173/tests/fixtures/projection-checks.html` (même `?only=`)
 
-Garder la page visible : pdf.js avance au rythme de l'affichage. Les PDF et images de
+Les PDF et images de
 `media/` sont recréés par `media/generer.sh` (Ghostscript et ImageMagick 7) ;
 `media-sw.js` simule un fichier remplacé sur le disque sans changer d'adresse.
