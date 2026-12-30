@@ -67,9 +67,6 @@ function _applyRenamedCode(kind, { from, to }) {
   if (kind === 'songbooks') {
     if (state.openSongbook === from) state.openSongbook = to;
     if (state.song && (state.song.songbook_code || '') === from) state.song.songbook_code = to;
-    // Publiée comme une modification de chant (sans effet sur un poste non
-    // synchronisé) : sinon la récupération suivante l'annulerait.
-    _scheduleSyncPush();
   } else if (kind === 'bibles') {
     if (state.bible?.bibleCode === from) state.bible.bibleCode = to;
     if (state.bibleCode === from) state.bibleCode = to;

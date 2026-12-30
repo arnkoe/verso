@@ -470,7 +470,8 @@ check('supprimer : succès, focus dans la modale', async p => {
   ok(p.$('settingsModal').contains(p.d.activeElement), 'focus dans la modale, pas sur ' + p.focused());
 });
 
-check('synchro : supprimer ou remplacer un recueil le publie, pas une Bible', async p => {
+// Renommer et supprimer ne concernent que les recueils personnels, jamais publiés.
+check('synchro : remplacer un recueil le publie, pas le renommer ni le supprimer', async p => {
   p.ev('_syncEnabled = true');
   p.handlers.sync_push = () => ({ changed: true });
   const remove = async (kind, name) => {
@@ -480,9 +481,6 @@ check('synchro : supprimer ou remplacer un recueil le publie, pas une Bible', as
     p.click(ask.confirm);
     await until(() => !p.row(name));
   };
-  await remove('bibles', 'Martin');
-  await sleep(3200);
-  equal(p.calls('sync_push').length, 0, 'Bible supprimée');
   await openAdd(p, 'songbooks');
   await p.pick('/a/mr.vsongs');
   p.click(p.$('importBtn'));
@@ -491,9 +489,10 @@ check('synchro : supprimer ou remplacer un recueil le publie, pas une Bible', as
   await until(() => status(p));
   await sleep(3200);
   equal(p.calls('sync_push').length, 1, 'recueil remplacé');
+  p.ev("applyContentChange('songbooks', { from: 'MR', to: 'NC' })");
   await remove('songbooks', 'MR');
   await sleep(3200);
-  equal(p.calls('sync_push').length, 2, 'recueil supprimé');
+  equal(p.calls('sync_push').length, 1, 'recueil renommé ou supprimé');
 });
 
 check('supprimer : double clic et Entrée répétée, un seul appel', { query: 'lang=fr&many' }, async p => {

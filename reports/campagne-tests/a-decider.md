@@ -1,12 +1,13 @@
 # Points à décider après la campagne de tests
 
-30 décembre 2026. Tous les points « À décider » des six rapports de ce dossier, regroupés et classés. Aucun n'a été tranché : l'app garde le comportement décrit. La colonne « Source » renvoie au rapport et au numéro du point. Cocher ou supprimer une ligne une fois traitée.
+30 décembre 2026. Tous les points « À décider » des six rapports de ce dossier, regroupés et classés. Tant qu'un point n'est pas tranché, l'app garde le comportement décrit. La colonne « Source » renvoie au rapport et au numéro du point. Une ligne est supprimée une fois traitée.
+
+Déjà tranché : un poste synchronisé ne publie que les recueils fournis avec Verso (socle 3, app-reelle 1).
 
 ## Avant la prochaine version
 
 | | Point | Aujourd'hui | Avis | Source |
 |---|---|---|---|---|
-| ☐ | **Recueils personnels d'un poste synchronisé** | Ils ne sont plus effacés au lancement, mais partent dans le dépôt public avec la publication suivante | Limiter la synchro à HEC et REF | socle 3, app-reelle 1 |
 | ☐ | **Limites PHP du serveur en ligne** | Non vérifiées : les gros envois de signalement échouent si elles sont trop basses | Contrôler dans cPanel : `upload_max_filesize` ≥ 10 Mo, `post_max_size` ≥ 21 Mo | reglages D5 |
 
 ## Risque de perdre du travail
