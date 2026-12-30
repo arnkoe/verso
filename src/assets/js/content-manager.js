@@ -217,6 +217,8 @@ async function _deleteContent(filename) {
     await apiDeleteContent(kind, filename);
     await refreshContentList();
     applyContentChange(kind);
+    // Publiée sur un poste synchronisé : sinon la récupération suivante ramènerait le recueil.
+    if (kind === 'songbooks') _scheduleSyncPush();
     _setContentStatus('', '', kind);
     _restoreModalFocus(document.getElementById('settingsModal'), document.getElementById('contentAddBtn'));
   } catch (err) {

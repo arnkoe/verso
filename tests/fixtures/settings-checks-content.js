@@ -470,6 +470,32 @@ check('supprimer : succès, focus dans la modale', async p => {
   ok(p.$('settingsModal').contains(p.d.activeElement), 'focus dans la modale, pas sur ' + p.focused());
 });
 
+check('synchro : supprimer ou remplacer un recueil le publie, pas une Bible', async p => {
+  p.ev('_syncEnabled = true');
+  p.handlers.sync_push = () => ({ changed: true });
+  const remove = async (kind, name) => {
+    await p.section(kind);
+    const ask = askDelete(p, name);
+    p.type(ask.input, 'SUPPRIMER');
+    p.click(ask.confirm);
+    await until(() => !p.row(name));
+  };
+  await remove('bibles', 'Martin');
+  await sleep(3200);
+  equal(p.calls('sync_push').length, 0, 'Bible supprimée');
+  await openAdd(p, 'songbooks');
+  await p.pick('/a/mr.vsongs');
+  p.click(p.$('importBtn'));
+  await until(() => !p.$('replaceModal').hidden);
+  p.click(p.action('confirmReplace'));
+  await until(() => status(p));
+  await sleep(3200);
+  equal(p.calls('sync_push').length, 1, 'recueil remplacé');
+  await remove('songbooks', 'MR');
+  await sleep(3200);
+  equal(p.calls('sync_push').length, 2, 'recueil supprimé');
+});
+
 check('supprimer : double clic et Entrée répétée, un seul appel', { query: 'lang=fr&many' }, async p => {
   await p.section('pdf');
   const remove = p.handlers.delete_content;

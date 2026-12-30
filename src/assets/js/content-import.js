@@ -200,6 +200,8 @@ async function _runContentImport(replace) {
   closeContentImport();
   await refreshContentList();
   applyContentChange(kind);
+  // Comme une modification de chant : sinon la récupération suivante l'annulerait.
+  if (replace && kind === 'songbooks') _scheduleSyncPush();
   _setContentStatus(msg, 'ok', kind);
 }
 
