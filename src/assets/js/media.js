@@ -248,9 +248,14 @@ async function importMedia(paths) {
   const input = document.getElementById(TABS[first.kind].input);
   if (!mediaMatches(first.filename, input.value.trim())) input.value = '';
   await switchSideTab(first.kind);
-  if (!MEDIA[first.kind].files.some(f => f.filename === first.filename)) return;
-  if (first.kind === 'pdf') selectPdf(first.filename);
-  else selectImage(first.filename);
+  // Le disque a pu garder le nom d'un fichier déjà présent, qui ne diffère que par la
+  // casse ou par la forme des accents.
+  const key = name => name.normalize('NFC').toLowerCase();
+  const { files } = MEDIA[first.kind];
+  const added = files.find(f => f.filename === first.filename) || files.find(f => key(f.filename) === key(first.filename));
+  if (!added) return;
+  if (first.kind === 'pdf') selectPdf(added.filename);
+  else selectImage(added.filename);
 
   const idx = searchItems().findIndex(el => el.classList.contains('active'));
   if (idx >= 0) { state.searchCursor = idx; updateSearchCursor(); }
