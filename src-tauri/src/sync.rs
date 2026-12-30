@@ -611,6 +611,16 @@ mod tests {
         assert_eq!(local(&b, ABC), None);
         assert_eq!(local(&b, "songbook-abc.json.bak"), Some(book("v1")));
         assert!(!pushed(&b));
+
+        // Supprimé ici, modifié ailleurs entre-temps : la modification l'emporte.
+        site.remote_commit(&[(ABC, Some("v2"))]);
+        pulled(&a);
+        fs::remove_file(a.join("songbooks").join(ABC)).unwrap();
+        site.remote_commit(&[(ABC, Some("v3"))]);
+        assert!(!pushed(&a));
+        assert_eq!(site.remote(ABC), Some(book("v3")));
+        assert!(pulled(&a));
+        assert_eq!(local(&a, ABC), Some(book("v3")));
     }
 
     /// Recueil ajouté sur ce poste et jamais publié : une récupération le garde.
