@@ -707,18 +707,9 @@ check('signalement : serveur muet', async o => {
   same(await send(0), null, 'envoi réussi');
 });
 
-// PDF minimal de `n` pages vides, en URL data:.
-function pdfUrl(n) {
-  const kids = Array.from({ length: n }, (_, i) => `${3 + i} 0 R`).join(' ');
-  const objects = ['<</Type/Catalog/Pages 2 0 R>>', `<</Type/Pages/Kids[${kids}]/Count ${n}>>`,
-    ...Array(n).fill('<</Type/Page/Parent 2 0 R/MediaBox[0 0 160 90]>>')];
-  return 'data:application/pdf;base64,' + btoa('%PDF-1.4\n'
-    + objects.map((body, i) => `${i + 1} 0 obj${body}endobj\n`).join('') + 'trailer<</Root 1 0 R>>');
-}
-
 check('PDF : sélection, projection, page suivante', async o => {
   o.handlers.list_content = ({ kind }) => (kind === 'pdf' ? [{ filename: 'a.pdf' }, { filename: 'b.pdf' }] : []);
-  o.handlers.media_path = () => pdfUrl(3);
+  o.handlers.media_path = () => new URL('media/trois-pages.pdf', location.href).href;
   await o.tab('pdf');
   await o.click('#pdfList .content-item', 600);
   same([o.text('#pdfTitle'), o.$$('#pdfPageList .pdf-page-item').length, o.live('#pdfPageList')], ['a.pdf', 3, []]);

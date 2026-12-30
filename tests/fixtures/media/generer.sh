@@ -13,6 +13,7 @@ pdf() {
   gs -q -dNOPAUSE -dBATCH -sDEVICE=pdfwrite -sOutputFile="$out" "$@" -
 }
 page 842 595 Seule | pdf une-page.pdf
+for i in 1 2 3; do page 160 90 $i; done | pdf trois-pages.pdf
 { page 595 842 Portrait; page 842 595 Paysage; page 1280 720 Large; page 200 1600 Haut; page 1600 100 Plat; } | pdf melange.pdf
 for i in $(seq 1 120); do page 842 595 "Page $i"; done | pdf nombreuses.pdf
 page 842 595 Secret | pdf mot-de-passe.pdf -sOwnerPassword=proprio -sUserPassword=verso -dEncryptionR=3 -dKeyLength=128
