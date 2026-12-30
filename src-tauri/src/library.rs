@@ -135,9 +135,8 @@ pub fn check_writable(app: &AppHandle, filename: &str) -> Result<(), String> {
 
 /// Réserve une action aux contenus de l'utilisateur : renommer, remplacer ou
 /// supprimer un recueil ou une Bible, exporter une Bible. Un contenu fourni avec
-/// Verso peut seulement être masqué, y compris sur un poste synchronisé : la
-/// publication suivante le retirerait à tout le monde (`check_writable` y permet
-/// de corriger un chant).
+/// Verso peut seulement être masqué, y compris sur un poste synchronisé, où
+/// `check_writable` permet de corriger un chant.
 pub fn check_personal(filename: &str) -> Result<(), String> {
     if is_official(filename) {
         return Err(read_only_error());

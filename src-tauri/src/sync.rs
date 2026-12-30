@@ -1,6 +1,9 @@
-//! Synchronisation des recueils entre superutilisateurs via un dépôt Git de
-//! données (https://github.com/arnkoe/verso-songbooks). Ce dépôt est aussi la
-//! source des seeds du build (submodule `src-tauri/resources/songbooks`).
+//! Synchronisation des recueils fournis avec Verso entre superutilisateurs, via un
+//! dépôt Git de données (https://github.com/arnkoe/verso-songbooks). Ce dépôt est
+//! aussi la source des seeds du build (submodule `src-tauri/resources/songbooks`).
+//!
+//! Le dépôt est public : les recueils personnels d'un poste n'y partent jamais, et
+//! ceux qui s'y trouveraient sont ignorés. Voir `library::is_official`.
 //!
 //! Modèle « superutilisateur » : un poste participe à la sync uniquement s'il
 //! possède un fichier `sync.json` dans son dossier de données. Les autres postes
@@ -12,15 +15,15 @@
 //! retient l'empreinte de chaque recueil à sa dernière synchronisation. Un poste en
 //! retard n'annule donc pas les modifications des autres.
 //!
-//! Rien n'est perdu : un recueil jamais publié est gardé, et un texte local non
-//! publié que le dépôt remplace est mis de côté en `.bak`.
+//! Rien n'est perdu : un texte local non publié que le dépôt remplace est mis de côté
+//! en `.bak`, et un recueil absent d'un côté n'est jamais supprimé de l'autre.
 //!
 //! Accès Git : on appelle le binaire `git` du système (pas de lib embarquée).
 //! L'URL est en HTTPS et les identifiants sont gérés par le credential helper du
 //! système (Git Credential Manager sous Windows, trousseau sous macOS) : l'app
 //! ne stocke jamais de secret. `git` doit être présent dans le PATH.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -131,7 +134,7 @@ fn init_state(data_dir: &Path, cfg: &SyncConfig) -> Result<(), String> {
     state.synced = tree
         .lines()
         .filter_map(|line| line.split_once('\t'))
-        .filter(|(_, name)| name.starts_with("songbook-") && name.ends_with(".json"))
+        .filter(|(_, name)| is_official(name))
         .filter_map(|(blob, name)| Some((name.to_string(), blob.rsplit(' ').next()?.to_string())))
         .collect();
     write_state(data_dir, &state)
@@ -270,15 +273,16 @@ fn songbooks_dir(data_dir: &Path) -> PathBuf {
     data_dir.join("songbooks")
 }
 
-/// Recueils d'un dossier, par nom de fichier (même critère que `storage`). Un
-/// dossier ou un fichier illisible est une erreur : il ne doit pas passer pour une
-/// suppression.
+/// Recueils fournis avec Verso présents dans un dossier, par nom de fichier. Les
+/// autres recueils, personnels, ne sont pas synchronisés. Un dossier ou un fichier
+/// illisible est une erreur : il ne doit pas passer pour une absence.
 fn read_books(dir: &Path) -> Result<Books, String> {
     let failed = |path: &Path, e| format!("Lecture de {} : {e}", path.display());
     fs::read_dir(dir).map_err(|e| failed(dir, e))?;
     storage::songbook_files(dir)
         .into_iter()
         .filter_map(|path| Some((path.file_name()?.to_str()?.to_string(), path)))
+        .filter(|(name, _)| is_official(name))
         .map(|(name, path)| fs::read(&path).map(|bytes| (name, bytes)).map_err(|e| failed(&path, e)))
         .collect()
 }
@@ -290,8 +294,7 @@ fn is_readable(bytes: &[u8]) -> bool {
         || serde_json::from_slice::<Vec<storage::Song>>(bytes).is_ok()
 }
 
-/// Garde une copie `.bak` d'un recueil local avant son remplacement ou son retrait,
-/// comme une suppression dans les Réglages.
+/// Garde une copie `.bak` d'un recueil local avant son remplacement.
 fn keep_aside(path: &Path, name: &str, bytes: &[u8]) -> Result<(), String> {
     storage::write_atomic(&path.with_file_name(format!("{name}.bak")), bytes)
 }
@@ -310,8 +313,8 @@ pub struct SyncOutcome {
 
 /// Récupère la dernière version distante et l'applique au dossier de chants : « le
 /// distant gagne », même sur un recueil modifié ici, dont le texte est mis de côté.
-/// Deux exceptions, publiées au prochain `push` : un recueil que le dépôt n'a jamais
-/// eu, et un recueil enregistré pendant la récupération, donc plus récent qu'elle.
+/// Deux exceptions : un recueil absent du dépôt est gardé, et un recueil enregistré
+/// pendant la récupération, donc plus récent qu'elle, part au prochain `push`.
 pub fn pull(app: &AppHandle, state: &AppState) -> Result<SyncOutcome, String> {
     let result = pull_in(&storage::data_dir(app));
     // Une récupération interrompue a pu remplacer une partie des recueils.
@@ -334,40 +337,26 @@ fn pull_in(data_dir: &Path) -> Result<SyncOutcome, String> {
     let local = read_books(&songbooks)?;
     let mut state = read_state(data_dir, &cfg);
     let mut changed = false;
-    let names: BTreeSet<&String> = local.keys().chain(remote.keys()).collect();
-    for name in names {
+    for (name, theirs) in &remote {
         let path = songbooks.join(name);
-        let (mine, theirs) = (local.get(name), remote.get(name));
-        if let (Some(mine), true) = (mine, mine == theirs) {
-            state.synced.insert(name.clone(), blob_sha(mine));
+        let mine = local.get(name);
+        if mine == Some(theirs) {
+            state.synced.insert(name.clone(), blob_sha(theirs));
             continue;
         }
         if mine != before.get(name) {
             continue;
         }
-        let published = mine.is_some_and(|mine| state.synced.get(name) == Some(&blob_sha(mine)));
-        match theirs {
-            Some(theirs) if !is_readable(theirs) => {
-                eprintln!("Synchronisation : {name} est illisible dans le dépôt, version locale gardée");
-                continue;
-            }
-            Some(theirs) => {
-                if let Some(mine) = mine.filter(|_| !published) {
-                    keep_aside(&path, name, mine)?;
-                }
-                storage::write_atomic(&path, theirs)?;
-                state.synced.insert(name.clone(), blob_sha(theirs));
-            }
-            // Retiré du dépôt, sauf s'il n'y a jamais été.
-            None if state.synced.contains_key(name) => {
-                if let Some(mine) = mine {
-                    keep_aside(&path, name, mine)?;
-                }
-                fs::remove_file(&path).map_err(|e| format!("Suppression de {name} : {e}"))?;
-                state.synced.remove(name);
-            }
-            None => continue,
+        if !is_readable(theirs) {
+            eprintln!("Synchronisation : {name} est illisible dans le dépôt, version locale gardée");
+            continue;
         }
+        let published = mine.is_some_and(|mine| state.synced.get(name) == Some(&blob_sha(mine)));
+        if let Some(mine) = mine.filter(|_| !published) {
+            keep_aside(&path, name, mine)?;
+        }
+        storage::write_atomic(&path, theirs)?;
+        state.synced.insert(name.clone(), blob_sha(theirs));
         changed = true;
     }
     state.synced.retain(|name, _| local.contains_key(name) || remote.contains_key(name));
@@ -375,9 +364,9 @@ fn pull_in(data_dir: &Path) -> Result<SyncOutcome, String> {
     Ok(SyncOutcome { changed })
 }
 
-/// Publie les recueils modifiés, ajoutés ou supprimés sur ce poste depuis leur
-/// dernière synchronisation. « Dernier qui écrit gagne » : leur contenu local
-/// remplace celui du dépôt. Les autres recueils du dépôt ne sont pas touchés.
+/// Publie les recueils fournis avec Verso modifiés sur ce poste depuis leur dernière
+/// synchronisation. « Dernier qui écrit gagne » : leur contenu local remplace celui du
+/// dépôt. Les autres fichiers du dépôt ne sont pas touchés.
 pub fn push(app: &AppHandle) -> Result<SyncOutcome, String> {
     push_in(&storage::data_dir(app))
 }
@@ -424,16 +413,6 @@ fn push_once(data_dir: &Path, cfg: &SyncConfig) -> Result<SyncOutcome, String> {
             fs::write(dir.join(name), bytes).map_err(|e| format!("Copie de {name} : {e}"))?;
         }
         state.synced.insert(name.clone(), sha);
-    }
-    // Un contenu fourni avec Verso ne se supprime pas : son absence est un accident.
-    let missing: Vec<String> =
-        state.synced.keys().filter(|name| !local.contains_key(*name) && !is_official(name)).cloned().collect();
-    for name in missing {
-        let sha = state.synced.remove(&name);
-        // Modifié ailleurs depuis : la modification l'emporte sur la suppression.
-        if remote.get(&name).map(|bytes| blob_sha(bytes)) == sha {
-            fs::remove_file(dir.join(&name)).map_err(|e| format!("Suppression de {name} : {e}"))?;
-        }
     }
 
     git(&dir, &["add", "-A"])?;
@@ -598,66 +577,84 @@ mod tests {
         assert_eq!(local(&a, "songbook-hec.json.bak"), Some(book("ici 2")));
     }
 
+    /// Le dépôt est public : un recueil personnel n'y part jamais, qu'il soit ajouté,
+    /// modifié ou supprimé, et rien n'y touche sur le poste.
     #[test]
-    fn a_removed_songbook_disappears_everywhere() {
-        let site = Site::new("removed");
-        let (a, b) = (site.station("a"), site.station("b"));
-        site.remote_commit(&[(ABC, Some("v1"))]);
-        assert!(pulled(&a) && pulled(&b));
-        fs::rename(a.join("songbooks").join(ABC), a.join("songbooks/songbook-abc.json.bak")).unwrap();
-        assert!(pushed(&a));
-        assert_eq!(site.remote(ABC), None);
-        assert!(pulled(&b));
-        assert_eq!(local(&b, ABC), None);
-        assert_eq!(local(&b, "songbook-abc.json.bak"), Some(book("v1")));
-        assert!(!pushed(&b));
-
-        // Supprimé ici, modifié ailleurs entre-temps : la modification l'emporte.
-        site.remote_commit(&[(ABC, Some("v2"))]);
-        pulled(&a);
-        fs::remove_file(a.join("songbooks").join(ABC)).unwrap();
-        site.remote_commit(&[(ABC, Some("v3"))]);
-        assert!(!pushed(&a));
-        assert_eq!(site.remote(ABC), Some(book("v3")));
-        assert!(pulled(&a));
-        assert_eq!(local(&a, ABC), Some(book("v3")));
-    }
-
-    /// Recueil ajouté sur ce poste et jamais publié : une récupération le garde.
-    #[test]
-    fn a_new_local_songbook_survives_a_pull() {
-        let site = Site::new("new");
+    fn personal_songbooks_stay_on_the_workstation() {
+        let site = Site::new("personal");
         let a = site.station("a");
-        save(&a, ABC, "avant la première récupération");
+        save(&a, ABC, "personnel");
         assert!(pulled(&a));
-        assert!(local(&a, ABC).is_some());
-        fs::remove_file(a.join("songbooks").join(ABC)).unwrap();
-        save(&a, "songbook-def.json", "nouveau");
-        site.remote_commit(&[(HEC, Some("v2"))]);
-        assert!(pulled(&a));
-        assert_eq!(local(&a, "songbook-def.json"), Some(book("nouveau")));
+        assert!(!pushed(&a));
+        save(&a, HEC, "v2");
         assert!(pushed(&a));
-        assert_eq!(site.remote("songbook-def.json"), Some(book("nouveau")));
+        assert_eq!(site.remote(HEC), Some(book("v2")));
         assert_eq!(site.remote(ABC), None);
+        save(&a, ABC, "personnel 2");
+        assert!(!pushed(&a) && !pulled(&a));
+        assert_eq!(local(&a, ABC), Some(book("personnel 2")));
+        assert!(!fs::read_to_string(a.join("sync-state.json")).unwrap().contains(ABC));
     }
 
-    /// Un poste en retard ne publie que ce qu'il a modifié : il n'annule ni la
-    /// correction ni l'ajout d'un autre poste.
+    /// Recueil personnel publié par une ancienne version : le dépôt et le poste gardent
+    /// chacun le leur, même si `sync-state.json` le connaît.
+    #[test]
+    fn a_personal_songbook_already_in_the_repository_is_left_alone() {
+        let site = Site::new("legacy");
+        let (a, b) = (site.station("a"), site.station("b"));
+        site.remote_commit(&[(ABC, Some("ancien"))]);
+        save(&a, ABC, "ici");
+        for known in [false, true] {
+            assert_eq!(pulled(&a), !known);
+            if known {
+                let path = a.join("sync-state.json");
+                let mut state: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+                state["synced"][ABC] = blob_sha(book("ancien").as_bytes()).into();
+                fs::write(&path, state.to_string()).unwrap();
+            }
+            save(&a, HEC, &format!("correction {known}"));
+            assert!(pushed(&a));
+            assert_eq!(local(&a, ABC), Some(book("ici")));
+            assert_eq!(site.remote(ABC), Some(book("ancien")));
+        }
+        fs::remove_file(a.join("songbooks").join(ABC)).unwrap();
+        assert!(!pushed(&a));
+        assert_eq!(site.remote(ABC), Some(book("ancien")));
+        assert!(pulled(&b));
+        assert_eq!(local(&b, ABC), None, "jamais reçu");
+    }
+
+    /// Un recueil fourni ne se supprime pas : son absence d'un côté est un accident.
+    #[test]
+    fn a_missing_provided_songbook_is_not_removed_elsewhere() {
+        let site = Site::new("missing");
+        let a = site.station("a");
+        pulled(&a);
+        fs::remove_file(a.join("songbooks").join(HEC)).unwrap();
+        assert!(!pushed(&a));
+        assert_eq!(site.remote(HEC), Some(book("v1")));
+        assert!(pulled(&a));
+        assert_eq!(local(&a, HEC), Some(book("v1")));
+        site.remote_commit(&[(HEC, None)]);
+        assert!(!pulled(&a));
+        assert_eq!(local(&a, HEC), Some(book("v1")));
+    }
+
+    /// Un poste en retard ne publie que ce qu'il a modifié : il n'annule pas la
+    /// correction d'un autre poste.
     #[test]
     fn an_outdated_workstation_does_not_undo_the_others() {
         let site = Site::new("outdated");
         let a = site.station("a");
         pulled(&a);
-        site.remote_commit(&[(REF, Some("corrigé ailleurs")), (ABC, Some("ajouté ailleurs"))]);
+        site.remote_commit(&[(REF, Some("corrigé ailleurs"))]);
         save(&a, HEC, "corrigé ici");
         assert!(pushed(&a));
         assert_eq!(site.remote(HEC), Some(book("corrigé ici")));
         assert_eq!(site.remote(REF), Some(book("corrigé ailleurs")));
-        assert_eq!(site.remote(ABC), Some(book("ajouté ailleurs")));
         assert!(!pushed(&a));
         assert!(pulled(&a));
         assert_eq!(local(&a, REF), Some(book("corrigé ailleurs")));
-        assert_eq!(local(&a, ABC), Some(book("ajouté ailleurs")));
     }
 
     /// Premier lancement après une version sans `sync-state.json`.
@@ -667,19 +664,11 @@ mod tests {
         let a = site.station("a");
         pulled(&a);
         fs::remove_file(a.join("sync-state.json")).unwrap();
-        site.remote_commit(&[(REF, Some("corrigé ailleurs")), (ABC, Some("ajouté ailleurs"))]);
+        site.remote_commit(&[(REF, Some("corrigé ailleurs"))]);
         save(&a, HEC, "corrigé ici");
         assert!(pushed(&a));
         assert_eq!(site.remote(HEC), Some(book("corrigé ici")));
         assert_eq!(site.remote(REF), Some(book("corrigé ailleurs")));
-        assert!(site.remote(ABC).is_some());
-
-        // État effacé et recueil retiré ailleurs : il disparaît aussi ici.
-        pulled(&a);
-        fs::remove_file(a.join("sync-state.json")).unwrap();
-        site.remote_commit(&[(ABC, None)]);
-        assert!(pulled(&a));
-        assert_eq!(local(&a, ABC), None);
     }
 
     /// Dossier des recueils vidé ou illisible : rien n'est retiré du dépôt.
@@ -687,13 +676,12 @@ mod tests {
     fn a_missing_folder_is_not_published() {
         let site = Site::new("wiped");
         let a = site.station("a");
-        site.remote_commit(&[(ABC, Some("v1"))]);
         pulled(&a);
         fs::remove_dir_all(a.join("songbooks")).unwrap();
         assert!(push_in(&a).is_err());
         fs::create_dir(a.join("songbooks")).unwrap();
         assert!(push_in(&a).is_err());
-        for name in [HEC, REF, ABC] {
+        for name in [HEC, REF] {
             assert!(site.remote(name).is_some(), "{name}");
         }
         assert!(pulled(&a));
@@ -751,15 +739,21 @@ mod tests {
         assert_eq!(fs::read_dir(&a).unwrap().flatten().filter(|e| e.path().is_dir()).count(), 2);
     }
 
-    /// Reste d'une publication interrompue dans le clone : jamais récupéré.
+    /// Reste d'une publication interrompue dans le clone : ni récupéré, ni publié.
     #[test]
     fn leftovers_in_the_clone_are_ignored() {
         let site = Site::new("leftovers");
         let a = site.station("a");
         pulled(&a);
-        fs::write(a.join("sync-repo").join(ABC), book("reste")).unwrap();
+        for name in [HEC, ABC] {
+            fs::write(a.join("sync-repo").join(name), book("reste")).unwrap();
+        }
         assert!(!pulled(&a));
-        assert_eq!(local(&a, ABC), None);
+        assert_eq!(local(&a, HEC), Some(book("v1")));
+        fs::write(a.join("sync-repo").join(ABC), book("reste")).unwrap();
+        save(&a, REF, "v2");
+        assert!(pushed(&a));
+        assert_eq!(site.remote(ABC), None);
     }
 
     #[test]
