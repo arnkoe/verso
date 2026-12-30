@@ -90,6 +90,10 @@ struct SyncState {
     synced: BTreeMap<String, String>,
 }
 
+fn clone_dir(data_dir: &Path) -> PathBuf {
+    data_dir.join("sync-repo")
+}
+
 fn state_path(data_dir: &Path) -> PathBuf {
     data_dir.join("sync-state.json")
 }
@@ -105,6 +109,32 @@ fn read_state(data_dir: &Path, cfg: &SyncConfig) -> SyncState {
             branch: cfg.branch().to_string(),
             synced: BTreeMap::new(),
         })
+}
+
+/// Poste synchronisé par une version de Verso sans `sync-state.json` : le clone
+/// connaît la dernière version du dépôt que ce poste a reçue ou publiée. À appeler
+/// avant de le mettre à jour.
+fn init_state(data_dir: &Path, cfg: &SyncConfig) -> Result<(), String> {
+    let dir = clone_dir(data_dir);
+    if state_path(data_dir).exists() || !dir.join(".git").exists() {
+        return Ok(());
+    }
+    let same_repo = git(&dir, &["remote", "get-url", "origin"]).is_ok_and(|url| url.trim() == cfg.url());
+    let Some(tree) = same_repo
+        .then(|| git(&dir, &["ls-tree", &format!("refs/remotes/origin/{}", cfg.branch())]).ok())
+        .flatten()
+    else {
+        return Ok(());
+    };
+    // Une ligne par fichier : « 100644 blob <empreinte>\t<nom> ».
+    let mut state = read_state(data_dir, cfg);
+    state.synced = tree
+        .lines()
+        .filter_map(|line| line.split_once('\t'))
+        .filter(|(_, name)| name.starts_with("songbook-") && name.ends_with(".json"))
+        .filter_map(|(blob, name)| Some((name.to_string(), blob.rsplit(' ').next()?.to_string())))
+        .collect();
+    write_state(data_dir, &state)
 }
 
 fn write_state(data_dir: &Path, state: &SyncState) -> Result<(), String> {
@@ -189,7 +219,7 @@ fn git(cwd: &Path, args: &[&str]) -> Result<String, String> {
 /// absent ou inutilisable : clone interrompu, verrou laissé par un arrêt brutal,
 /// fichiers abîmés. L'ancien n'est retiré qu'une fois le nouveau complet.
 fn updated_clone(data_dir: &Path, cfg: &SyncConfig) -> Result<PathBuf, String> {
-    let dir = data_dir.join("sync-repo");
+    let dir = clone_dir(data_dir);
     let failure = if dir.join(".git").exists() {
         match update_clone(&dir, cfg) {
             Ok(()) => return Ok(dir),
@@ -294,6 +324,7 @@ pub fn pull(app: &AppHandle, state: &AppState) -> Result<SyncOutcome, String> {
 fn pull_in(data_dir: &Path) -> Result<SyncOutcome, String> {
     let _sync = lock_sync();
     let cfg = read_config(data_dir)?;
+    init_state(data_dir, &cfg)?;
     let songbooks = songbooks_dir(data_dir);
     let before = read_books(&songbooks)?;
     let remote = read_books(&updated_clone(data_dir, &cfg)?)?;
@@ -355,6 +386,7 @@ fn push_in(data_dir: &Path) -> Result<SyncOutcome, String> {
     const ATTEMPTS: usize = 3;
     let _sync = lock_sync();
     let cfg = read_config(data_dir)?;
+    init_state(data_dir, &cfg)?;
     let mut result = Err(String::new());
     for _ in 0..ATTEMPTS {
         result = push_once(data_dir, &cfg);
@@ -618,6 +650,28 @@ mod tests {
         assert_eq!(local(&a, ABC), Some(book("ajouté ailleurs")));
     }
 
+    /// Premier lancement après une version sans `sync-state.json`.
+    #[test]
+    fn the_first_push_after_an_update_does_not_undo_the_others() {
+        let site = Site::new("upgrade");
+        let a = site.station("a");
+        pulled(&a);
+        fs::remove_file(a.join("sync-state.json")).unwrap();
+        site.remote_commit(&[(REF, Some("corrigé ailleurs")), (ABC, Some("ajouté ailleurs"))]);
+        save(&a, HEC, "corrigé ici");
+        assert!(pushed(&a));
+        assert_eq!(site.remote(HEC), Some(book("corrigé ici")));
+        assert_eq!(site.remote(REF), Some(book("corrigé ailleurs")));
+        assert!(site.remote(ABC).is_some());
+
+        // État effacé et recueil retiré ailleurs : il disparaît aussi ici.
+        pulled(&a);
+        fs::remove_file(a.join("sync-state.json")).unwrap();
+        site.remote_commit(&[(ABC, None)]);
+        assert!(pulled(&a));
+        assert_eq!(local(&a, ABC), None);
+    }
+
     /// Dossier des recueils vidé ou illisible : rien n'est retiré du dépôt.
     #[test]
     fn a_missing_folder_is_not_published() {
@@ -723,6 +777,8 @@ mod tests {
         assert_eq!(local(&b, HEC), Some(book("hors ligne")));
     }
 
+    /// Sous Windows, `Command` cherche aussi dans le PATH de Verso lui-même.
+    #[cfg(unix)]
     #[test]
     fn missing_git_is_explained() {
         let site = Site::new("nogit");
