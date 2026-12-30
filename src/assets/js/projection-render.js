@@ -20,11 +20,11 @@ function renderProjectionContent(state, container, pdfBox) {
   }
 
   if (state.type === 'pdf') {
-    showMedia(container, seq, isCurrent => renderPdfPage(state.filename, state.page, isCurrent, pdfBox));
+    showMedia(container, seq, isCurrent => renderPdfPage(state, isCurrent, pdfBox));
     return;
   }
   if (state.type === 'image') {
-    showMedia(container, seq, () => loadImage(state.filename));
+    showMedia(container, seq, () => loadImage(state));
     return;
   }
 
@@ -92,10 +92,18 @@ async function showMedia(container, seq, load) {
   container.replaceChildren(...(media ? [media] : []));
 }
 
-async function loadImage(filename) {
+// Adresse d'un PDF ou d'une image. `rev` (voir openMedia, media.js) la rend différente à
+// chaque ouverture : sans lui, la WebView ressortirait l'ancien contenu d'un fichier
+// remplacé. Le protocole asset l'ignore.
+async function mediaSource(kind, { filename, rev }) {
+  const url = await mediaUrl(kind, filename);
+  return rev ? `${url}?rev=${rev}` : url;
+}
+
+async function loadImage(file) {
   const img = document.createElement('img');
   img.className = 'proj-image';
-  img.src = await mediaUrl('images', filename);
+  img.src = await mediaSource('images', file);
   await img.decode();
   return img;
 }
@@ -196,12 +204,13 @@ function fitBodyText(box, inner, varName) {
 const PDF_CACHE_MAX = 3;
 const _pdfDocCache = new Map();
 
-function _loadPdfDoc(filename) {
-  const doc = _pdfDocCache.get(filename) || _openPdfDoc(filename);
-  _pdfDocCache.delete(filename);
-  _pdfDocCache.set(filename, doc);
+function _loadPdfDoc(file) {
+  const key = JSON.stringify([file.filename, file.rev]);
+  const doc = _pdfDocCache.get(key) || _openPdfDoc(file);
+  _pdfDocCache.delete(key);
+  _pdfDocCache.set(key, doc);
   // Un échec n'est pas gardé : le fichier peut être réparé ou remis en place.
-  doc.catch(() => { if (_pdfDocCache.get(filename) === doc) _pdfDocCache.delete(filename); });
+  doc.catch(() => { if (_pdfDocCache.get(key) === doc) _pdfDocCache.delete(key); });
   if (_pdfDocCache.size > PDF_CACHE_MAX) {
     const [oldest, old] = _pdfDocCache.entries().next().value;
     _pdfDocCache.delete(oldest);
@@ -210,8 +219,8 @@ function _loadPdfDoc(filename) {
   return doc;
 }
 
-async function _openPdfDoc(filename) {
-  const url = await mediaUrl('pdf', filename);
+async function _openPdfDoc(file) {
+  const url = await mediaSource('pdf', file);
   return pdfjsLib.getDocument({ url }).promise;
 }
 
@@ -226,8 +235,8 @@ async function _renderPdfPageToCanvas(page, canvas, width, height = Infinity) {
   await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
 }
 
-/** Rend une page PDF dans un nouveau canvas, ou null si `isCurrent` devient faux. */
-async function renderPdfPage(filename, pageNum, isCurrent, box = _screenBox()) {
+/** Rend la page `file.page` d'un PDF dans un nouveau canvas, ou null si `isCurrent` devient faux. */
+async function renderPdfPage(file, isCurrent, box = _screenBox()) {
   let waited = 0;
   while (!window.pdfjsLib && waited < 5000) {
     await new Promise(r => setTimeout(r, 50));
@@ -235,9 +244,9 @@ async function renderPdfPage(filename, pageNum, isCurrent, box = _screenBox()) {
     if (!isCurrent()) return null;
   }
   if (!window.pdfjsLib) throw new Error('pdf.js unavailable');
-  const doc = await _loadPdfDoc(filename);
+  const doc = await _loadPdfDoc(file);
   if (!isCurrent()) return null;
-  const page = await doc.getPage(pageNum);
+  const page = await doc.getPage(file.page);
   if (!isCurrent()) return null;
 
   const canvas = document.createElement('canvas');

@@ -42,10 +42,12 @@ for (const kind of Object.keys(MEDIA)) {
 }
 
 // Marque le fichier ouvert dans la liste et prépare son en-tête. `content` : ce que
-// l'onglet garde en état.
+// l'onglet garde en état. `rev` change à chaque ouverture et accompagne le fichier
+// jusqu'à la projection : remplacé sous le même nom, il est relu.
 function openMedia(kind, content) {
   const { key } = MEDIA[kind];
   state[key] = content;
+  content.rev = Date.now();
   document.querySelectorAll(`#${TABS[kind].list} .content-item`).forEach(el => {
     el.classList.toggle('active', el.dataset.arg === content.filename);
   });
@@ -84,11 +86,13 @@ function selectPdf(filename) {
   state.pdfPage = shown?.type === 'pdf' && shown.filename === filename ? shown.page : -1;
   openMedia('pdf', { filename, page_count: 0 });
   document.getElementById('pdfPageList').innerHTML = `<div class="search-empty">${esc(t('list.loading'))}</div>`;
-  renderPdfThumbnails(filename);
+  renderPdfThumbnails(state.pdf);
 }
 
-function renderPdfPageList(filename, pageCount) {
+function renderPdfPageList(pageCount) {
   state.pdf.page_count = pageCount;
+  // PDF remplacé par un plus court : la page projetée n'y est plus.
+  if (state.pdfPage > pageCount) state.pdfPage = -1;
   updateNavButtons();
   document.getElementById('pdfSubtitle').textContent = _countMsg('pdf.pages', pageCount);
   const list = document.getElementById('pdfPageList');
@@ -107,15 +111,15 @@ function renderPdfPageList(filename, pageCount) {
   syncActiveItems(state.projection);
 }
 
-async function renderPdfThumbnails(filename) {
+async function renderPdfThumbnails(pdf) {
   const token = ++_pdfThumbToken;
   if (!window.pdfjsLib) return;
   try {
-    const url = await mediaUrl('pdf', filename);
+    const url = await mediaSource('pdf', pdf);
     const doc = await pdfjsLib.getDocument({ url }).promise;
     if (token !== _pdfThumbToken) { doc.destroy(); return; }
     const pageCount = doc.numPages;
-    renderPdfPageList(filename, pageCount);
+    renderPdfPageList(pageCount);
     for (let p = 1; p <= pageCount; p++) {
       if (token !== _pdfThumbToken) { doc.destroy(); return; }
       const thumb = document.querySelector(`#pdfPageList .pdf-page-thumb[data-thumb-page="${p}"]`);
@@ -146,7 +150,7 @@ function projectPdfPage(page) {
     setLive(el, parseInt(el.dataset.page) === page);
   });
 
-  project({ type: 'pdf', filename: state.pdf.filename, page });
+  project({ type: 'pdf', filename: state.pdf.filename, page, rev: state.pdf.rev });
 }
 
 // ─── IMAGES ──────────────────────────────────────────────────────────────────
@@ -164,7 +168,7 @@ async function selectImage(filename) {
   };
 
   let url;
-  try { url = await mediaUrl('images', filename); }
+  try { url = await mediaSource('images', image); }
   catch (_) { failed(); return; }
   if (!isCurrent()) return;
 
@@ -194,7 +198,7 @@ function projectImage() {
     setLive(el, el.dataset.imagePreview === state.image.filename);
   });
 
-  project({ type: 'image', filename: state.image.filename });
+  project({ type: 'image', filename: state.image.filename, rev: state.image.rev });
 }
 
 // ─── AJOUT DE PDF ET D'IMAGES ────────────────────────────────────────────────
