@@ -10,6 +10,7 @@ const CLOSED = 'lang=fr&closed';
 const MODALS = {
   settingsModal: async p => { await p.emit('open-settings'); },
   aboutModal: async p => { await p.emit('open-about'); },
+  shortcutsModal: async p => { await p.emit('open-shortcuts'); },
   feedbackModal: async p => { await p.emit('open-feedback-bug'); },
   importModal: async p => { await p.emit('open-settings'); await openAdd(p, 'songbooks'); },
   editModal: async p => { await p.emit('open-settings'); await p.section('songbooks'); openEdit(p, 'Mon recueil'); },
@@ -74,7 +75,7 @@ for (const [id, show] of Object.entries(MODALS)) {
   });
 
   check(`modale ${id} : ouverture par les menus natifs`, { query: CLOSED }, async p => {
-    for (const [event, target] of [['open-settings', 'settingsModal'], ['open-about', 'aboutModal'], ['open-feedback-bug', 'feedbackModal'], ['open-feedback-idea', 'feedbackModal']]) {
+    for (const [event, target] of [['open-settings', 'settingsModal'], ['open-about', 'aboutModal'], ['open-shortcuts', 'shortcutsModal'], ['open-feedback-bug', 'feedbackModal'], ['open-feedback-idea', 'feedbackModal']]) {
       await show(p);
       const before = openModals(p);
       await p.emit(event);
@@ -513,7 +514,7 @@ check('mise à jour : installée puis relancée', { query: 'lang=fr&update=1' },
 const FRENCH = /Réglages|Ajouter|Fermer|Annuler|Choisir|Recueil|fichier|Envoyer|Mise à jour|Installer|Vérifier|Écran|Police|Enregistrer|Modifier|Supprimer|Exporter|Afficher|Nom\b|Joindre|Décrivez|Remplacer|Aucun|Thème|version la/;
 // Seules modales possibles pendant un changement de langue : il se fait dans la
 // rubrique Général, sans boîte par-dessus, ou au lancement.
-for (const id of ['settingsModal', 'aboutModal', 'feedbackModal']) {
+for (const id of ['settingsModal', 'aboutModal', 'shortcutsModal', 'feedbackModal']) {
   check(`langue changée avec ${id} ouverte`, { query: 'lang=fr&closed&update=1.2.3' }, async p => {
     await MODALS[id](p);
     p.ev("setLang('en', _retranslateDynamic)");
@@ -537,40 +538,92 @@ check('langue changée pendant une installation', { query: 'lang=fr&update=1.2.3
 
 // ─── RACCOURCIS ─────────────────────────────────────────────────────────────
 
-const shortcuts = p => [...p.d.querySelectorAll('.info-keys li')].map(li => [li.firstElementChild.textContent,
-  li.querySelector('.keys').textContent.replace(/\s+/g, ' ').trim()]);
-const KEYS = {
-  'fr MacIntel': ['⇥', '⇧⇥', '/ ou ⌘F', '↓', '↑', '⏎', 'esc', '↓ ou → ou ⏎', '↑ ou ←', '⌘P', '⌘M', 'esc'],
-  'fr Win32': ['Tab', 'MajTab', '/ ou CtrlF', '↓', '↑', 'Entrée', 'Échap', '↓ ou → ou Entrée', '↑ ou ←', 'CtrlP', 'CtrlM', 'Échap'],
-  'en MacIntel': ['⇥', '⇧⇥', '/ or ⌘F', '↓', '↑', '⏎', 'esc', '↓ or → or ⏎', '↑ or ←', '⌘P', '⌘M', 'esc'],
-  'en Win32': ['Tab', 'ShiftTab', '/ or CtrlF', '↓', '↑', 'Enter', 'Esc', '↓ or → or Enter', '↑ or ←', 'CtrlP', 'CtrlM', 'Esc'],
+const SHORTCUTS = {
+  fr: ["Changer d'onglet", 'Aller à la recherche', 'Parcourir les résultats', 'Valider la sélection', 'Revenir aux recueils ou aux livres',
+    'Élément suivant', 'Élément précédent', 'Ouvrir ou réafficher la projection', 'Vider la projection', 'Fermer la projection (depuis sa fenêtre)'],
+  en: ['Switch tab', 'Go to search', 'Browse results', 'Confirm selection', 'Back to the songbooks or books',
+    'Next item', 'Previous item', 'Open or restore the projection', 'Clear the projection', 'Close the projection (from its window)'],
 };
-for (const [name, keys] of Object.entries(KEYS)) {
+const KEYS = {
+  'fr MacIntel': ['⇥ ou ⇧+⇥', '/ ou ⌘+F', '↑ ou ↓', '⏎', 'esc', '↓ ou → ou ⏎', '↑ ou ←', '⌘+P', '⌘+M', 'esc'],
+  'fr Win32': ['Tab ou Maj+Tab', '/ ou Ctrl+F', '↑ ou ↓', 'Entrée', 'Échap', '↓ ou → ou Entrée', '↑ ou ←', 'Ctrl+P', 'Ctrl+M', 'Échap'],
+  'en MacIntel': ['⇥ or ⇧+⇥', '/ or ⌘+F', '↑ or ↓', '⏎', 'esc', '↓ or → or ⏎', '↑ or ←', '⌘+P', '⌘+M', 'esc'],
+  'en Win32': ['Tab or Shift+Tab', '/ or Ctrl+F', '↑ or ↓', 'Enter', 'Esc', '↓ or → or Enter', '↑ or ←', 'Ctrl+P', 'Ctrl+M', 'Esc'],
+};
+// « + » entre les touches d'une même combinaison, pour les distinguer du « ou ».
+const keysOf = li => [...li.querySelector('.keys').children]
+  .map(el => (el.matches('.combo') ? [...el.children].map(k => k.textContent).join('+') : el.textContent)).join(' ');
+const textRect = (p, el) => { const range = p.d.createRange(); range.selectNodeContents(el); return range.getBoundingClientRect(); };
+for (const [name, keys] of Object.entries(KEYS)) for (const [width, height] of [[1280, 820], [901, 700], [899, 700], [500, 600]]) {
   const [lang, platform] = name.split(' ');
-  check('raccourcis : fenêtre ' + name, { page: 'utility.html', query: `lang=${lang}&platform=${platform}`, width: 540, height: 480 }, async p => {
-    equal(shortcuts(p).map(s => s[1]), keys);
-    equal(p.d.querySelector('h2').textContent, lang === 'fr' ? 'Raccourcis clavier' : 'Keyboard shortcuts');
-    ok(p.d.documentElement.scrollWidth <= 540, 'pas de défilement horizontal');
+  check(`raccourcis : ${name}, ${width} x ${height}`, { query: `lang=${lang}&platform=${platform}&closed`, width, height }, async p => {
+    p.click(p.action('openShortcuts'));
+    const modal = p.$('shortcutsModal');
+    await Promise.all(p.d.getAnimations().map(a => a.finished));
+    const rows = [...modal.querySelectorAll('li')];
+    equal([p.text('shortcutsTitle'), ...[...modal.querySelectorAll('h3')].map(h => h.textContent)],
+      lang === 'fr' ? ['Raccourcis clavier', 'Naviguer', 'Projeter'] : ['Keyboard shortcuts', 'Navigate', 'Project']);
+    equal(rows.map(li => li.firstElementChild.textContent), SHORTCUTS[lang]);
+    equal(rows.map(keysOf), keys);
+    for (const li of rows) {
+      const label = li.firstElementChild;
+      const what = label.textContent;
+      ok(label.getClientRects().length === 1, what + ' : une seule ligne');
+      equal(li.getBoundingClientRect().height, li.previousElementSibling ? 37 : 36, what + ' : hauteur');
+      ok(li.scrollWidth <= li.clientWidth, what + ' : déborde');
+    }
+    for (const kbd of modal.querySelectorAll('kbd')) {
+      const [box, text] = [kbd.getBoundingClientRect(), textRect(p, kbd)];
+      equal(box.width, platform === 'Win32' ? 48 : 28, 'largeur de ' + kbd.textContent);
+      ok(Math.min(text.left - box.left, box.right - text.right) >= 4, `${kbd.textContent} : moins de 4 px de marge`);
+    }
+    const [left, right] = [...modal.querySelectorAll('.shortcuts-group')].map(g => g.getBoundingClientRect());
+    equal([right.top === left.top, right.left === left.left], width > 900 ? [true, false] : [false, true], 'colonnes');
+    noOverflow(p, 'shortcutsModal', 'raccourcis');
   });
 }
 
-check('raccourcis : langue et thème suivis', { page: 'utility.html' }, async p => {
-  await p.emit('language-changed', 'en');
-  equal(p.d.querySelector('h2').textContent, 'Keyboard shortcuts');
-  await p.emit('theme-changed', { name: 'operator_theme', theme: 'dark' });
-  equal(p.d.documentElement.dataset.theme, 'dark');
-  localStorage.setItem('verso.operatorTheme', 'light');
-  await p.emit('utility-opened');
-  equal(p.d.documentElement.dataset.theme, undefined);
+check("raccourcis : bouton de l'état vide, fermetures, focus rendu", { query: CLOSED }, async p => {
+  const btn = p.action('openShortcuts');
+  equal([btn.previousElementSibling.className, btn.textContent], ['empty-state-text', 'Raccourcis clavier']);
+  const modal = p.$('shortcutsModal');
+  for (const [name, close] of Object.entries({
+    croix: () => p.click(p.action('closeShortcuts')),
+    'Échap': () => p.key('Escape'),
+    voile: () => p.click(modal),
+    'Ctrl+W': () => p.key('w', { ctrlKey: true }),
+  })) {
+    p.click(btn);
+    equal([openModals(p), p.focused()], [['shortcutsModal'], 'shortcutsDialog'], name);
+    p.click(modal.querySelector('li'));
+    equal(modal.hidden, false, 'clic à l\'intérieur');
+    close();
+    equal([openModals(p), p.d.activeElement === btn], [[], true], name);
+  }
 });
 
-for (const [platform, closes] of [['Win32', 1], ['MacIntel', 0]]) {
-  check('raccourcis : Ctrl+W ferme la fenêtre, ' + platform, { page: 'utility.html', query: 'platform=' + platform }, async p => {
-    const closed = () => p.calls('close_window').length;
-    p.key('w');
-    equal(closed(), 0);
-    equal(p.key('w', { ctrlKey: true }).defaultPrevented, !!closes);
-    equal(closed(), closes);
+check("raccourcis : bouton masqué dès qu'un contenu est ouvert", { query: CLOSED }, async p => {
+  p.type('songSearchInput', 'chant');
+  await until(() => p.d.querySelector('#songList [data-song-id]'));
+  p.click(p.d.querySelector('#songList [data-song-id]'));
+  await until(() => p.ev('state.song'));
+  equal(p.action('openShortcuts'), undefined);
+});
+
+// Relief des touches : face plus claire que la modale, tranche plus foncée que la face.
+for (const theme of ['light', 'dark']) {
+  check('raccourcis : touches en relief, thème ' + theme, { query: CLOSED, storage: { 'verso.operatorTheme': theme } }, async p => {
+    await p.emit('open-shortcuts');
+    equal(p.d.documentElement.dataset.theme, theme === 'dark' ? 'dark' : undefined);
+    const light = (el, prop) => {
+      const [r, g, b] = p.w.getComputedStyle(el)[prop].match(/[\d.]+/g).map(Number)
+        .map(v => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const kbd = p.$('shortcutsModal').querySelector('kbd');
+    const [face, edge, box, ink] = [light(kbd, 'backgroundColor'), light(kbd, 'borderBottomColor'), light(p.$('shortcutsDialog'), 'backgroundColor'), light(kbd, 'color')];
+    ok(face > box && face > edge, `face ${face}, tranche ${edge}, modale ${box}`);
+    ok((Math.max(ink, face) + 0.05) / (Math.min(ink, face) + 0.05) >= 4.5, 'contraste du libellé');
   });
 }
 
@@ -660,6 +713,8 @@ for (const [width, height] of [[1280, 820], [901, 700], [899, 700], [500, 600]])
         p.key('Escape'); p.key('Escape');
         await p.emit('open-about');
         noOverflow(p, 'aboutModal', 'à propos');
+        await p.emit('open-shortcuts');
+        noOverflow(p, 'shortcutsModal', 'raccourcis');
       });
     }
   }

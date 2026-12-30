@@ -220,14 +220,9 @@ async function apiSendFeedback(form) {
   return 'server';
 }
 
-/** Traduit les commandes ajoutées au menu natif et les titres secondaires. */
+/** Traduit le menu natif. */
 async function apiSetMenuLanguage(lang) {
   return await invoke('set_menu_language', { lang });
-}
-
-/** Prépare la fenêtre Raccourcis, masquée, sans charger l'interface opérateur. */
-async function apiWarmShortcutsWindow() {
-  return await invoke('warm_shortcuts_window');
 }
 
 /** Contenu (ArrayBuffer) d'un fichier déposé sur le formulaire de signalement.

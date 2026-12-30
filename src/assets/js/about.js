@@ -1,9 +1,10 @@
 /**
- * about.js - « À propos de Verso » et formulaire de signalement : modales de la
- * fenêtre opérateur.
+ * about.js - « À propos de Verso », raccourcis clavier et formulaire de
+ * signalement : modales de la fenêtre opérateur.
  *
  * Chargé avant operator.js, dont il n'utilise les fonctions qu'une fois la page
- * prête. Points d'entrée : openAbout(), openFeedback() et openSongFeedback().
+ * prête. Points d'entrée : openAbout(), openShortcuts(), openFeedback() et
+ * openSongFeedback().
  */
 
 function openAbout() {
@@ -25,6 +26,21 @@ document.getElementById('aboutYear').textContent = new Date().getFullYear();
 apiAppVersion()
   .then(version => { document.getElementById('aboutVersion').textContent = version; })
   .catch(() => {});
+
+// ─── Raccourcis clavier ─────────────────────────────────────────────────────
+// Ouverts par le menu Aide (voir menu.rs) ou par le bouton de l'état vide.
+
+function openShortcuts() {
+  const modal = document.getElementById('shortcutsModal');
+  if (!modal.hidden || !_makeRoomForModal()) return;
+  _openModal(modal, document.getElementById('shortcutsDialog'), closeShortcuts);
+}
+
+function closeShortcuts() {
+  _closeModal(document.getElementById('shortcutsModal'));
+}
+
+tauriEvent.listen('open-shortcuts', openShortcuts);
 
 // ─── Signaler un problème / Suggérer une idée ───────────────────────────────
 // Boîte ouverte depuis « À propos » ou depuis un chant. Le message, la version, le système et les

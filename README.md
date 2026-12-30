@@ -134,19 +134,17 @@ Full names (`Verse 1`, `Chorus`, `Bridge`…) work too.
 
 ### Keyboard shortcuts
 
-Keyboard shortcuts let you switch tabs, search and project without the mouse. The full, always up-to-date list opens in a separate window from **Help → Keyboard Shortcuts**.
+Keyboard shortcuts let you switch tabs, search and project without the mouse. The full, always up-to-date list opens from **Help → Keyboard Shortcuts**, or with the **Keyboard shortcuts** button shown in the main window while no content is selected. It closes with its close button, with **Esc**, with `Cmd/Ctrl W` or with a click outside.
 
 ### Settings
 
 Open Settings from **Verso → Settings…** (`⌘,`) on macOS, **File → Settings…** (`Ctrl+,`) on Windows, or the **Help** menu on Linux. They open on top of the main window, with their sections on the left:
 
-- **General**: the interface language; the light or dark theme of the operator (main window and Shortcuts); access to the Verso folder; and updates, with the installed version, the manual check and the installation of a new version.
+- **General**: the interface language; the light or dark theme of the operator (main window); access to the Verso folder; and updates, with the installed version, the manual check and the installation of a new version.
 - **Projection**: the screen used for projection, chosen from the drop-down menu. The choice is remembered, even while the screen is unplugged: Verso uses another screen in the meantime, then returns to the chosen one once it is plugged back in and you click **Project**. You can also choose the layout of songs and verses: **Text alignment** (left or centered) applies to the reference, the text and the credit; **Vertical text position** places the text at the top, below the reference, or in the middle of the screen. The light or dark **Projection theme** is chosen separately from the operator's: the dark theme shows songs and verses in white on black; PDFs and images keep their own colors, on a black background. **Text font** offers two choices, **Sans serif** (Figtree, the default) and **Serif** (Source Serif 4); both are bundled with Verso, so the text looks the same on macOS and Windows. These changes show immediately on the projector and in the preview, even while projecting.
 - **Songbooks**, **Bibles**, **PDF** and **Images**: each section shows the list of your items: you can **Delete** them, and add more with the button below the list (**Add a songbook…**, **Add a Bible…**, **Add PDFs…** or **Add images…**). You can also **Edit** the name and code of your own collections and Bibles. Each of your collections shows the date it was added. The collections and Bibles [included with Verso](#content-included-with-verso) have their own section, with the date they were last updated on your computer; you can only choose whether to **Show** them. Collections and Bibles are added and exported in Verso format (`.vsongs` and `.vbible` files), collections can also be imported and exported in OpenLyrics format, and Bibles in Zefania XML format (see below).
 
 Settings close with their close button, with **Esc** or with a click outside. While they are open, the projection stays as it is: the main window's shortcuts, including `Cmd/Ctrl P` and `Cmd/Ctrl M`, have no effect.
-
-The **Keyboard Shortcuts** window closes with its close button or `Cmd/Ctrl W`. It stays ready in the background, so it reopens instantly.
 
 **About Verso** (**Help** menu, and **Verso** menu on macOS) opens on top of the main window, like Settings, and closes the same way. It shows the version and the contact address. When an update is available, a button installs it; to check manually, go to **Settings** > **General**.
 
@@ -374,7 +372,6 @@ The website user guide (https://verso.akurba.com/guide.html) is the part of this
 src/                       frontend (HTML/JS, no build step)
   operator.html            operator window
   projection.html          projection window
-  utility.html             Shortcuts window
   assets/js/api.js         every call to the Rust backend
   assets/js/operator.js    operator window startup, loaded last
   assets/js/state.js       shared state, tabs
@@ -385,17 +382,16 @@ src/                       frontend (HTML/JS, no build step)
   assets/js/theme.js       light and dark themes (operator, projection)
   assets/js/settings.js    Settings (modal of the operator window)
   assets/js/content-manager.js, content-import.js   content sections of Settings
-  assets/js/about.js       About Verso and the report form (modals)
+  assets/js/about.js       About Verso, keyboard shortcuts and the report form (modals)
   assets/js/modals.js      modal stack: focus, Esc, click outside
   assets/js/updates.js     update check and installation
-  assets/js/utility.js     lightweight utility-window logic
   assets/js/i18n.js        interface translations (English/French)
   assets/fonts/            projection fonts and their licenses (SIL OFL)
   vendor/pdfjs/            pdf.js bundled locally
 
 src-tauri/                 Rust backend
   src/lib.rs               Tauri commands, projection window
-  src/menu.rs              native menu, Shortcuts window
+  src/menu.rs              native menu
   src/monitors.rs          connected screens and their names
   src/storage.rs           file storage, one module per kind of content in src/storage/
   src/library.rs           content included with Verso (read-only, hiding, online updates)

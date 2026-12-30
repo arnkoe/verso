@@ -1,6 +1,6 @@
 // API Tauri simulée pour operator-song.html, operator-browse.html (qui pose
 // window.__fixtureBrowse), operator-settings.html (complétée par
-// settings-stub.js) et utility.html : données déterministes, aucun accès fichier.
+// settings-stub.js) : données déterministes, aucun accès fichier.
 // Appels notés dans window.__fixtureCalls. `?update=1.2.3` simule une mise à jour
 // disponible, `?update=fail` une vérification impossible.
 //

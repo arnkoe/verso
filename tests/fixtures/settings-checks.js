@@ -110,7 +110,7 @@ async function runAll() {
   // Le navigateur ne doit pas resservir d'anciens scripts.
   const html = await (await fetch('../../src/operator.html', { cache: 'reload' })).text();
   const files = [...html.matchAll(/(?:src|href)="(assets\/(?:js|css)\/[^"]+)"/g)].map(m => '../../src/' + m[1]);
-  await Promise.all([...files, 'operator-song-stub.js', 'settings-stub.js', 'operator-settings.html', 'utility.html', '../../src/utility.html', '../../src/assets/js/utility.js']
+  await Promise.all([...files, 'operator-song-stub.js', 'settings-stub.js', 'operator-settings.html']
     .map(f => fetch(f, { cache: 'reload' })));
 
   const only = new URLSearchParams(location.search).get('only');

@@ -6,7 +6,7 @@ import { load } from './load.mjs';
 
 const src = new URL('../../src/', import.meta.url);
 const { fr, en } = load(['i18n.js'])('I18N');
-const html = Object.fromEntries(['operator.html', 'utility.html', 'projection.html'].map(f => [f, readFileSync(new URL(f, src), 'utf8')]));
+const html = Object.fromEntries(['operator.html', 'projection.html'].map(f => [f, readFileSync(new URL(f, src), 'utf8')]));
 const scripts = readdirSync(new URL('assets/js/', src)).filter(f => f.endsWith('.js') && f !== 'i18n.js')
   .map(f => [f, readFileSync(new URL('assets/js/' + f, src), 'utf8')]);
 const code = [...Object.values(html), ...scripts.map(([, text]) => text)].join('\n');
