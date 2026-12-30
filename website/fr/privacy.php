@@ -37,7 +37,7 @@
     </nav>
 
     <article class="guide">
-      <p>Dernière mise à jour&nbsp;: 23 décembre 2026.</p>
+      <p>Dernière mise à jour&nbsp;: 29 décembre 2026.</p>
       <p>Cette politique concerne Verso, le logiciel gratuit de projection de chants et de textes de la Bible pour macOS et Windows (publié sur le Microsoft Store sous le nom «&nbsp;Verso Projection&nbsp;»), ainsi que le site verso.akurba.com. Verso est édité par AKurba.</p>
 
       <h2 id="en-bref">En bref</h2>

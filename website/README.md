@@ -115,7 +115,7 @@ GitHub cannot be reached, the page links to the README on GitHub.
 ## Screenshots
 
 The images in `img/` are captures of the real Verso interface (operator
-window in French and English, projection slides). Regenerate them after a
+window and projection slides, in French and English). Regenerate them after a
 visible change to the app:
 
 ```bash

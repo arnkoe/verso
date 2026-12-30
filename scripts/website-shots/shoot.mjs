@@ -286,12 +286,13 @@ for (const lang of ['fr', 'en']) {
   await page.shot(`content-${lang}.webp`);
   await page.close();
   }
-}
 
-if (want('slides')) {
-  await slide('slide-song.webp', songSlide);
-  await slide('slide-bible-lsg.webp', bibleSlides.lsg);
-  await slide('slide-bible-drb.webp', bibleSlides.drb);
+  // Projection screen: what the songs and Bible shots above project.
+  if (want('slides')) {
+  await slide(`slide-song-${lang}.webp`, songSlide);
+  await slide(`slide-bible-lsg-${lang}.webp`, bibleSlides.lsg);
+  await slide(`slide-bible-drb-${lang}.webp`, bibleSlides.drb);
+  }
 }
 
 ws.close();

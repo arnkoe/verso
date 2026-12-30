@@ -44,7 +44,7 @@
           <figcaption>What you see</figcaption>
         </figure>
         <figure class="stage-screen">
-          <img class="slide" src="img/slide-song.webp" width="1600" height="900" alt="The same verse shown in large type on the projection screen.">
+          <img class="slide" src="img/slide-song-en.webp" width="1600" height="900" alt="The same verse shown in large type on the projection screen.">
           <figcaption>What the congregation sees</figcaption>
         </figure>
       </div>
@@ -91,11 +91,11 @@
         <img class="shot" src="img/bible-en.webp" width="2560" height="1640" loading="lazy" alt="John 3 open in Verso, verse 16 on screen, with the DRB, DRR and LSG buttons to switch translation.">
         <div class="compare">
           <figure>
-            <img class="slide" src="img/slide-bible-lsg.webp" width="1600" height="900" loading="lazy" alt="John 3:16 projected in Louis Segond 1910.">
+            <img class="slide" src="img/slide-bible-lsg-en.webp" width="1600" height="900" loading="lazy" alt="John 3:16 projected in Louis Segond 1910.">
             <figcaption>Louis Segond 1910</figcaption>
           </figure>
           <figure>
-            <img class="slide" src="img/slide-bible-drb.webp" width="1600" height="900" loading="lazy" alt="The same verse projected in Darby.">
+            <img class="slide" src="img/slide-bible-drb-en.webp" width="1600" height="900" loading="lazy" alt="The same verse projected in Darby.">
             <figcaption>Another translation, one click away</figcaption>
           </figure>
         </div>

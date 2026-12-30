@@ -44,7 +44,7 @@
           <figcaption>Ce que vous voyez</figcaption>
         </figure>
         <figure class="stage-screen">
-          <img class="slide" src="../img/slide-song.webp" width="1600" height="900" alt="La même strophe affichée en grand sur l'écran de projection.">
+          <img class="slide" src="../img/slide-song-fr.webp" width="1600" height="900" alt="La même strophe affichée en grand sur l'écran de projection.">
           <figcaption>Ce que voit l'assemblée</figcaption>
         </figure>
       </div>
@@ -91,11 +91,11 @@
         <img class="shot" src="../img/bible-fr.webp" width="2560" height="1640" loading="lazy" alt="Jean 3 ouvert dans Verso, le verset 16 en projection, avec les boutons DRB, DRR et LSG pour changer de traduction.">
         <div class="compare">
           <figure>
-            <img class="slide" src="../img/slide-bible-lsg.webp" width="1600" height="900" loading="lazy" alt="Jean 3.16 projeté en Louis Segond 1910.">
+            <img class="slide" src="../img/slide-bible-lsg-fr.webp" width="1600" height="900" loading="lazy" alt="Jean 3.16 projeté en Louis Segond 1910.">
             <figcaption>Louis Segond 1910</figcaption>
           </figure>
           <figure>
-            <img class="slide" src="../img/slide-bible-drb.webp" width="1600" height="900" loading="lazy" alt="Le même verset projeté en Darby.">
+            <img class="slide" src="../img/slide-bible-drb-fr.webp" width="1600" height="900" loading="lazy" alt="Le même verset projeté en Darby.">
             <figcaption>Une autre traduction, accessible en un clic</figcaption>
           </figure>
         </div>
