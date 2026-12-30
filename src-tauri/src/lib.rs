@@ -582,6 +582,10 @@ async fn read_dropped_file(path: String) -> Result<tauri::ipc::Response, String>
 
 // ─── ENTRÉE ─────────────────────────────────────────────────────────────────
 
+fn context() -> tauri::Context {
+    tauri::generate_context!()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -671,6 +675,56 @@ pub fn run() {
                 }
             }
         })
-        .run(tauri::generate_context!())
+        .run(context())
         .expect("erreur au lancement de Verso");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tauri::ipc::Origin;
+
+    /// Chaque fenêtre a les droits dont sa page se sert, et pas ceux des autres. Une
+    /// fenêtre oubliée ne reçoit aucun événement, sans erreur visible.
+    #[test]
+    fn each_window_has_the_permissions_its_page_uses() {
+        let mut context = context();
+        let mut allowed = |window: &str, command: &str| {
+            context.runtime_authority_mut().resolve_access(command, window, window, &Origin::Local).is_some()
+        };
+        let wrong: Vec<_> = [
+            ("operator", "plugin:event|listen", true),
+            ("operator", "plugin:event|emit", true),
+            ("operator", "plugin:dialog|open", true),
+            ("operator", "plugin:dialog|save", true),
+            ("operator", "plugin:dialog|message", true),
+            ("operator", "plugin:updater|check", true),
+            ("operator", "plugin:updater|download_and_install", true),
+            ("operator", "plugin:process|restart", true),
+            ("operator", "plugin:process|exit", false),
+            ("operator", "plugin:webview|create_webview_window", false),
+            ("projection", "plugin:event|listen", true),
+            ("projection", "plugin:window|close", true),
+            ("projection", "plugin:updater|download_and_install", false),
+            ("projection", "plugin:dialog|open", false),
+            ("shortcuts", "plugin:event|listen", true),
+            ("shortcuts", "plugin:event|emit", false),
+            ("shortcuts", "plugin:window|close", false),
+        ]
+        .into_iter()
+        .filter(|(window, command, expected)| allowed(window, command) != *expected)
+        .collect();
+        assert!(wrong.is_empty(), "{wrong:?}");
+    }
+
+    /// Le numéro de version se change à la main dans trois fichiers.
+    #[test]
+    fn version_is_the_same_everywhere() {
+        let version = |json: &str| -> String {
+            let json: serde_json::Value = serde_json::from_str(json).unwrap();
+            json["version"].as_str().unwrap().to_string()
+        };
+        assert_eq!(version(include_str!("../tauri.conf.json")), env!("CARGO_PKG_VERSION"));
+        assert_eq!(version(include_str!("../../package.json")), env!("CARGO_PKG_VERSION"));
+    }
 }
