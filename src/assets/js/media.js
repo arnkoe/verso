@@ -74,6 +74,8 @@ function closeMedia(kind) {
   document.querySelector(`#${TABS[kind].list} .content-item.active`)?.classList.remove('active');
 }
 
+const THUMB_WIDTH = 240;
+
 // Numéro du dernier PDF ouvert ou refermé : les vignettes des autres sont abandonnées.
 let _pdfThumbToken = 0;
 
@@ -89,7 +91,9 @@ function selectPdf(filename) {
   renderPdfThumbnails(state.pdf);
 }
 
-function renderPdfPageList(pageCount) {
+// `size` : taille d'une vignette. Sa place est réservée d'avance : sans cela, les
+// vignettes qui arrivent repousseraient la page projetée hors de vue.
+function renderPdfPageList(pageCount, size) {
   state.pdf.page_count = pageCount;
   // PDF remplacé par un plus court : la page projetée n'y est plus.
   if (state.pdfPage > pageCount) state.pdfPage = -1;
@@ -103,7 +107,7 @@ function renderPdfPageList(pageCount) {
         <div class="strophe-number">${i + 1}</div>
       </div>
       <div class="pdf-page-thumb" data-thumb-page="${i+1}">
-        <div class="thumb-loading">…</div>
+        <div class="thumb-loading" style="display:grid;place-items:center;width:100%;padding:0;aspect-ratio:${size.width}/${size.height};">…</div>
       </div>
     </div>
   `).join('');
@@ -119,7 +123,10 @@ async function renderPdfThumbnails(pdf) {
     const doc = await pdfjsLib.getDocument({ url }).promise;
     if (token !== _pdfThumbToken) { doc.destroy(); return; }
     const pageCount = doc.numPages;
-    renderPdfPageList(pageCount);
+    const size = document.createElement('canvas');
+    try { _sizePdfCanvas(await doc.getPage(1), size, THUMB_WIDTH); } catch (_) { /* première page abîmée */ }
+    if (token !== _pdfThumbToken) { doc.destroy(); return; }
+    renderPdfPageList(pageCount, size);
     for (let p = 1; p <= pageCount; p++) {
       if (token !== _pdfThumbToken) { doc.destroy(); return; }
       const thumb = document.querySelector(`#pdfPageList .pdf-page-thumb[data-thumb-page="${p}"]`);
@@ -127,7 +134,7 @@ async function renderPdfThumbnails(pdf) {
       try {
         const page = await doc.getPage(p);
         const canvas = document.createElement('canvas');
-        await _renderPdfPageToCanvas(page, canvas, 240);
+        await _renderPdfPageToCanvas(page, canvas, THUMB_WIDTH);
         if (token !== _pdfThumbToken) { doc.destroy(); return; }
         thumb.innerHTML = '';
         thumb.appendChild(canvas);

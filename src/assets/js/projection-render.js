@@ -227,12 +227,18 @@ async function _openPdfDoc(file) {
 // Rend une page PDF dans un canvas, aussi grande que possible dans `width` × `height`
 // pixels. Une page très haute n'est donc pas agrandie sur toute la largeur, dans un canvas
 // de plus de cent mégapixels.
-async function _renderPdfPageToCanvas(page, canvas, width, height = Infinity) {
+async function _renderPdfPageToCanvas(page, canvas, width, height) {
+  const viewport = _sizePdfCanvas(page, canvas, width, height);
+  await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+}
+
+// Donne au canvas la taille de la page, sans la dessiner. Renvoie son viewport.
+function _sizePdfCanvas(page, canvas, width, height = Infinity) {
   const base = page.getViewport({ scale: 1 });
   const viewport = page.getViewport({ scale: Math.min(width / base.width, height / base.height) });
   canvas.width = viewport.width;
   canvas.height = viewport.height;
-  await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+  return viewport;
 }
 
 /** Rend la page `file.page` d'un PDF dans un nouveau canvas, ou null si `isCurrent` devient faux. */
