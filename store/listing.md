@@ -21,8 +21,8 @@ Points à garder en tête :
   SmartScreen.
 - La version Store télécharge en revanche au lancement, comme les autres, les
   corrections des recueils et Bibles fournis avec Verso (`src-tauri/src/library.rs`).
-- « Nouveautés de cette version » vaut pour la 0.11.0, par rapport à la 0.10.2,
-  présente sur le Store au 2026-12-29 ; à réécrire pour chaque nouvelle version soumise.
+- « Nouveautés de cette version » vaut pour la 0.12.0, par rapport à la 0.11.0,
+  présente sur le Store au 2026-12-30 ; à réécrire pour chaque nouvelle version soumise.
 
 ---
 
@@ -106,17 +106,17 @@ Un problème, une idée ? Dans Verso, choisissez Signaler un problème… ou Sug
 ### Nouveautés de cette version (1 500 caractères au plus)
 
 ```text
-Verso se pilote maintenant aussi bien à la souris qu'au clavier, et l'affichage projeté se règle selon votre salle.
+Cette version rend Verso plus fiable : environ 80 corrections à la suite d'une campagne de tests complète, et quelques améliorations.
 
-- Projection : choisissez l'alignement et la position verticale du texte, une police avec ou sans serif, et un thème clair ou sombre.
-- Thème sombre également pour la fenêtre opérateur, réglé séparément.
-- Souris : parcourez les recueils et les livres de la Bible par simple clic, passez d'une strophe ou d'un verset à l'autre avec Précédent et Suivant, et fermez la projection depuis l'aperçu.
-- Les Réglages s'ouvrent dans la fenêtre principale, avec une rubrique par type de contenu.
-- Modifiez le nom et le code de vos recueils et de vos Bibles.
-- Le contenu projeté ressort mieux dans la liste : les autres lignes sont atténuées.
-- Le plan du chant est mieux séparé du titre à l'écran.
-- Signaler un problème et Suggérer une idée sont directement dans le menu Aide.
-- Correction : un chant reste trouvable par la recherche après avoir été modifié.
+- Raccourcis clavier : la liste s'ouvre dans la fenêtre principale, par le menu Aide ou par le bouton affiché tant qu'aucun contenu n'est sélectionné.
+- Recherche plus tolérante : les ligatures et la ponctuation sont ignorées pour les chants, et les PDF et images se trouvent eux aussi sans se soucier des accents ni de la ponctuation.
+- Références bibliques : les livres en plusieurs mots et les abréviations avec point sont reconnus.
+- Projection : le bas des lettres n'est plus coupé quand le texte remplit l'écran, et les retours à la ligne sont les mêmes dans l'aperçu et à l'écran.
+- PDF et images : la position est conservée quand le PDF projeté est rouvert, et un fichier remplacé sous le même nom affiche sa nouvelle version.
+- Éditeur de chants : les numéros de strophe et les sections sont conservés.
+- Import plus robuste des fichiers OpenLyrics, OSIS et Zefania.
+- Ctrl+W ferme la fenêtre.
+- Les erreurs de fichier sont expliquées plus clairement, en français comme en anglais.
 ```
 
 ### Fonctionnalités (20 au plus, 200 caractères chacune)
@@ -213,17 +213,17 @@ A problem, an idea? In Verso, choose Report a Problem… or Suggest an Idea… i
 ### What's new in this version (1,500 characters max)
 
 ```text
-Verso now works as well with the mouse as with the keyboard, and you can adapt the projected text to your room.
+This version makes Verso more reliable: about 80 fixes following a full test campaign, plus a few improvements.
 
-- Projection: choose the alignment and vertical position of the text, a serif or sans serif font, and a light or dark theme.
-- A dark theme for the operator window too, set separately.
-- Mouse: browse songbooks and Bible books with a click, step through verses with Previous and Next, and close the projection from the preview.
-- Settings open inside the main window, with one section per type of content.
-- Edit the name and code of your own songbooks and Bibles.
-- The projected item stands out better in the list: the other rows are dimmed.
-- The song plan is set apart more clearly from the title on screen.
-- Report a Problem and Suggest an Idea are now directly in the Help menu.
-- Fix: a song can still be found by searching after it has been edited.
+- Keyboard shortcuts: the list opens inside the main window, from the Help menu or from the button shown while no content is selected.
+- More tolerant search: ligatures and punctuation are ignored for songs, and PDFs and images can now be found regardless of accents and punctuation too.
+- Bible references: multi-word books and abbreviations with a dot are recognized.
+- Projection: the bottom of letters is no longer cut off when the text fills the screen, and lines break at the same words in the preview and on screen.
+- PDFs and images: the position is kept when the projected PDF is opened again, and a file replaced under the same name shows its new version.
+- Song editor: verse numbers and sections are preserved.
+- More robust import of OpenLyrics, OSIS and Zefania files.
+- Ctrl+W closes the window.
+- File errors are explained more clearly, in both English and French.
 ```
 
 ### Product features (20 max, 200 characters each)
