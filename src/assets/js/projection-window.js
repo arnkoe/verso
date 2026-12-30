@@ -56,7 +56,8 @@ async function openProjection() {
     }
 
     // Toujours en plein écran sur l'écran cible (s'adapte à sa résolution).
-    await apiOpenProjection(target.x, target.y, target.width, target.height);
+    try { await apiOpenProjection(target.x, target.y, target.width, target.height); }
+    catch (e) { alert(t('screen.openFailed', { err: String(e) })); }
   } finally {
     _openingProjection = false;
   }
