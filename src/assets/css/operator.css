@@ -791,7 +791,10 @@ body {
   font-weight: 600;
   color: var(--ink);
 }
+/* Le sous-titre se rattache au titre : 4 px entre les deux lignes, au lieu du
+   gap commun du bloc. */
 .empty-state-text {
+  margin-top: calc(var(--sp-1) - var(--sp-3));
   font-size: var(--fs-md);
   color: var(--mute-2);
   max-width: 320px;
