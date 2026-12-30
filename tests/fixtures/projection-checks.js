@@ -835,6 +835,43 @@ for (const align of ['left', 'center']) for (const valign of ['top', 'center']) 
 
 // ─── MASQUER, FERMER, ROUVRIR, REPRENDRE ─────────────────────────────────────
 
+// Bas de la dernière ligne et haut de la première, dessinés hors de leur boîte de
+// ligne (interligne de 1,1), quand le texte remplit toute la hauteur.
+check('textes : lettres entières quand le texte remplit l’écran', async o => {
+  const s = await openScreen(o);
+  const texts = { chant: song(lines(10, 'ÅÉ gjpqyç')), verset: bible('ÅÉ gjpqyç Seigneur '.repeat(30)) };
+  for (const font of ['sans', 'serif']) for (const [name, state] of Object.entries(texts)) {
+    o.w.localStorage.setItem('verso.projectionFont', font);
+    o.get("tauriEvent.emit('projection-layout-changed')");
+    s.get('applyState')(null);
+    s.get('applyState')(state);
+    await o.settle(80);
+    const box = s.$('.verse-text, .bible-text');
+    const inner = box.firstElementChild;
+    ok(box.clientHeight - inner.scrollHeight < 40, `${font}, ${name} : le texte ne remplit pas l’écran`);
+    const { fontFamily, fontSize, fontWeight } = s.w.getComputedStyle(inner);
+    const pen = s.w.document.createElement('canvas').getContext('2d');
+    pen.font = `${fontWeight} ${fontSize} ${fontFamily}`;
+    const { actualBoundingBoxDescent: down, actualBoundingBoxAscent: up } = pen.measureText('ÅÉgjpqyç');
+    // Repère vide posé sur la ligne de base.
+    const baseline = where => {
+      const mark = s.w.document.createElement('span');
+      mark.style.display = 'inline-block';
+      inner[where](mark);
+      const y = mark.getBoundingClientRect().bottom;
+      mark.remove();
+      return y;
+    };
+    const scale = s.$('#screen').getBoundingClientRect().height / 900;
+    const [top, bottom] = [baseline('prepend') - up * scale, baseline('append') + down * scale];
+    for (let el = inner; el.id !== 'root'; el = el.parentElement) {
+      if (s.w.getComputedStyle(el).overflowY === 'visible') continue;
+      const clip = el.getBoundingClientRect();
+      ok(top >= clip.top && bottom <= clip.bottom, `${font}, ${name} : lettres rognées par ${el.className || el.id} (${(top - clip.top).toFixed(1)}, ${(clip.bottom - bottom).toFixed(1)})`);
+    }
+  }
+});
+
 check('fenêtre : masquer et réafficher, des deux côtés', async o => {
   setMedia(o, { pdf: PDFS, images: IMAGES });
   const s = await openScreen(o);
