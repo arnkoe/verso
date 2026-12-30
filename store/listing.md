@@ -32,9 +32,9 @@ Points à garder en tête :
 | --- | --- |
 | Catégorie | **Productivité** (pas de sous-catégorie) |
 | Alternative | Style de vie → Centres d'intérêt particuliers (*Lifestyle → Special interest*), si l'on préfère mettre en avant l'usage en église. À choisir dans la liste réelle de Partner Center. |
-| Site web | https://verso.akurba.com |
-| Coordonnées du support | https://verso.akurba.com (et le formulaire **Signaler un problème…** du menu **Aide**) |
-| Politique de confidentialité | https://verso.akurba.com/privacy.html (version française : https://verso.akurba.com/fr/privacy.html). Page rédigée par une autre session : vérifier qu'elle est en ligne avant de soumettre. Elle est nécessaire car le formulaire de retour peut transmettre une adresse e-mail. |
+| Site web | https://versoprojection.app |
+| Coordonnées du support | https://versoprojection.app (et le formulaire **Signaler un problème…** du menu **Aide**) |
+| Politique de confidentialité | https://versoprojection.app/privacy.html (version française : https://versoprojection.app/fr/privacy.html). Page rédigée par une autre session : vérifier qu'elle est en ligne avant de soumettre. Elle est nécessaire car le formulaire de retour peut transmettre une adresse e-mail. |
 | Copyright (les deux langues) | `© 2026 AKurba` |
 | Prix | Gratuit |
 | Publicité | Aucune |

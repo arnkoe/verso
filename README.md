@@ -14,7 +14,7 @@ The interface is available in **English** (the default) and **French**; you can 
 
 ## Installing Verso
 
-The simplest way: go to **[verso.akurba.com](https://verso.akurba.com)** and click the download button, which picks the right option for your computer. On Windows, it opens the **[Microsoft Store](https://apps.microsoft.com/detail/9NWQB0RHD7SQ)**, where Verso is called **Verso Projection**: no warning, and the Store takes care of updates. On Mac, it downloads the right file: then skip to step 3.
+The simplest way: go to **[versoprojection.app](https://versoprojection.app)** and click the download button, which picks the right option for your computer. On Windows, it opens the **[Microsoft Store](https://apps.microsoft.com/detail/9NWQB0RHD7SQ)**, where Verso is called **Verso Projection**: no warning, and the Store takes care of updates. On Mac, it downloads the right file: then skip to step 3.
 
 You can also download the files from GitHub:
 
@@ -355,7 +355,7 @@ One-time setup:
 
 For each version, download the `verso-msix` artifact from the workflow run and upload the `.msix` to a new Partner Center submission. The package declares French and English, so the Store listing needs both languages. The package version is the app version followed by `.0` (`0.8.0` → `0.8.0.0`). WebView2 is not bundled: it ships with Windows 11 and up-to-date Windows 10.
 
-The listing content (descriptions, features, keywords, age rating answers, `runFullTrust` justification) is in `store/listing.md` and `store/age-rating.md`, the screenshots in `store/screenshots/` (regenerated with `node store/shoot-store.mjs`). The privacy policy URL to give is https://verso.akurba.com/privacy.html.
+The listing content (descriptions, features, keywords, age rating answers, `runFullTrust` justification) is in `store/listing.md` and `store/age-rating.md`, the screenshots in `store/screenshots/` (regenerated with `node store/shoot-store.mjs`). The privacy policy URL to give is https://versoprojection.app/privacy.html.
 
 Local build on Windows:
 
@@ -364,7 +364,7 @@ npm run build -- --no-bundle --features store
 ./scripts/build-msix.ps1 -IdentityName "<Name>" -Publisher "CN=<...>" -PublisherDisplayName "<name>"
 ```
 
-The website user guide (https://verso.akurba.com/guide.html) is the part of this README between the `<!-- website:start -->` and `<!-- website:end -->` markers. The site reads it from GitHub on every visit, so editing that part and pushing it to `master` is enough to update it. See `website/README.md`.
+The website user guide (https://versoprojection.app/guide.html) is the part of this README between the `<!-- website:start -->` and `<!-- website:end -->` markers. The site reads it from GitHub on every visit, so editing that part and pushing it to `master` is enough to update it. See `website/README.md`.
 
 ### Code structure
 
@@ -400,6 +400,6 @@ src-tauri/                 Rust backend
   resources/               bundled collections and Bibles included with Verso + images
   tauri.conf.json          config (windows, CSP, bundle)
 
-website/                   site at https://verso.akurba.com (no build step)
+website/                   site at https://versoprojection.app (no build step)
   feedback.php             relays "Report a problem" / "Suggest an idea" by e-mail
 ```
