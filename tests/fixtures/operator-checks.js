@@ -343,6 +343,40 @@ check('éditeur : échec, texte vide et annulation', async o => {
   ok(o.$(EDITOR).value.startsWith('S1\nPremière'), 'le texte annulé revient');
 });
 
+// Recueil corrigé à la main pendant que Verso est ouvert : les rangs, donc les
+// identifiants, ont glissé, et celui du chant ouvert désigne maintenant un homonyme.
+check('éditeur : recueil modifié dans le dossier depuis l’ouverture', async o => {
+  const alerts = [];
+  o.w.alert = m => alerts.push(m);
+  await o.openSong(1);
+  await edit(o, 'Neuf');
+  const song = o.data.songs.find(s => s.id === 1);
+  o.data.songs.push({ ...song, id: 1, verses: [{ type: 'verse', number: 1, text: 'Homonyme' }] });
+  song.id = 901;
+  o.fail.update_song = 'Ce chant a changé';
+  await o.click('#btnSaveSong');
+  delete o.fail.update_song;
+  await o.click('#btnSaveSong');
+  same(o.data.songs.find(s => s.id === 1).verses[0].text, 'Homonyme', 'homonyme écrasé');
+  same(alerts.length, 2);
+  ok(alerts[1].includes('Copiez votre texte'), alerts[1]);
+  same([o.$(EDITOR).value, o.$('#btnSaveSong').disabled], ['Neuf', false], 'saisie gardée');
+  // Le chant se rouvre depuis la liste, relue.
+  await o.type('#songSearchInput', 'personnel');
+  await o.click('#songList [data-song-id="901"]');
+  same([alerts.length, o.get('state.songId'), !!o.$(EDITOR)], [2, 901, false]);
+});
+
+// La liste affichée est relue quand un de ses chants n'existe plus sous cet identifiant.
+check('chants : liste périmée relue', async o => {
+  o.w.alert = () => {};
+  await o.type('#songSearchInput', 'personnel');
+  o.data.songs.find(s => s.id === 1).id = 901;
+  await o.click('#songList [data-song-id="1"]');
+  await o.click('#songList [data-song-id="901"]');
+  same(o.get('state.songId'), 901);
+});
+
 check('éditeur : enregistré mais relecture impossible', async o => {
   const alerts = [];
   o.w.alert = m => alerts.push(m);

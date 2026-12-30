@@ -188,13 +188,22 @@ function markActiveSong() {
   });
 }
 
+// Un recueil a été modifié dans le dossier Verso : les identifiants de la liste sont
+// périmés, et plus aucun de ses chants ne s'ouvrirait.
+function _rereadSongList() {
+  invalidateSongCache();
+  return loadSongCache().then(refreshSongList).catch(showSongsError);
+}
+
 let songReqSeq = 0;
 async function loadSong(id) {
   const seq = ++songReqSeq;
   let song;
   try { song = await apiGetSong(id); }
   catch (err) {
-    if (seq === songReqSeq) alert(t('common.error', { err: String(err) }));
+    if (seq !== songReqSeq) return;
+    alert(t('common.error', { err: String(err) }));
+    _rereadSongList();
     return;
   }
   // Un autre chant a été demandé entre-temps.
@@ -330,9 +339,17 @@ async function saveSong() {
   const id = state.songId;
   const seq = songReqSeq;
   try {
+    if (id == null) throw t('song.changed');
     await apiUpdateSong(id, verses);
   } catch (e) {
     alert(t('common.error', { err: String(e) }));
+    // Le recueil a pu changer sur le disque : cet identifiant désigne alors un autre
+    // chant, qu'un second essai écraserait.
+    const now = id == null ? null : await apiGetSong(id).catch(() => null);
+    if (seq === songReqSeq && JSON.stringify(now) !== JSON.stringify(state.song)) {
+      state.songId = null;
+      await _rereadSongList();
+    }
     btn.disabled = false;
     return;
   }
