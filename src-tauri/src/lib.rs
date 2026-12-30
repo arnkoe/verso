@@ -811,7 +811,7 @@ mod tests {
             ("projection", "plugin:dialog|open", false),
             ("shortcuts", "plugin:event|listen", true),
             ("shortcuts", "plugin:event|emit", false),
-            ("shortcuts", "plugin:window|close", false),
+            ("shortcuts", "plugin:window|close", true),
         ]
         .into_iter()
         .filter(|(window, command, expected)| allowed(window, command) != *expected)

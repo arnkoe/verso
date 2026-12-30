@@ -564,6 +564,16 @@ check('raccourcis : langue et thème suivis', { page: 'utility.html' }, async p 
   equal(p.d.documentElement.dataset.theme, undefined);
 });
 
+for (const [platform, closes] of [['Win32', 1], ['MacIntel', 0]]) {
+  check('raccourcis : Ctrl+W ferme la fenêtre, ' + platform, { page: 'utility.html', query: 'platform=' + platform }, async p => {
+    const closed = () => p.calls('close_window').length;
+    p.key('w');
+    equal(closed(), 0);
+    equal(p.key('w', { ctrlKey: true }).defaultPrevented, !!closes);
+    equal(closed(), closes);
+  });
+}
+
 for (const mod of ['metaKey', 'ctrlKey']) {
   check('raccourcis : chacun fait ce qui est annoncé, ' + mod, { query: CLOSED }, async p => {
     const tab = () => p.ev('state.activeTab');
