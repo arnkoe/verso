@@ -225,7 +225,8 @@ window.addEventListener('focus', () => {
 (async function _restoreProjection() {
   try {
     const s = await apiGetProjectionState();
-    if (s && s.type) {
+    // Réponse en retard : ce qui a été projeté entre-temps l'emporte.
+    if (s && s.type && !state.projection) {
       applyProjectionState(s);
     }
   } catch (_) {}

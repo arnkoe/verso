@@ -117,7 +117,13 @@
     },
     list_content: () => [],
     list_monitors: () => [{ name: 'Écran', x: 0, y: 0, width: 1920, height: 1080, is_primary: true }],
-    get_projection_state: () => projection,
+    // `?slowState=300` : l'état lu au lancement n'arrive qu'après ce délai.
+    async get_projection_state() {
+      const read = structuredClone(projection);
+      const wait = Number(new URLSearchParams(location.search).get('slowState'));
+      if (wait) await new Promise(done => setTimeout(done, wait));
+      return read;
+    },
     // Émis vers toutes les fenêtres, y compris celle qui l'a envoyé.
     set_projection_state({ payload }) {
       const sent = projection = sortKeys(payload);
@@ -163,7 +169,7 @@
       emit,
     },
     dialog: { open: async () => null },
-    window: { getCurrentWindow: () => ({ isVisible: async () => true, onDragDropEvent: async () => () => {} }) },
+    window: { getCurrentWindow: () => ({ close: async () => { calls.push({ cmd: 'close_window' }); }, isVisible: async () => true, onDragDropEvent: async () => () => {} }) },
     webview: { getCurrentWebview: () => ({ onDragDropEvent: async fn => { dragListeners.push(fn); return () => {}; } }) },
     updater: {
       async check() {

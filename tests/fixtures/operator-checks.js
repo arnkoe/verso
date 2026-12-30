@@ -16,11 +16,11 @@ function ok(value, what) {
   if (!value) throw new Error(what);
 }
 
-async function openOperator({ lang = 'fr', size = [1280, 820], projection, page = 'operator-browse.html' } = {}) {
+async function openOperator({ lang = 'fr', size = [1280, 820], projection, slowState, page = 'operator-browse.html' } = {}) {
   localStorage.clear();
   const frame = document.createElement('iframe');
   [frame.width, frame.height] = size;
-  const query = new URLSearchParams({ lang, ...(projection && { projection: JSON.stringify(projection) }) });
+  const query = new URLSearchParams({ lang, ...(projection && { projection: JSON.stringify(projection) }), ...(slowState && { slowState }) });
   frame.src = `${page}?${query}`;
   document.body.append(frame);
   const w = frame.contentWindow;
@@ -835,6 +835,14 @@ for (const theme of ['light', 'dark']) {
     test([EDITOR, '#btnSaveSong', '#btnCancelSong']);
   });
 }
+
+const shownText = verseText => ({ type: 'song', songId: 1, songTitle: 'Chant personnel', verse: 0, verseText });
+check('lancement : ancien état reçu après une nouvelle projection', { projection: shownText('Ancienne'), slowState: 600 }, async o => {
+  same(o.get('state.projection'), null, 'état déjà reçu');
+  o.get(`project(${JSON.stringify(shownText('Nouvelle'))})`);
+  await sleep(700);
+  same(o.get('state.projection.verseText'), 'Nouvelle');
+});
 
 // ─── TAILLES ───────────────────────────────────────────────────────────────
 
