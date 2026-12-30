@@ -824,6 +824,253 @@ for (const align of ['left', 'center']) for (const valign of ['top', 'center']) 
   });
 }
 
+// ─── MASQUER, FERMER, ROUVRIR, REPRENDRE ─────────────────────────────────────
+
+check('fenêtre : masquer et réafficher, des deux côtés', async o => {
+  setMedia(o, { pdf: PDFS, images: IMAGES });
+  const s = await openScreen(o);
+  // Rien n'a encore été projeté : les raccourcis ne font rien de visible.
+  s.key('p', { ctrlKey: true });
+  s.key('m', { ctrlKey: true });
+  await o.settle();
+  same([shown(s.el), o.get('state.projection')], ['vide', { type: 'blank' }]);
+  for (const state of [TEXT, VERSE, PDF2, IMAGE]) {
+    const both = async (expected, what) => until(() => kindShown(s.el) === expected && kindShown(preview(o)) === expected, `${state.type}, ${what} : ${expected}`);
+    o.get(`project(${JSON.stringify(state)})`);
+    await both(state.type, 'projeté');
+    s.key('m', { metaKey: true });
+    await both('vide', 'masqué depuis la projection');
+    same([o.get('state.projection.type'), o.get('state.projection.previous.type'), s.el.classList.contains('active')], ['blank', state.type, false]);
+    s.key('m', { ctrlKey: true });
+    s.key('P', { ctrlKey: true });
+    await both(state.type, 'réaffiché depuis la projection');
+    await o.click('#btnHideProjection');
+    await both('vide', 'masqué depuis l’opérateur');
+    s.key('p', { metaKey: true });
+    await both(state.type, 'réaffiché depuis la projection');
+    await o.click('#btnHideProjection');
+    await o.key('p', { ctrlKey: true });
+    await both(state.type, 'réaffiché depuis l’opérateur');
+  }
+  // Autres touches et combinaisons : sans effet.
+  const before = o.get('projectionKey(state.projection)');
+  for (const [key, options] of [['m', {}], ['p', {}], ['m', { ctrlKey: true, shiftKey: true }], ['p', { metaKey: true, altKey: true }], ['Enter', {}], ['ArrowDown', {}]]) s.key(key, options);
+  await o.settle();
+  same([o.get('projectionKey(state.projection)'), s.closed()], [before, 0]);
+  s.key('Escape');
+  same(s.closed(), 1, 'Échap');
+});
+
+check('fenêtre : fermée puis rouverte', async o => {
+  setMedia(o, { pdf: PDFS, images: IMAGES });
+  for (const state of [TEXT, VERSE, PDF2, IMAGE]) {
+    let s = await openScreen(o);
+    o.get(`project(${JSON.stringify(state)})`);
+    await until(() => kindShown(s.el) === state.type, state.type);
+    s.close();
+    s = await openScreen(o);
+    await until(() => kindShown(s.el) === state.type, `${state.type} après réouverture`);
+    // Changée pendant la fermeture.
+    s.close();
+    o.get(`project(${JSON.stringify({ ...TEXT, verseText: 'Autre strophe' })})`);
+    await o.settle();
+    s = await openScreen(o);
+    await until(() => shown(s.el).includes('Autre strophe'), 'contenu projeté fenêtre fermée');
+    // Masquée : elle rouvre vide, et le dernier contenu revient.
+    await o.click('#btnHideProjection');
+    s.close();
+    s = await openScreen(o);
+    await o.settle();
+    same(shown(s.el), 'vide');
+    s.key('p', { ctrlKey: true });
+    await until(() => shown(s.el).includes('Autre strophe'), 'réaffiché');
+    s.close();
+  }
+});
+
+check('fenêtre : réponse initiale plus lente qu’une nouvelle projection', async o => {
+  o.get(`project(${JSON.stringify({ ...TEXT, verseText: 'Ancienne strophe' })})`);
+  await o.settle();
+  const real = o.handlers.get_projection_state;
+  let release;
+  const gate = new Promise(done => { release = done; });
+  o.handlers.get_projection_state = async () => { const old = structuredClone(real()); await gate; return old; };
+  const s = await openScreen(o);
+  o.get(`project(${JSON.stringify({ ...TEXT, verseText: 'Nouvelle strophe' })})`);
+  await until(() => shown(s.el).includes('Nouvelle strophe'), 'nouvelle strophe');
+  release();
+  await sleep(60);
+  ok(shown(s.el).includes('Nouvelle strophe'), `la réponse en retard ramène : ${shown(s.el)}`);
+});
+
+for (const [name, state, expected] of [
+  ['chant', TEXT, 'song'], ['verset', VERSE, 'bible'], ['PDF', PDF2, 'pdf'], ['image', IMAGE, 'image'],
+  ['masqué', { type: 'blank', previous: TEXT }, 'vide'], ['jamais projeté', null, 'vide'],
+  ['objet vide', {}, 'vide'], ['type inconnu', { type: 'video', filename: 'x' }, 'vide'],
+]) {
+  check(`fenêtre : reprise au lancement, ${name}`, { projection: state }, async o => {
+    setMedia(o, { pdf: PDFS, images: IMAGES });
+    // La page a démarré avant setMedia : ce qui dépend d'un fichier est relu.
+    o.get('_mediaUrlCache.clear(); updatePreview(state.projection)');
+    const s = await openScreen(o);
+    await until(() => kindShown(s.el) === expected && kindShown(preview(o)) === expected, expected);
+    await sleep(60);
+    same([kindShown(s.el), kindShown(preview(o))], [expected, expected]);
+    if (name === 'masqué') {
+      await o.key('p', { ctrlKey: true });
+      await until(() => kindShown(s.el) === 'song', 'réaffiché');
+    }
+  });
+}
+
+check('réglages changés pendant une projection', async o => {
+  setMedia(o, { pdf: PDFS, images: IMAGES });
+  const s = await openScreen(o);
+  const change = async (id, value) => {
+    const select = o.$(id);
+    select.value = value;
+    select.dispatchEvent(new o.w.Event('change', { bubbles: true }));
+    await o.settle(60);
+  };
+  o.get("openSettings('projection')");
+  const css = (w, selector, prop) => w.w.getComputedStyle(w.$(selector))[prop];
+  o.get(`project(${JSON.stringify(song(lines(12)))})`);
+  await until(() => kindShown(s.el) !== 'vide', 'chant');
+  for (const [id, value, prop, expected] of [
+    ['#projectionAlignSelect', 'center', 'textAlign', 'center'], ['#projectionAlignSelect', 'left', 'textAlign', 'left'],
+    ['#projectionValignSelect', 'center', 'justifyContent', 'center'], ['#projectionValignSelect', 'top', 'justifyContent', 'flex-start'],
+  ]) {
+    await change(id, value);
+    for (const w of [s, o]) same(css(w, '.verse-text', prop), expected, `${id} ${value}`);
+  }
+  for (const font of ['serif', 'sans']) {
+    await change('#projectionFontSelect', font);
+    await sleep(150);
+    for (const w of [s, o]) ok(css(w, '.verse-text', 'fontFamily').startsWith(font === 'serif' ? '"Source Serif 4"' : 'Figtree'), font);
+    inspectText(s.w, s.el, song(lines(12)), `police ${font}`);
+    inspectText(o.w, preview(o), song(lines(12)), `police ${font}, aperçu`);
+  }
+  const seen = watch(s.el);
+  for (const state of [TEXT, PDF1, IMAGE]) {
+    o.get(`project(${JSON.stringify(state)})`);
+    await until(() => kindShown(s.el) === state.type, state.type);
+    for (const theme of ['dark', 'light']) {
+      o.get("openSettings('general')");
+      await change('#projectionThemeSelect', theme);
+      const color = theme === 'dark' ? 'rgb(0, 0, 0)' : 'rgb(255, 255, 255)';
+      same([css(s, '#screen', 'backgroundColor'), css(o, '#previewStage', 'backgroundColor')], [color, color], theme);
+      same(kindShown(s.el), state.type);
+    }
+  }
+  ok(!seen.includes('vide'), 'écran vide');
+  // Langue changée : le plan du chant et la mention du verset suivent, l'image reste.
+  o.get("setLang('en', _retranslateDynamic)");
+  await o.settle();
+  same(kindShown(s.el), 'image');
+  same(o.projected().type, 'image');
+});
+
+// ─── CHOIX DE L'ÉCRAN ────────────────────────────────────────────────────────
+
+const BUILTIN = { name: null, is_internal: true, is_primary: true, x: 0, y: 0, width: 1470, height: 956 };
+const EPSON = { name: 'Epson', is_primary: false, x: 1470, y: 0, width: 1920, height: 1080 };
+const SONY = { name: 'Sony', is_primary: false, x: -1280, y: 0, width: 1280, height: 720 };
+
+for (const lang of ['fr', 'en']) {
+  check(`écran : bouton Projeter dans chaque état (${lang})`, { lang }, async o => {
+    const alerts = [];
+    o.w.alert = text => alerts.push(text);
+    let screens = [];
+    o.handlers.list_monitors = () => screens;
+    const target = () => o.calls('open_projection').at(-1)?.x;
+    const opened = () => o.calls('open_projection').length;
+    await o.click('#btnProject');
+    same([alerts.pop(), opened()], [lang === 'fr' ? 'Aucun écran détecté.' : 'No screen detected.', 0]);
+    o.fail.list_monitors = 'refusé';
+    await o.click('#btnProject');
+    same([alerts.pop(), opened()], [lang === 'fr' ? 'Impossible de lister les écrans : refusé' : 'Cannot list screens: refusé', 0]);
+    delete o.fail.list_monitors;
+    const saved = () => JSON.parse(o.w.localStorage.getItem('verso.projectionMonitor'))?.name ?? null;
+    // Un seul écran : le principal sert, sans être mémorisé.
+    screens = [BUILTIN];
+    await o.click('#btnProject');
+    same([target(), saved()], [0, null], 'écran unique');
+    // Un projecteur branché : choisi et mémorisé.
+    screens = [BUILTIN, EPSON, SONY];
+    await o.click('#btnProject');
+    same([target(), saved()], [1470, 'Epson'], 'projecteur branché');
+    // Débranché : un autre écran sert en attendant, le choix est gardé.
+    screens = [BUILTIN];
+    await o.click('#btnProject');
+    same([target(), saved()], [0, 'Epson'], 'débranché');
+    screens = [BUILTIN, SONY];
+    await o.click('#btnProject');
+    same([target(), saved()], [-1280, 'Epson'], 'remplacé en attendant');
+    o.get("openSettings('projection')");
+    await o.settle();
+    same(o.$('#screenSelect').selectedOptions[0].textContent, lang === 'fr' ? 'Epson (non connecté)' : 'Epson (not connected)');
+    o.get('closeSettings()');
+    // Rebranché ailleurs, avec une autre résolution.
+    screens = [BUILTIN, SONY, { ...EPSON, x: 0, y: -1080, width: 1280 }];
+    await o.click('#btnProject');
+    same([o.calls('open_projection').at(-1), saved()], [{ x: 0, y: -1080, width: 1280, height: 1080 }, 'Epson'], 'rebranché');
+    // Choisi dans les Réglages.
+    o.get("openSettings('projection')");
+    await o.settle();
+    o.$('#screenSelect').value = '1';
+    o.$('#screenSelect').dispatchEvent(new o.w.Event('change', { bubbles: true }));
+    o.get('closeSettings()');
+    await o.click('#btnProject');
+    same([target(), saved()], [-1280, 'Sony']);
+    same(alerts, []);
+    // Double clic pendant l'ouverture : une seule fenêtre.
+    const before = opened();
+    o.delay.open_projection = 50;
+    o.click('#btnProject');
+    o.click('#btnProject');
+    await o.settle(120);
+    same(opened(), before + 1, 'double clic');
+  });
+}
+
+check('écran : ouverture refusée', async o => {
+  const alerts = [];
+  o.w.alert = text => alerts.push(text);
+  o.fail.open_projection = 'Création fenêtre projection : refusée';
+  await o.click('#btnProject');
+  same([alerts.length, /refusée/.test(alerts[0])], [1, true], 'message');
+  same(o.$('#btnCloseProjection').hidden, true);
+  delete o.fail.open_projection;
+  await o.click('#btnProject');
+  same(o.$('#btnCloseProjection').hidden, false, 'nouvel essai');
+  await o.click('#btnCloseProjection');
+  same(o.$('#btnCloseProjection').hidden, true);
+});
+
+// ─── MÉMOIRE ─────────────────────────────────────────────────────────────────
+
+check('mémoire : 300 contenus à la suite', async o => {
+  setMedia(o, { pdf: PDFS, images: IMAGES });
+  // Compte les canvas et images encore vivants, une fois la mémoire récupérée.
+  const s = await openScreen(o);
+  for (const w of [o, s]) w.get(`{ window.__made = []; const make = document.createElement;
+    document.createElement = function (tag) { const el = make.apply(document, arguments); if (/^(canvas|img)$/.test(tag)) __made.push(new WeakRef(el)); return el; }; }`);
+  const queue = Array.from({ length: 300 }, (_, i) => [
+    { type: 'pdf', filename: 'nombreuses.pdf', page: i % 120 + 1 }, { type: 'pdf', filename: ['melange.pdf', 'restreint.pdf', 'rotation.pdf', 'une-page.pdf'][i % 4], page: 1 }, IMAGE, { ...TEXT, verse: i }][i % 4]);
+  for (const [i, state] of queue.entries()) {
+    o.get(`project(${JSON.stringify(state)})`);
+    if (i % 3 === 0) await sleep(15);
+  }
+  await until(() => kindShown(s.el) === 'song' && kindShown(preview(o)) === 'song', 'dernier contenu');
+  for (const w of [o, s]) {
+    ok(w.get('_pdfDocCache.size') <= 3, 'documents');
+    same(w.get('document.querySelectorAll("body > canvas, #screen canvas, #previewContent canvas").length'), 0, 'canvas restés dans la page');
+    ok(w.get('_mediaUrlCache.size') <= 6, 'adresses');
+  }
+  o.liveMedia = () => [o, s].map(w => w.get('[__made.length, __made.filter(r => r.deref()).length]'));
+  window.__liveMedia = o.liveMedia();
+});
+
 // ─── LANCEMENT ───────────────────────────────────────────────────────────────
 
 (async () => {
