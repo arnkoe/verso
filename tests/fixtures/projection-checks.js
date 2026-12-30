@@ -75,9 +75,10 @@ function shown(el) {
   return el.textContent.trim().replace(/\s+/g, ' ') || 'vide';
 }
 
-// Attend que `test` soit vrai (rendus de PDF et décodages d'images), 15 s au plus.
+// Attend que `test` soit vrai (rendus de PDF et décodages d'images), une minute au plus : pdf.js avance au rythme de l'affichage, très lent
+// si le volet du navigateur est masqué.
 async function until(test, what) {
-  for (let i = 0; i < 1500; i++) {
+  for (const start = performance.now(); performance.now() - start < 60000;) {
     if (test()) return;
     await sleep(10);
   }
@@ -1051,7 +1052,6 @@ check('écran : ouverture refusée', async o => {
 
 check('mémoire : 300 contenus à la suite', async o => {
   setMedia(o, { pdf: PDFS, images: IMAGES });
-  // Compte les canvas et images encore vivants, une fois la mémoire récupérée.
   const s = await openScreen(o);
   for (const w of [o, s]) w.get(`{ window.__made = []; const make = document.createElement;
     document.createElement = function (tag) { const el = make.apply(document, arguments); if (/^(canvas|img)$/.test(tag)) __made.push(new WeakRef(el)); return el; }; }`);
@@ -1067,8 +1067,8 @@ check('mémoire : 300 contenus à la suite', async o => {
     same(w.get('document.querySelectorAll("body > canvas, #screen canvas, #previewContent canvas").length'), 0, 'canvas restés dans la page');
     ok(w.get('_mediaUrlCache.size') <= 6, 'adresses');
   }
-  o.liveMedia = () => [o, s].map(w => w.get('[__made.length, __made.filter(r => r.deref()).length]'));
-  window.__liveMedia = o.liveMedia();
+  // Relevé à lire dans la console : canvas et images créés, puis encore en mémoire.
+  window.__liveMedia = [o, s].map(w => w.get('[__made.length, __made.filter(r => r.deref()).length]'));
 });
 
 // ─── CLAVIER ─────────────────────────────────────────────────────────────────
