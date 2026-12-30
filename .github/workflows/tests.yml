@@ -34,6 +34,10 @@ jobs:
       - name: Tests JavaScript
         run: npm test
 
+      - name: Tests des scripts Python
+        if: matrix.platform == 'macos-latest'
+        run: python3 -m unittest tests/scripts/test_osis_to_verso.py
+
       - name: Installer Rust stable
         uses: dtolnay/rust-toolchain@stable
 
