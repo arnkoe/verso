@@ -5,6 +5,8 @@
  */
 
 let _pendingUpdate = null;
+let _updateCheck = null;  // vérification en cours, partagée par ceux qui l'attendent
+let _installing = false;  // l'état affiché est alors celui de l'installation
 
 // La clé reste sur l'élément : applyI18n retraduit le statut quand la langue change.
 function _setSettingsUpdateStatus(key, kind) {
@@ -13,6 +15,13 @@ function _setSettingsUpdateStatus(key, kind) {
   el.dataset.i18n = key;
   el.textContent = t(key);
   el.className = 'settings-update-status' + (kind ? ' ' + kind : '');
+}
+
+function _setAboutButtonLabel(key) {
+  const btn = document.getElementById('aboutUpdateBtn');
+  if (!btn) return;
+  btn.dataset.i18n = key;
+  btn.textContent = t(key);
 }
 
 function _setCheckButtonLabel(key) {
@@ -47,6 +56,8 @@ function _renderAvailableUpdate() {
     ? t('update.updateTo', { version: _pendingUpdate.version })
     : t('update.update');
   if (aboutBtn) {
+    // Contient la version : réécrit à chaque ouverture d'À propos.
+    delete aboutBtn.dataset.i18n;
     aboutBtn.textContent = label;
     aboutBtn.disabled = false;
   }
@@ -59,13 +70,15 @@ function _renderAvailableUpdate() {
 }
 
 async function checkUpdate(silent = false) {
+  if (_installing) return;
   if (!silent) {
     _setUpdateControlsDisabled(true);
     _setSettingsUpdateStatus('update.checking');
   }
   let update;
   try {
-    update = await apiCheckUpdate();
+    _updateCheck ||= apiCheckUpdate().finally(() => { _updateCheck = null; });
+    update = await _updateCheck;
   } catch (err) {
     console.warn('Update check failed:', err);
     if (!silent) {
@@ -74,6 +87,7 @@ async function checkUpdate(silent = false) {
     }
     return;
   }
+  if (_installing) return;
   if (!update) {
     _pendingUpdate = null;
     _renderAvailableUpdate();
@@ -85,20 +99,20 @@ async function checkUpdate(silent = false) {
 }
 
 async function installUpdate() {
-  if (!_pendingUpdate) return;
+  if (!_pendingUpdate || _installing) return;
+  _installing = true;
   const btn = document.getElementById('btnCheckUpdate');
   const aboutBtn = document.getElementById('aboutUpdateBtn');
   _setUpdateControlsDisabled(true);
-  if (aboutBtn) aboutBtn.textContent = t('update.installing');
+  _setAboutButtonLabel('update.installing');
   _setSettingsUpdateStatus('update.installing');
   try {
     await apiInstallUpdate(_pendingUpdate);
   } catch (_) {
+    _installing = false;
     if (btn) btn.disabled = false;
-    if (aboutBtn) {
-      aboutBtn.textContent = t('update.installRetry');
-      aboutBtn.disabled = false;
-    }
+    _setAboutButtonLabel('update.installRetry');
+    if (aboutBtn) aboutBtn.disabled = false;
     _setSettingsUpdateStatus('update.installFailed', 'error');
   }
 }

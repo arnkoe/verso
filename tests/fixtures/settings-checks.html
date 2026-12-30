@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<meta charset="UTF-8">
+<title>Verso : contrôles des Réglages, modales, signalement et mises à jour</title>
+<style>
+  body { font: 13px system-ui; margin: 16px; }
+  iframe { width: 1280px; height: 820px; border: 1px solid #ccc; }
+  .ko { color: #b00020; }
+</style>
+<h1 id="summary">En cours…</h1>
+<ol id="failures"></ol>
+<iframe id="frame"></iframe>
+<!-- Chaque cas recharge operator-settings.html dans le cadre et y agit comme
+     l'utilisateur. `?only=texte` ne garde que les cas dont le nom le contient. -->
+<script src="settings-checks.js"></script>
+<script src="settings-checks-content.js"></script>
+<script src="settings-checks-modals.js"></script>
+<script>runAll();</script>

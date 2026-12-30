@@ -303,8 +303,8 @@ const I18N = {
     'tab.images': 'Images',
     'search.songsPlaceholder': 'e.g. 240',
     'search.biblePlaceholder': 'e.g. col3',
-    'search.pdfPlaceholder': 'Search a PDF',
-    'search.imagePlaceholder': 'Search an image',
+    'search.pdfPlaceholder': 'Search for a PDF',
+    'search.imagePlaceholder': 'Search for an image',
     'search.clear': 'Clear the search',
     'browse.allSongbooks': 'All songbooks',
     'browse.allBooks': 'All books',
@@ -375,8 +375,8 @@ const I18N = {
     'feedback.errorNetwork': 'Could not send. Check the Internet connection and try again.',
     'feedback.errorRate': 'Too many messages in a short time. Try again in an hour.',
     'feedback.errorEmail': 'This e-mail address is not valid.',
-    'feedback.errorType': '"{name}": this type of file cannot be attached.',
-    'feedback.errorSize': '"{name}" is larger than 10 MB.',
+    'feedback.errorType': '“{name}”: this type of file cannot be attached.',
+    'feedback.errorSize': '“{name}” is larger than 10 MB.',
     'feedback.errorTotal': 'The attachments exceed 20 MB in total.',
     'feedback.errorCount': '{max} files at most.',
     'feedback.errorAttach': 'An attachment was refused. Remove it and try again.',
@@ -583,7 +583,7 @@ function currentLang() {
   return _lang;
 }
 
-/** Traduit une clé, avec interpolation de {vars}. Repli sur FR puis la clé. */
+/** Traduit une clé, avec interpolation de {vars}. Repli sur l'anglais puis la clé. */
 function t(key, vars) {
   const table = I18N[_lang] || I18N[DEFAULT_LANG];
   let s = table[key];
