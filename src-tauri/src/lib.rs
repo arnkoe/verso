@@ -421,6 +421,25 @@ fn set_projection_state(
     sent
 }
 
+/// Rectangle de l'écran cible, dans l'unité qui place une fenêtre sans ambiguïté.
+/// Sur macOS, les écrans partagent un repère en points : `tao` en tire des pixels
+/// avec l'échelle de l'écran cible, mais les reconvertit avec celle de l'écran où se
+/// trouve la fenêtre. Entre un écran standard et un écran Retina, elle s'ouvrait
+/// donc hors de tout écran. Ailleurs, le repère commun est en pixels.
+fn projection_rect(x: i32, y: i32, width: u32, height: u32, scale: f64) -> (tauri::Position, tauri::Size) {
+    use tauri::{LogicalPosition, LogicalSize, PhysicalPosition, PhysicalSize};
+
+    let position = PhysicalPosition::new(x, y);
+    let size = PhysicalSize::new(width, height);
+    if cfg!(target_os = "macos") {
+        let position: LogicalPosition<f64> = position.to_logical(scale);
+        let size: LogicalSize<f64> = size.to_logical(scale);
+        (position.into(), size.into())
+    } else {
+        (position.into(), size.into())
+    }
+}
+
 /// Ouvre (ou recrée) la fenêtre de projection sur un écran donné, en plein écran.
 /// `x`/`y` sont la position physique du coin haut-gauche de l'écran cible.
 #[tauri::command]
@@ -431,8 +450,6 @@ async fn open_projection(
     width: u32,
     height: u32,
 ) -> Result<(), String> {
-    use tauri::{PhysicalPosition, PhysicalSize};
-
     // Toujours en plein écran « sans bordure » (voir ci-dessous).
     // Si une projection existe déjà sur l'écran cible, on la réutilise : cela
     // évite la course entre close() (asynchrone côté OS) et build() qui peut
@@ -446,7 +463,7 @@ async fn open_projection(
             .map(|p| p.x == x && p.y == y)
             .unwrap_or(false);
         if same_screen {
-            let _ = existing.set_size(PhysicalSize::new(width, height));
+            let _ = existing.set_size(tauri::PhysicalSize::new(width, height));
             let _ = existing.set_focus();
             return Ok(());
         }
@@ -460,14 +477,31 @@ async fn open_projection(
         }
     }
 
+    let scale = app
+        .available_monitors()
+        .unwrap_or_default()
+        .iter()
+        .find(|m| m.position().x == x && m.position().y == y)
+        .map_or(1.0, |m| m.scale_factor());
+    let (position, size) = projection_rect(x, y, width, height, scale);
+    // Le constructeur n'accepte que des nombres : points sur macOS, pixels ailleurs.
+    let (left, top) = match position {
+        tauri::Position::Logical(p) => (p.x, p.y),
+        tauri::Position::Physical(p) => (p.x.into(), p.y.into()),
+    };
+    let (inner_width, inner_height) = match size {
+        tauri::Size::Logical(s) => (s.width, s.height),
+        tauri::Size::Physical(s) => (s.width.into(), s.height.into()),
+    };
+
     let mut builder = WebviewWindowBuilder::new(
         &app,
         "projection",
         WebviewUrl::App("projection.html".into()),
     )
     .title("Verso - Projection")
-    .position(x as f64, y as f64)
-    .inner_size(width as f64, height as f64)
+    .position(left, top)
+    .inner_size(inner_width, inner_height)
     .decorations(false)
     // Sous Windows, Tauri ajoute par défaut une ombre aux fenêtres sans
     // bordure. Ses marges invisibles décalent alors la surface de projection
@@ -482,14 +516,13 @@ async fn open_projection(
         .build()
         .map_err(|e| format!("Création fenêtre projection : {e}"))?;
 
-    // Plein écran « sans bordure » : on couvre exactement l'écran cible (position et
-    // taille en pixels PHYSIQUES) au lieu du plein écran natif macOS. Le plein écran
+    // Plein écran « sans bordure » : on couvre exactement l'écran cible au lieu du plein écran natif macOS. Le plein écran
     // natif crée un espace dédié et intercepte Échap (sortie de plein écran) avant le
     // JS ; en mode sans bordure, Échap déclenche bien la fermeture côté projection.
     // (set_position/set_size répétés : certains WM ignorent la valeur au build.)
-    let _ = win.set_position(PhysicalPosition::new(x, y));
-    let _ = win.set_size(PhysicalSize::new(width, height));
-    let _ = win.set_position(PhysicalPosition::new(x, y));
+    let _ = win.set_position(position);
+    let _ = win.set_size(size);
+    let _ = win.set_position(position);
     let _ = win.set_focus();
     let _ = app.emit(PROJECTION_WINDOW_EVENT, true);
     Ok(())
@@ -561,15 +594,16 @@ const ATTACHMENT_READ_MAX: u64 = 50 * 1024 * 1024;
 
 /// Contenu d'un fichier déposé sur le formulaire de signalement : la fenêtre
 /// opérateur ne reçoit que le chemin des fichiers déposés. Les erreurs sont des
-/// codes, traduits par la page.
+/// codes, traduits par la page. Un lien vaut pour le fichier qu'il désigne, dont
+/// l'extension compte aussi : `photo.png` ne peut pas envoyer un fichier privé.
 #[tauri::command]
 async fn read_dropped_file(path: String) -> Result<tauri::ipc::Response, String> {
-    let path = std::path::Path::new(&path);
+    let path = std::fs::canonicalize(path).map_err(|_| "unreadable")?;
     let allowed = path
         .extension()
         .and_then(|e| e.to_str())
         .is_some_and(|e| ATTACHMENT_EXTS.contains(&e.to_lowercase().as_str()));
-    let meta = std::fs::metadata(path).map_err(|_| "unreadable")?;
+    let meta = std::fs::metadata(&path).map_err(|_| "unreadable")?;
     if !allowed || !meta.is_file() {
         return Err("unreadable".into());
     }
@@ -581,6 +615,10 @@ async fn read_dropped_file(path: String) -> Result<tauri::ipc::Response, String>
 }
 
 // ─── ENTRÉE ─────────────────────────────────────────────────────────────────
+
+fn context() -> tauri::Context {
+    tauri::generate_context!()
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -671,6 +709,124 @@ pub fn run() {
                 }
             }
         })
-        .run(tauri::generate_context!())
+        .run(context())
         .expect("erreur au lancement de Verso");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tauri::ipc::{InvokeResponseBody, IpcResponse, Origin};
+
+    /// Un écran Retina à droite d'un écran standard de 1920 points : `tao` annonce
+    /// 3840 pixels, mais la fenêtre s'ouvre à 1920 points.
+    #[test]
+    fn projection_covers_the_target_screen_at_any_scale() {
+        let rect = |x, y, width, height, scale| projection_rect(x, y, width, height, scale);
+        let expected = |x: i32, y: i32, width: u32, height: u32, scale: f64| -> (tauri::Position, tauri::Size) {
+            if cfg!(target_os = "macos") {
+                (
+                    tauri::LogicalPosition::new(f64::from(x) / scale, f64::from(y) / scale).into(),
+                    tauri::LogicalSize::new(f64::from(width) / scale, f64::from(height) / scale).into(),
+                )
+            } else {
+                (tauri::PhysicalPosition::new(x, y).into(), tauri::PhysicalSize::new(width, height).into())
+            }
+        };
+        for (x, y, width, height, scale) in [
+            (0, 0, 1920, 1080, 1.0),
+            (3840, 0, 2880, 1800, 2.0),
+            (-1920, -200, 1920, 1080, 1.0),
+            (-3840, 400, 3840, 2160, 2.0),
+        ] {
+            let (position, size) = rect(x, y, width, height, scale);
+            let (wanted_position, wanted_size) = expected(x, y, width, height, scale);
+            assert_eq!(format!("{position:?}"), format!("{wanted_position:?}"));
+            assert_eq!(format!("{size:?}"), format!("{wanted_size:?}"));
+        }
+    }
+
+    #[test]
+    fn dropped_files_are_checked_before_reading() {
+        let dir = std::env::temp_dir().join(format!("verso-dropped-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("dossier.png")).unwrap();
+        let read = |name: &str| {
+            let path = dir.join(name).display().to_string();
+            tauri::async_runtime::block_on(read_dropped_file(path)).map(|response| match response.body().unwrap() {
+                InvokeResponseBody::Raw(bytes) => bytes,
+                InvokeResponseBody::Json(json) => json.into_bytes(),
+            })
+        };
+        let refused = |code: &str| Err(code.to_string());
+        for name in ["a.png", "B.PDF", "é à.txt", "vide.log", "secret", "script.sh", ".png"] {
+            let content: &[u8] = if name == "vide.log" { b"" } else { b"contenu" };
+            std::fs::write(dir.join(name), content).unwrap();
+        }
+        assert_eq!(read("a.png"), Ok(b"contenu".to_vec()));
+        assert_eq!(read("B.PDF"), Ok(b"contenu".to_vec()));
+        assert_eq!(read("é à.txt"), Ok(b"contenu".to_vec()));
+        assert_eq!(read("vide.log"), Ok(vec![]));
+        for name in ["secret", "script.sh", ".png", "dossier.png", "absent.png", ""] {
+            assert_eq!(read(name), refused("unreadable"), "{name}");
+        }
+        // Fichier creux : la taille est refusée sans rien lire.
+        let big = std::fs::File::create(dir.join("gros.zip")).unwrap();
+        big.set_len(ATTACHMENT_READ_MAX + 1).unwrap();
+        assert_eq!(read("gros.zip"), refused("too_large"));
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::symlink;
+            symlink(dir.join("a.png"), dir.join("lien.png")).unwrap();
+            symlink(dir.join("secret"), dir.join("piege.png")).unwrap();
+            symlink(dir.join("absent"), dir.join("casse.png")).unwrap();
+            assert_eq!(read("lien.png"), Ok(b"contenu".to_vec()));
+            assert_eq!(read("piege.png"), refused("unreadable"));
+            assert_eq!(read("casse.png"), refused("unreadable"));
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// Chaque fenêtre a les droits dont sa page se sert, et pas ceux des autres. Une
+    /// fenêtre oubliée ne reçoit aucun événement, sans erreur visible.
+    #[test]
+    fn each_window_has_the_permissions_its_page_uses() {
+        let mut context = context();
+        let mut allowed = |window: &str, command: &str| {
+            context.runtime_authority_mut().resolve_access(command, window, window, &Origin::Local).is_some()
+        };
+        let wrong: Vec<_> = [
+            ("operator", "plugin:event|listen", true),
+            ("operator", "plugin:event|emit", true),
+            ("operator", "plugin:dialog|open", true),
+            ("operator", "plugin:dialog|save", true),
+            ("operator", "plugin:dialog|message", true),
+            ("operator", "plugin:updater|check", true),
+            ("operator", "plugin:updater|download_and_install", true),
+            ("operator", "plugin:process|restart", true),
+            ("operator", "plugin:process|exit", false),
+            ("operator", "plugin:webview|create_webview_window", false),
+            ("projection", "plugin:event|listen", true),
+            ("projection", "plugin:window|close", true),
+            ("projection", "plugin:updater|download_and_install", false),
+            ("projection", "plugin:dialog|open", false),
+            ("shortcuts", "plugin:event|listen", true),
+            ("shortcuts", "plugin:event|emit", false),
+            ("shortcuts", "plugin:window|close", false),
+        ]
+        .into_iter()
+        .filter(|(window, command, expected)| allowed(window, command) != *expected)
+        .collect();
+        assert!(wrong.is_empty(), "{wrong:?}");
+    }
+
+    /// Le numéro de version se change à la main dans trois fichiers.
+    #[test]
+    fn version_is_the_same_everywhere() {
+        let version = |json: &str| -> String {
+            let json: serde_json::Value = serde_json::from_str(json).unwrap();
+            json["version"].as_str().unwrap().to_string()
+        };
+        assert_eq!(version(include_str!("../tauri.conf.json")), env!("CARGO_PKG_VERSION"));
+        assert_eq!(version(include_str!("../../package.json")), env!("CARGO_PKG_VERSION"));
+    }
 }

@@ -197,7 +197,7 @@ Only import Bibles that are in the public domain or whose license allows project
 | `v1`, `c`, `p`, `b`, `i`, `e`, `o` | `verse` (with its number), `chorus`, `prechorus`, `bridge`, `intro`, `outro`, `other` |
 | `m`, `s` | `middle`, `solo`; exported as `o`, because OpenLyrics 0.9 keeps `m` and `s` for instrumental parts |
 
-Not kept: chords (the lyrics are kept), comments, themes, key, tempo and the other properties. With several languages, only the first one is imported. With several `<songbook>`, Verso uses the one named like the new collection, otherwise the first. Songs without a number are found by their title or first line. [`examples/openlyrics-abc.xml`](examples/openlyrics-abc.xml) is the first song of the example collection in OpenLyrics format.
+Not kept: chords (the lyrics are kept), comments, themes, key, tempo and the other properties. With several languages, only the first one is imported. With several `<songbook>`, Verso uses the one named like the new collection, otherwise the first. Songs without a number are found by their title or first line. Encodings read: UTF-8, UTF-16 with BOM, otherwise Latin-1 (Windows-1252). [`examples/openlyrics-abc.xml`](examples/openlyrics-abc.xml) is the first song of the example collection in OpenLyrics format.
 
 ## Going further (technical section)
 
@@ -210,7 +210,7 @@ Collections and Bibles are exchanged in Verso format: one `.vsongs` file per col
 - `format`: `verso-songbook` for a collection, `verso-bible` for a Bible. Verso refuses a collection added as a Bible, and the other way around.
 - `format_version`: the format version, `1` for now. Verso refuses a file from a newer version than its own.
 
-Both fields are optional: older `.json` files without them are accepted too. The **Add a songbook** or **Add a Bible** window adds a single collection or a single Bible at a time: one Verso file, or files in a standard format (OpenLyrics for collections, Zefania XML for Bibles). With a Verso file, the **Name** and **Code** fields are hidden: the collection or Bible keeps the name and code from its file, and replaces the installed one with the same code once you confirm (except content included with Verso, which cannot be replaced: the codes `HEC`, `REF`, `DRB`, `DRR` and `LSG` are reserved). Once added, the content is stored in the Verso folder as a `songbook-<code>.json` or `bible-<code>.json` file, without the two fields. Export does not write `songbook_added_at`, which Verso fills in when the file is added.
+Both fields are optional: older `.json` files without them are accepted too. The **Add a songbook** or **Add a Bible** window adds a single collection or a single Bible at a time: one Verso file, or files in a standard format (OpenLyrics for collections, Zefania XML for Bibles). With a Verso file, the **Name** and **Code** fields are hidden: the collection or Bible keeps the name and code from its file, and replaces the installed one with the same code once you confirm (except content included with Verso, which cannot be replaced: the codes `HEC`, `REF`, `DRB`, `DRR` and `LSG` are reserved). Once added, the content is stored in the Verso folder as a `songbook-<code>.json` or `bible-<code>.json` file, without the two fields. Export does not write `songbook_added_at`, which Verso fills in when the file is added. Fields that Verso does not know are kept.
 
 ### Adding a song collection
 
@@ -240,7 +240,7 @@ The file holds the collection's code and name, then the list of songs:
 }
 ```
 
-- `songbook_code`: the collection code; the file name is derived from it.
+- `songbook_code`: the collection code, with at least one unaccented letter or digit; the file name is derived from it.
 - `songbook_name`: the collection name.
 - `songbook_added_at`: the date and time the collection was added to Verso (RFC 3339, UTC), shown under its name in **Settings → Songbooks**. Verso fills it in by itself when a collection is added or imported, and the first time an older collection without it is listed (it then takes the file's current date).
 - `songs`: the list of songs. Each song has:
@@ -292,7 +292,7 @@ A translation is a `bible-<code>.json` file kept in `bibles`. `<code>` is the tr
 
 [`examples/bible-abc.vbible`](examples/bible-abc.vbible) is a complete file in Verso format: copy it, fill it with your translation, then add it with **Add a Bible…**.
 
-- `bible_code`: the translation code; the file name is derived from it.
+- `bible_code`: the translation code, with at least one unaccented letter or digit; the file name is derived from it.
 - `bible_name`: *(optional)* the translation name (for example `Segond 21`), shown in the operator window and in the content manager. The code is shown instead when it is absent.
 - `bible_copyright`: *(optional)* the translation's credit (publisher, license), for licenses that require attribution (for example `CC BY-NC-ND`). Shown in the operator window when the translation is selected, and at the bottom of the projection while a verse is on screen.
 - `books`: the **ordered** list of books.
@@ -316,14 +316,14 @@ Once the file is read, the **Name** and **Code** fields appear. Enter the transl
 
 - **Numbering**: chapter `cnumber="3"` goes to `chapters[2]`, verse `vnumber="5"` to the fifth slot. Verso never renumbers (French versification, which for example counts Psalm titles as verse 1, is kept): a missing number leaves an empty chapter or verse. A range (`vnumber="5" e="7"`) puts the text on verse 5 and leaves 6 and 7 empty; two verses with the same number are joined.
 - **Text**: annotations (`GRAM`, Strong's numbers), formatting (`STYLE`) and superscripts (`SUP`) are walked through to keep their text; `BR` becomes a space; notes (`NOTE`), cross-references (`XREF`), section headings (`CAPTION`) and introductions (`PROLOG`) are removed.
-- **Book names**: reference search relies on them, while many Zefania files carry English names. For books numbered 1 to 66 (`bnumber`), Verso uses the French names of the Louis Segond ("Genèse" … "Apocalypse"), unless `<language>` starts with `en` (English names: "Genesis" … "Revelation"). For any other language, the file's `bname` is kept. Beyond 66 (deuterocanonical books), the `bname` is kept, otherwise the book is named "Livre N" ("Book N" for English).
+- **Book names**: reference search relies on them, while many Zefania files carry English names. For books numbered 1 to 66 (`bnumber`), Verso uses the French names of the Louis Segond ("Genèse" … "Apocalypse"), unless `<language>` starts with `en` (English names: "Genesis" … "Revelation"). For any other language, the file's `bname` is kept. Beyond 66 (deuterocanonical books), the `bname` is kept, otherwise the book is named "Livre N" ("Book N" for English). When two books share a `bnumber`, their `bname` tells them apart, otherwise a rank ("Jean (2)").
 - **Encoding**: UTF-8 (with or without BOM), UTF-16 with BOM, otherwise Latin-1 (Windows-1252).
 
 [`examples/zefania-abc.xml`](examples/zefania-abc.xml), imported with the proposed name and code, gives exactly [`examples/bible-abc.vbible`](examples/bible-abc.vbible).
 
 #### Exporting a Bible in Zefania XML format
 
-In **Settings → Bibles**, **Export**, on a Bible's row, then **Zefania XML (.xml)** opens the save dialog. Verso writes a single `.xml` file (zef2005) for the whole Bible, readable by other presentation programs: `<title>` holds the name, `<identifier>` the code and `<rights>` the `bible_copyright` notice when there is one. Each book gets the `bnumber` of its name in the French or English list of the 66 books, otherwise its position in the Bible. `<language>` (`FRE` or `ENG`) is only written when every book uses the names of one of these two lists. Empty verses are left out. A Bible whose books use these names is imported back into Verso unchanged.
+In **Settings → Bibles**, **Export**, on a Bible's row, then **Zefania XML (.xml)** opens the save dialog. Verso writes a single `.xml` file (zef2005) for the whole Bible, readable by other presentation programs: `<title>` holds the name, `<identifier>` the code and `<rights>` the `bible_copyright` notice when there is one. Each book gets the `bnumber` of its name in the French or English list of the 66 books; any other name gets its position in a 66-book Bible, otherwise a number after 66. `<language>` is `FRE` or `ENG` when every book uses the names of one of these two lists, otherwise `UND` (undetermined language). Empty verses are left out, except the last one of a chapter. The Bible is imported back into Verso unchanged, except for a public domain notice, which the import removes.
 
 **Rights**: many Bibles circulate as Zefania files without permission to distribute them. Only import translations that are in the public domain or whose license allows your use (including projection in church), and check the notice carried into `bible_copyright`.
 

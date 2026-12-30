@@ -194,7 +194,8 @@ pub fn list_monitors(app: AppHandle) -> Result<Vec<MonitorInfo>, String> {
             let pos = m.position();
             let size = m.size();
             let is_primary = primary_pos == Some(*pos);
-            let raw = m.name().cloned().unwrap_or_else(|| "Écran".into());
+            // Sans nom, l'interface numérote l'écran dans sa langue.
+            let raw = m.name().cloned().unwrap_or_default();
 
             // Sur macOS, remplace "Monitor #<N>" par le nom lisible si trouvé.
             #[cfg(target_os = "macos")]

@@ -197,32 +197,12 @@ pub fn import_content(
         return Err(msg!("Extension de fichier non autorisée", "File extension not allowed"));
     }
 
+    let _guard = lock_content();
     match kind {
         "songbooks" => {
             let bytes = read_file(src)?;
-            check_format(&bytes, SONGBOOK_FORMAT)?;
-            // Nom canonique d'après le recueil contenu dans le fichier (cohérent
-            // avec `write_songbook` et les fichiers fournis).
-            let book: Songbook =
-                serde_json::from_slice(&bytes).map_err(|e| msg!("Recueil invalide : {e}", "Invalid songbook: {e}"))?;
-            let code = book.code().unwrap_or_else(|| "sans-recueil".into());
-            let fname = songbook_file_name(&code);
-            crate::library::check_writable(app, &fname)?;
-            let dest = content_dir(app, kind).join(fname);
-            // Copie avec la date d'ajout à Verso, sans l'en-tête du format ; le
-            // reste du JSON est conservé tel quel (le parse a validé la structure).
-            let mut value: serde_json::Value =
-                serde_json::from_slice(&bytes).map_err(|e| msg!("Recueil invalide : {e}", "Invalid songbook: {e}"))?;
-            if let Some(obj) = value.as_object_mut() {
-                obj.remove("format");
-                obj.remove("format_version");
-                obj.insert(
-                    "songbook_added_at".into(),
-                    utc_stamp(std::time::SystemTime::now()).into(),
-                );
-            }
-            let json = to_json(&value)?;
-            if let Some(existing) = write_unless_taken(&dest, &json, replace, &code, songbook_content_name)? {
+            let writable = |file: &str| crate::library::check_writable(app, file);
+            if let Some(existing) = import_songbook_into(&content_dir(app, kind), &bytes, replace, writable)? {
                 return Ok(Some(existing));
             }
         }
@@ -234,11 +214,46 @@ pub fn import_content(
         }
         _ => {
             let name = sanitize_filename(orig).ok_or_else(|| msg!("Nom de fichier invalide", "Invalid file name"))?;
-            fs::copy(src, content_dir(app, kind).join(&name)).map_err(|e| msg!("Copie : {e}", "Copy error: {e}"))?;
+            copy_atomic(src, &content_dir(app, kind).join(&name))?;
         }
     }
     invalidate_caches(state, kind);
     Ok(None)
+}
+
+/// Installe le recueil au format Verso `bytes` dans `dir` (voir `import_content`).
+/// Un code déjà pris désigne le recueil à remplacer, si `writable` l'autorise.
+fn import_songbook_into(
+    dir: &Path,
+    bytes: &[u8],
+    replace: bool,
+    writable: impl Fn(&str) -> Result<(), String>,
+) -> Result<Option<ContentName>, String> {
+    check_format(bytes, SONGBOOK_FORMAT)?;
+    let invalid = |e: String| msg!("Recueil invalide : {e}", "Invalid songbook: {e}");
+    let mut book = parse_songbook(bytes).map_err(invalid)?;
+    let code = book.code().unwrap_or_default();
+    check_file_code("songbook_code", &code).map_err(invalid)?;
+    // Nom canonique d'après le code contenu dans le fichier, cohérent avec les
+    // recueils fournis.
+    let canonical = songbook_file_name(&code);
+    writable(&canonical)?;
+    let dest = songbook_with_code(dir, &code, None).unwrap_or_else(|| dir.join(canonical));
+    writable(path_name(&dest))?;
+    // Copie avec la date d'ajout à Verso, sans l'en-tête du format.
+    remove_header(&mut book.extra);
+    book.songbook_code = Some(code.clone());
+    book.songbook_added_at = Some(utc_stamp(std::time::SystemTime::now()));
+    write_unless_taken(&dest, &to_json(&book)?, replace, &code, songbook_content_name)
+}
+
+/// Refuse un fichier dont le code ne peut pas nommer le contenu installé : deux
+/// fichiers sans code s'écraseraient.
+fn check_file_code(field: &str, code: &str) -> Result<(), String> {
+    if is_valid_code(code) {
+        return Ok(());
+    }
+    Err(msg!("le champ « {field} » doit contenir au moins une lettre ou un chiffre sans accent", "the “{field}” field must contain at least one unaccented letter or digit"))
 }
 
 /// Installe la Bible au format Verso `bytes` dans `dir` (voir `import_content`).
@@ -246,9 +261,10 @@ pub fn import_content(
 fn import_bible_into(dir: &Path, bytes: &[u8], replace: bool) -> Result<Option<ContentName>, String> {
     check_format(bytes, BIBLE_FORMAT)?;
     // Nom canonique d'après le code de Bible contenu dans le fichier ; le parse
-    // valide aussi la structure (évite une traduction illisible). La Bible est
-    // réécrite d'après sa structure, ce qui retire l'en-tête.
-    let bible = parse_bible(bytes)?;
+    // valide aussi la structure (évite une traduction illisible).
+    let mut bible = parse_bible(bytes)?;
+    remove_header(&mut bible.extra);
+    check_file_code("bible_code", &bible.bible_code).map_err(|e| msg!("Bible invalide : {e}", "Invalid Bible: {e}"))?;
     let dest = bible_with_code(dir, &bible.bible_code, None)
         .unwrap_or_else(|| dir.join(bible_file_name(&bible.bible_code)));
     check_personal(path_name(&dest))?;
@@ -299,6 +315,7 @@ pub fn rename_content(
     }
     let file = sanitize_filename(filename).ok_or_else(|| msg!("Nom de fichier invalide", "Invalid file name"))?;
     check_personal(&file)?;
+    let _guard = lock_content();
     let renamed = rename_content_in(&content_dir(app, kind), kind, &file, name, code)?;
     invalidate_caches(state, kind);
     Ok(renamed)
@@ -348,7 +365,7 @@ pub(super) fn rename_content_in(dir: &Path, kind: &str, file: &str, name: &str, 
         bible_files(dir).iter().filter(|p| **p != path).filter_map(|p| bible_content_name(p)).collect()
     };
     let taken = if songbooks {
-        others.iter().any(|c| c.code.eq_ignore_ascii_case(code))
+        songbook_with_code(dir, code, Some(&path)).is_some()
     } else {
         bible_with_code(dir, code, Some(&path)).is_some()
     };
@@ -383,7 +400,7 @@ pub(super) fn rename_content_in(dir: &Path, kind: &str, file: &str, name: &str, 
         return Err(msg!("Le fichier {} existe déjà.", "The file {} already exists.", dest.display()));
     }
     write_atomic(&dest, &json)?;
-    if let Err(e) = fs::remove_file(&path) {
+    if let Err(e) = fs::remove_file(&path).map_err(io_text) {
         // L'ancien fichier reste en place : on retire le nouveau, pour ne pas
         // laisser le contenu en double.
         let _ = fs::remove_file(&dest);
@@ -404,21 +421,22 @@ pub fn delete_content(
     if matches!(kind, "songbooks" | "bibles") {
         check_personal(&name)?;
     }
-    let path = content_dir(app, kind).join(&name);
+    let _guard = lock_content();
+    delete_content_in(&content_dir(app, kind), &name)?;
+    invalidate_caches(state, kind);
+    Ok(())
+}
+
+fn delete_content_in(dir: &Path, name: &str) -> Result<(), String> {
+    let path = dir.join(name);
     if !path.exists() {
         return Err(msg!("Fichier introuvable", "File not found"));
     }
     // Soft delete : on archive le fichier en .bak plutôt que de le supprimer,
     // pour pouvoir le restaurer en cas d'erreur.
-    let mut backup = path.clone();
-    let backup_name = format!(
-        "{}.bak",
-        path.file_name().and_then(|n| n.to_str()).unwrap_or(&name)
-    );
-    backup.set_file_name(&backup_name);
-    fs::rename(&path, &backup).map_err(|e| msg!("Suppression : {e}", "Delete error: {e}"))?;
-    invalidate_caches(state, kind);
-    Ok(())
+    fs::rename(&path, dir.join(format!("{name}.bak")))
+        .map_err(io_text)
+        .map_err(|e| msg!("Suppression : {e}", "Delete error: {e}"))
 }
 
 #[cfg(test)]
@@ -501,6 +519,111 @@ mod tests {
         assert!(rename("songbook-nc-2.json", "Nos chants", "A B").is_err());
         assert!(path.exists());
 
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// Fichiers `.vsongs` et `.vbible` tapés à la main : ce qui est accepté, ce qui
+    /// est refusé, et pourquoi.
+    #[test]
+    fn hand_written_files_are_read_or_clearly_refused() {
+        let dir = test_dir("hand-written");
+        let songs = |text: &[u8]| import_songbook_into(&dir, text, false, check_personal);
+        let bible = |text: &[u8]| import_bible_into(&dir, text, false);
+        let utf16 = |text: &str| [0xFEFF].into_iter().chain(text.encode_utf16()).flat_map(u16::to_le_bytes).collect::<Vec<_>>();
+
+        // BOM ou UTF-16 du Bloc-notes, champs inconnus, ancien tableau de chants.
+        let book = |code: &str| format!(r#"{{"format":"verso-songbook","songbook_code":"{code}","tempo":1,"songs":[{{"title":"Été","key":"G","verses":[]}}]}}"#);
+        assert!(songs(format!("\u{feff}{}", book("BOM")).as_bytes()).unwrap().is_none());
+        assert!(songs(&utf16(&book("U16"))).unwrap().is_none());
+        assert!(songs(br#"[{"title":"Un","songbook_code":"OLD","verses":[]}]"#).unwrap().is_none());
+        for (file, title) in [("songbook-bom.json", "Été"), ("songbook-u16.json", "Été"), ("songbook-old.json", "Un")] {
+            let value: serde_json::Value = serde_json::from_slice(&fs::read(dir.join(file)).unwrap()).unwrap();
+            assert_eq!(value["songs"][0]["title"], title);
+            assert!(value["songbook_added_at"].is_string() && value.get("format").is_none());
+            assert!(file == "songbook-old.json" || (value["tempo"] == 1 && value["songs"][0]["key"] == "G"));
+        }
+        assert!(bible("\u{feff}{\"bible_code\":\"BOM\",\"books\":[]}".as_bytes()).unwrap().is_none());
+        // Un en-tête d'un autre type reste vu derrière un BOM.
+        assert!(bible(format!("\u{feff}{}", book("X")).as_bytes()).unwrap_err().contains("contains a songbook"));
+
+        let before = fs::read_dir(&dir).unwrap().count();
+        for (text, reason) in [
+            ("", "malformed JSON (line 1"),
+            ("{\"songbook_code\":\"A\",\n\"songs\":[}", "malformed JSON (line 2"),
+            (r#"{"songbook_code":"A"}"#, "missing field “songs”"),
+            (r#"{"songbook_code":"A","songs":[{"verses":[]}]}"#, "missing field “title”"),
+            (r#"{"songbook_code":"A","songs":[{"title":"T","source_number":"1","verses":[]}]}"#, "unexpected value"),
+            (r#"{"songs":[]}"#, "songbook_code"),
+            (r#"{"songbook_code":"é","songs":[]}"#, "songbook_code"),
+            (r#"{"songbook_code":"HEC","songs":[]}"#, "included with Verso"),
+        ] {
+            let error = songs(text.as_bytes()).unwrap_err();
+            assert!(error.contains(reason), "{text} : {error}");
+        }
+        for (text, reason) in [
+            ("[]", "unexpected value"),
+            (r#"{"bible_code":"A"}"#, "missing field “books”"),
+            (r#"{"bible_code":"","books":[]}"#, "bible_code"),
+            (r#"{"bible_code":"lsg","books":[]}"#, "included with Verso"),
+        ] {
+            let error = bible(text.as_bytes()).unwrap_err();
+            assert!(error.contains(reason), "{text} : {error}");
+        }
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), before, "rien n'est écrit");
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// Un recueil déposé sous un autre nom de fichier garde son code pour lui.
+    #[test]
+    fn a_songbook_code_is_taken_whatever_its_file() {
+        let dir = test_dir("songbook-code");
+        let old = dir.join("songbook-mon-fichier.json");
+        fs::write(&old, r#"{"songbook_code":"A B","songbook_name":"Ancien","songs":[]}"#).unwrap();
+        fs::write(dir.join("songbook-c.json"), r#"{"songbook_code":"C","songbook_name":"C","songs":[]}"#).unwrap();
+        let new = r#"{"songbook_code":"a-b","songbook_name":"Nouveau","songs":[]}"#.as_bytes();
+
+        let found = import_songbook_into(&dir, new, false, check_personal).unwrap().unwrap();
+        assert_eq!((found.code.as_str(), found.name.as_str()), ("A B", "Ancien"));
+        let error = rename_content_in(&dir, "songbooks", "songbook-c.json", "C", "a_b").unwrap_err();
+        assert!(error.contains("already uses"), "{error}");
+        assert!(import_songbook_into(&dir, new, true, check_personal).unwrap().is_none());
+        assert_eq!(songbook_content_name(&old).unwrap().name, "Nouveau");
+        assert_eq!(songbook_files(&dir).len(), 2);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// Un contenu supprimé sort des listes, sa copie `.bak` reste.
+    #[test]
+    fn deleted_content_is_kept_aside() {
+        let dir = test_dir("delete");
+        fs::write(dir.join("B.JPG"), "1").unwrap();
+        fs::write(dir.join("a.png"), "2").unwrap();
+        let list = || -> Vec<String> {
+            list_content_in(&dir, "images", IMAGE_EXTS, &BTreeSet::new(), |_| None).into_iter().map(|e| e.label).collect()
+        };
+        assert_eq!(list(), ["a.png", "B.JPG"]);
+        delete_content_in(&dir, "B.JPG").unwrap();
+        assert_eq!(list(), ["a.png"]);
+        assert_eq!(fs::read(dir.join("B.JPG.bak")).unwrap(), b"1");
+        assert!(delete_content_in(&dir, "B.JPG").unwrap_err().contains("not found"));
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// Renommer puis exporter garde les champs que Verso ne connaît pas.
+    #[test]
+    fn renaming_keeps_unknown_fields() {
+        let dir = test_dir("rename-fields");
+        for (kind, file, json, code) in [
+            ("songbooks", "songbook-a.json", r#"{"songbook_code":"A","langue":"fr","songs":[{"title":"T","key":"G","verses":[{"type":"verse","text":"x","note":1}]}]}"#, "songbook_code"),
+            ("bibles", "bible-a.json", r#"{"bible_code":"A","langue":"fr","books":[{"name":"Jean","abbr":"Jn","chapters":[["x"]]}]}"#, "bible_code"),
+        ] {
+            fs::write(dir.join(file), json).unwrap();
+            let renamed = rename_content_in(&dir, kind, file, "Nom", "B").unwrap();
+            let after: serde_json::Value = serde_json::from_slice(&fs::read(dir.join(renamed)).unwrap()).unwrap();
+            assert_eq!((after[code].as_str(), after["langue"].as_str()), (Some("B"), Some("fr")));
+            assert_eq!(after["songs"][0]["key"], if kind == "songbooks" { "G".into() } else { serde_json::Value::Null });
+            assert_eq!(after["books"][0]["abbr"], if kind == "bibles" { "Jn".into() } else { serde_json::Value::Null });
+        }
         fs::remove_dir_all(dir).unwrap();
     }
 

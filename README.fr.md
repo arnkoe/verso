@@ -197,7 +197,7 @@ N'importez que des Bibles du domaine public ou dont la licence permet la project
 | `v1`, `c`, `p`, `b`, `i`, `e`, `o` | `verse` (avec son numéro), `chorus`, `prechorus`, `bridge`, `intro`, `outro`, `other` |
 | `m`, `s` | `middle`, `solo` ; exportés en `o`, car OpenLyrics 0.9 réserve `m` et `s` aux parties instrumentales |
 
-Non repris : les accords (les paroles sont gardées), les commentaires, les thèmes, la tonalité, le tempo et les autres propriétés. Avec plusieurs langues, seule la première est importée. Avec plusieurs `<songbook>`, Verso prend celui qui porte le nom du nouveau recueil, sinon le premier. Les chants sans numéro se trouvent par leur titre ou leur première ligne. [`examples/openlyrics-abc.xml`](examples/openlyrics-abc.xml) est le premier chant du recueil d'exemple au format OpenLyrics.
+Non repris : les accords (les paroles sont gardées), les commentaires, les thèmes, la tonalité, le tempo et les autres propriétés. Avec plusieurs langues, seule la première est importée. Avec plusieurs `<songbook>`, Verso prend celui qui porte le nom du nouveau recueil, sinon le premier. Les chants sans numéro se trouvent par leur titre ou leur première ligne. Encodages lus : UTF-8, UTF-16 avec BOM, sinon Latin-1 (Windows-1252). [`examples/openlyrics-abc.xml`](examples/openlyrics-abc.xml) est le premier chant du recueil d'exemple au format OpenLyrics.
 
 ## Pour aller plus loin (partie technique)
 
@@ -210,7 +210,7 @@ Les recueils et les Bibles s'échangent au format Verso : un fichier `.vsongs` p
 - `format` : `verso-songbook` pour un recueil, `verso-bible` pour une Bible. Verso refuse un recueil ajouté comme Bible, et inversement.
 - `format_version` : version du format, `1` pour l'instant. Verso refuse un fichier d'une version plus récente que la sienne.
 
-Ces deux champs sont facultatifs : les anciens fichiers `.json`, sans en-tête, sont aussi acceptés. La fenêtre **Ajouter un recueil** ou **Ajouter une Bible** ajoute un seul recueil ou une seule Bible à la fois : un fichier Verso, ou des fichiers d'un format standard (OpenLyrics pour les recueils, Zefania XML pour les Bibles). Avec un fichier Verso, les champs **Nom** et **Code** disparaissent : le recueil ou la Bible garde le nom et le code de son fichier, et remplace, après confirmation, celui qui est installé avec le même code (sauf un contenu fourni avec Verso, qui ne peut pas être remplacé : les codes `HEC`, `REF`, `DRB`, `DRR` et `LSG` sont réservés). Une fois ajouté, le contenu est rangé dans le dossier Verso dans un fichier `songbook-<code>.json` ou `bible-<code>.json`, sans les deux champs. L'export n'écrit pas `songbook_added_at`, que Verso remplit à l'ajout.
+Ces deux champs sont facultatifs : les anciens fichiers `.json`, sans en-tête, sont aussi acceptés. La fenêtre **Ajouter un recueil** ou **Ajouter une Bible** ajoute un seul recueil ou une seule Bible à la fois : un fichier Verso, ou des fichiers d'un format standard (OpenLyrics pour les recueils, Zefania XML pour les Bibles). Avec un fichier Verso, les champs **Nom** et **Code** disparaissent : le recueil ou la Bible garde le nom et le code de son fichier, et remplace, après confirmation, celui qui est installé avec le même code (sauf un contenu fourni avec Verso, qui ne peut pas être remplacé : les codes `HEC`, `REF`, `DRB`, `DRR` et `LSG` sont réservés). Une fois ajouté, le contenu est rangé dans le dossier Verso dans un fichier `songbook-<code>.json` ou `bible-<code>.json`, sans les deux champs. L'export n'écrit pas `songbook_added_at`, que Verso remplit à l'ajout. Les champs que Verso ne connaît pas sont conservés.
 
 ### Ajouter un recueil de chants
 
@@ -240,7 +240,7 @@ Le fichier contient le code et le nom du recueil, puis la liste des chants :
 }
 ```
 
-- `songbook_code` : code du recueil ; le nom du fichier en est dérivé.
+- `songbook_code` : code du recueil, avec au moins une lettre ou un chiffre sans accent ; le nom du fichier en est dérivé.
 - `songbook_name` : nom du recueil.
 - `songbook_added_at` : date et heure d'ajout du recueil à Verso (RFC 3339, UTC), affichées sous son nom dans **Réglages → Recueils**. Verso la remplit lui-même quand un recueil est ajouté ou importé, et la première fois qu'un recueil plus ancien qui n'en a pas est listé (il prend alors la date actuelle du fichier).
 - `songs` : liste des chants. Chaque chant a :
@@ -292,7 +292,7 @@ Une traduction est un fichier `bible-<code>.json` rangé dans `bibles`. `<code>`
 
 [`examples/bible-abc.vbible`](examples/bible-abc.vbible) est un fichier complet au format Verso, à copier, à remplir avec votre traduction, puis à ajouter avec **Ajouter une Bible…**.
 
-- `bible_code` : code de la traduction ; le nom du fichier en est dérivé.
+- `bible_code` : code de la traduction, avec au moins une lettre ou un chiffre sans accent ; le nom du fichier en est dérivé.
 - `bible_name` : *(optionnel)* nom de la traduction (par exemple `Segond 21`), affiché dans la fenêtre opérateur et dans la gestion des contenus. S'il est absent, le code est affiché à la place.
 - `bible_copyright` : *(optionnel)* crédit de la traduction (éditeur, licence), pour les licences qui exigent l'attribution (par exemple `CC BY-NC-ND`). Affiché dans la fenêtre opérateur quand la traduction est sélectionnée, et au bas de la projection tant qu'un verset est à l'écran.
 - `books` : liste **ordonnée** des livres.
@@ -316,14 +316,14 @@ Une fois le fichier lu, les champs **Nom** et **Code** apparaissent. Saisissez l
 
 - **Numérotation** : le chapitre `cnumber="3"` va à `chapters[2]`, le verset `vnumber="5"` à la cinquième case. Verso ne renumérote jamais (la versification française, qui compte par exemple les titres des Psaumes comme verset 1, est conservée) : un numéro absent laisse un chapitre ou un verset vide. Une plage (`vnumber="5" e="7"`) place le texte au verset 5 et laisse 6 et 7 vides ; deux versets portant le même numéro sont mis bout à bout.
 - **Texte** : les annotations (`GRAM`, numéros Strong), la mise en forme (`STYLE`) et les exposants (`SUP`) sont traversés pour garder le texte ; `BR` devient une espace ; les notes (`NOTE`), les renvois (`XREF`), les titres de section (`CAPTION`) et les introductions (`PROLOG`) sont retirés.
-- **Noms des livres** : la recherche par référence s'appuie sur eux, alors que beaucoup de fichiers Zefania donnent des noms anglais. Pour les livres numérotés de 1 à 66 (`bnumber`), Verso prend les noms français de la Louis Segond (« Genèse » … « Apocalypse »), sauf si `<language>` commence par `en` (noms anglais : « Genesis » … « Revelation »). Pour une autre langue, c'est le `bname` du fichier qui est gardé. Au-delà de 66 (livres deutérocanoniques), le `bname` est gardé, sinon le livre s'appelle « Livre N » (« Book N » pour l'anglais).
+- **Noms des livres** : la recherche par référence s'appuie sur eux, alors que beaucoup de fichiers Zefania donnent des noms anglais. Pour les livres numérotés de 1 à 66 (`bnumber`), Verso prend les noms français de la Louis Segond (« Genèse » … « Apocalypse »), sauf si `<language>` commence par `en` (noms anglais : « Genesis » … « Revelation »). Pour une autre langue, c'est le `bname` du fichier qui est gardé. Au-delà de 66 (livres deutérocanoniques), le `bname` est gardé, sinon le livre s'appelle « Livre N » (« Book N » pour l'anglais). Si deux livres portent le même `bnumber`, leur `bname` les distingue, à défaut un rang (« Jean (2) »).
 - **Encodage** : UTF-8 (avec ou sans BOM), UTF-16 avec BOM, sinon Latin-1 (Windows-1252).
 
 [`examples/zefania-abc.xml`](examples/zefania-abc.xml) donne, une fois importé avec le nom et le code proposés, exactement [`examples/bible-abc.vbible`](examples/bible-abc.vbible).
 
 #### Exporter une Bible au format Zefania XML
 
-Dans **Réglages → Bibles**, **Exporter**, sur la ligne d'une Bible, puis **Zefania XML (.xml)** ouvre la boîte d'enregistrement. Verso écrit un seul fichier `.xml` (zef2005) pour toute la Bible, lisible par les autres logiciels de projection : `<title>` reprend le nom, `<identifier>` le code et `<rights>` la mention `bible_copyright` si elle existe. Chaque livre reçoit le `bnumber` de son nom dans la liste française ou anglaise des 66 livres, à défaut sa position dans la Bible. `<language>` (`FRE` ou `ENG`) n'est écrit que si tous les livres portent les noms de l'une de ces deux listes. Les versets vides sont omis. Une Bible dont les livres portent ces noms se réimporte dans Verso à l'identique.
+Dans **Réglages → Bibles**, **Exporter**, sur la ligne d'une Bible, puis **Zefania XML (.xml)** ouvre la boîte d'enregistrement. Verso écrit un seul fichier `.xml` (zef2005) pour toute la Bible, lisible par les autres logiciels de projection : `<title>` reprend le nom, `<identifier>` le code et `<rights>` la mention `bible_copyright` si elle existe. Chaque livre reçoit le `bnumber` de son nom dans la liste française ou anglaise des 66 livres ; un autre nom reçoit sa position dans une Bible de 66 livres, sinon un numéro après 66. `<language>` vaut `FRE` ou `ENG` si tous les livres portent les noms de l'une de ces deux listes, sinon `UND` (langue indéterminée). Les versets vides sont omis, sauf le dernier d'un chapitre. La Bible se réimporte dans Verso à l'identique, sauf une mention de domaine public, que l'import retire.
 
 **Droits** : de nombreuses Bibles circulent en Zefania sans que leur diffusion soit autorisée. N'importez que des traductions du domaine public ou dont la licence vous permet l'usage (projection en assemblée comprise), et vérifiez la mention reprise dans `bible_copyright`.
 

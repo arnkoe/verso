@@ -28,9 +28,11 @@ mod projection_state;
 mod settings;
 mod songs;
 
+use std::borrow::Cow;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
@@ -57,6 +59,18 @@ pub struct AppState {
     pub projection: Mutex<Option<serde_json::Value>>,
     /// Sérialise les écritures de `settings.json` (plusieurs fenêtres).
     pub settings: Mutex<()>,
+}
+
+/// Champs d'un fichier que cette version de Verso ne connaît pas.
+pub type Extra = serde_json::Map<String, serde_json::Value>;
+
+/// Sérialise les modifications des recueils et des Bibles : elles relisent un
+/// fichier puis le réécrivent, et une autre s'y perdrait. À prendre avant les
+/// verrous d'`AppState`.
+pub(crate) fn lock_content() -> MutexGuard<'static, ()> {
+    static LOCK: Mutex<()> = Mutex::new(());
+    // Rien n'est protégé par la valeur : un verrou empoisonné reste utilisable.
+    LOCK.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 // ─── Chemins ────────────────────────────────────────────────────────────────
@@ -199,7 +213,7 @@ fn files_with_ext(dir: &Path, exts: &[&str]) -> Vec<PathBuf> {
             entries
                 .flatten()
                 .map(|entry| entry.path())
-                .filter(|path| has_ext(path_name(path), exts))
+                .filter(|path| has_ext(path_name(path), exts) && path.is_file())
                 .collect()
         })
         .unwrap_or_default()
@@ -209,8 +223,57 @@ fn path_name(path: &Path) -> &str {
     path.file_name().and_then(|name| name.to_str()).unwrap_or_default()
 }
 
+/// Cause d'une erreur de fichier, dans la langue de l'interface pour les plus
+/// courantes : celles du système sont en anglais sur macOS.
+pub(crate) fn io_text(e: std::io::Error) -> String {
+    use std::io::ErrorKind;
+    // Codes du système : `ErrorKind` ne les nomme pas tous dans la version de Rust
+    // déclarée par `Cargo.toml`.
+    let is = |unix: &[i32], windows: &[i32]| {
+        e.raw_os_error().is_some_and(|code| if cfg!(windows) { windows } else { unix }.contains(&code))
+    };
+    match e.kind() {
+        ErrorKind::NotFound => msg!("fichier ou dossier introuvable", "file or folder not found"),
+        ErrorKind::PermissionDenied => msg!("accès refusé", "access denied"),
+        // EROFS ; ERROR_WRITE_PROTECT.
+        _ if is(&[30], &[19]) => msg!("accès refusé", "access denied"),
+        // ENOSPC ; ERROR_HANDLE_DISK_FULL, ERROR_DISK_FULL.
+        _ if is(&[28], &[39, 112]) => msg!("disque plein", "disk full"),
+        // ENAMETOOLONG (Linux, macOS) ; ERROR_INVALID_NAME, ERROR_FILENAME_EXCED_RANGE.
+        _ if is(&[36, 63], &[123, 206]) => msg!("nom de fichier trop long ou interdit", "file name too long or not allowed"),
+        // EISDIR.
+        _ if is(&[21], &[]) => msg!("c'est un dossier", "it is a folder"),
+        _ => e.to_string(),
+    }
+}
+
 fn read_file(path: &Path) -> Result<Vec<u8>, String> {
-    fs::read(path).map_err(|e| msg!("Lecture : {e}", "Read error: {e}"))
+    fs::read(path).map_err(io_text).map_err(|e| msg!("Lecture : {e}", "Read error: {e}"))
+}
+
+/// Octets JSON d'un fichier tapé à la main : le Bloc-notes de Windows y ajoute un
+/// BOM, ou l'enregistre en UTF-16, que `serde_json` refuse.
+fn json_bytes(bytes: &[u8]) -> Cow<'_, [u8]> {
+    match bytes {
+        [0xEF, 0xBB, 0xBF, rest @ ..] => Cow::Borrowed(rest),
+        [0xFF, 0xFE, ..] | [0xFE, 0xFF, ..] => crate::openlyrics::decode_unicode(bytes)
+            .map_or(Cow::Borrowed(bytes), |text| Cow::Owned(text.into_bytes())),
+        _ => Cow::Borrowed(bytes),
+    }
+}
+
+/// Lit un JSON écrit par l'utilisateur, avec une erreur qui dit où regarder.
+pub(crate) fn from_user_json<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T, String> {
+    serde_json::from_slice(&json_bytes(bytes)).map_err(|e| {
+        let (line, column) = (e.line(), e.column());
+        let detail = e.to_string();
+        let missing = detail.strip_prefix("missing field `").and_then(|rest| rest.split('`').next());
+        match missing {
+            Some(field) => msg!("champ « {field} » absent (ligne {line}, colonne {column})", "missing field “{field}” (line {line}, column {column})"),
+            None if e.is_data() => msg!("valeur inattendue ({detail})", "unexpected value ({detail})"),
+            None => msg!("le JSON est mal formé (ligne {line}, colonne {column})", "malformed JSON (line {line}, column {column})"),
+        }
+    })
 }
 
 fn to_json<T: Serialize>(value: &T) -> Result<Vec<u8>, String> {
@@ -219,10 +282,32 @@ fn to_json<T: Serialize>(value: &T) -> Result<Vec<u8>, String> {
 
 /// Écriture atomique : écrit dans un fichier temporaire puis renomme.
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
-    let tmp = path.with_extension("tmp");
-    fs::write(&tmp, bytes).map_err(|e| msg!("Écriture : {e}", "Write error: {e}"))?;
-    fs::rename(&tmp, path).map_err(|e| msg!("Renommage : {e}", "Rename error: {e}"))?;
-    Ok(())
+    replace_atomic(path, |tmp| {
+        fs::write(tmp, bytes).map_err(io_text).map_err(|e| msg!("Écriture : {e}", "Write error: {e}"))
+    })
+}
+
+/// Copie atomique : `dest` garde son contenu si la copie échoue, y compris quand
+/// `src` est ce même fichier (une copie directe le viderait).
+fn copy_atomic(src: &Path, dest: &Path) -> Result<(), String> {
+    replace_atomic(dest, |tmp| {
+        fs::copy(src, tmp).map(|_| ()).map_err(io_text).map_err(|e| msg!("Copie : {e}", "Copy error: {e}"))
+    })
+}
+
+/// Remplace `path` par le fichier temporaire que remplit `fill`. Son nom est
+/// propre à chaque écriture : deux écritures simultanées ne se mélangent pas. Il
+/// est retiré en cas d'échec.
+fn replace_atomic(path: &Path, fill: impl FnOnce(&Path) -> Result<(), String>) -> Result<(), String> {
+    static COUNT: AtomicU64 = AtomicU64::new(0);
+    let count = COUNT.fetch_add(1, Ordering::Relaxed);
+    let tmp = path.with_file_name(format!(".verso-{}-{count}.tmp", std::process::id()));
+    let done = fill(&tmp)
+        .and_then(|()| fs::rename(&tmp, path).map_err(io_text).map_err(|e| msg!("Renommage : {e}", "Rename error: {e}")));
+    if done.is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
+    done
 }
 
 /// Empêche les noms de fichiers d'échapper le dossier (path traversal).
@@ -264,5 +349,125 @@ mod test_support {
 
     pub fn list_bibles_in(dir: &Path, hidden: &BTreeSet<String>) -> Vec<ContentEntry> {
         list_content_in(dir, "bibles", BIBLE_EXTS, hidden, |_| None)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::test_support::test_dir;
+    use super::*;
+
+    fn names(dir: &Path) -> Vec<String> {
+        let mut names: Vec<_> = fs::read_dir(dir).unwrap().flatten().map(|e| e.file_name().into_string().unwrap()).collect();
+        names.sort();
+        names
+    }
+
+    #[test]
+    fn failed_writes_leave_nothing_behind() {
+        let dir = test_dir("atomic-fail");
+        fs::create_dir(dir.join("pris.json")).unwrap();
+        assert!(write_atomic(&dir.join("pris.json"), b"{}").is_err());
+        assert!(write_atomic(&dir.join("absent/x.json"), b"{}").is_err());
+        fs::write(dir.join("a.png"), "image").unwrap();
+        assert!(copy_atomic(&dir.join("absent.png"), &dir.join("a.png")).is_err());
+        assert_eq!(fs::read(dir.join("a.png")).unwrap(), b"image");
+        assert_eq!(names(&dir), ["a.png", "pris.json"]);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn file_errors_are_explained() {
+        let dir = test_dir("errors");
+        assert_eq!(read_file(&dir.join("absent")).unwrap_err(), "Read error: file or folder not found");
+        assert_eq!(write_atomic(&dir.join("absent/x"), b"").unwrap_err(), "Write error: file or folder not found");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(read_file(&dir).unwrap_err(), "Read error: it is a folder");
+            let path = dir.join("x.json");
+            fs::write(&path, "avant").unwrap();
+            fs::set_permissions(&dir, fs::Permissions::from_mode(0o500)).unwrap();
+            assert_eq!(write_atomic(&path, b"apres").unwrap_err(), "Write error: access denied");
+            fs::set_permissions(&dir, fs::Permissions::from_mode(0o700)).unwrap();
+            assert_eq!(fs::read(&path).unwrap(), b"avant");
+        }
+        let long = dir.join(songbook_file_name(&"a".repeat(300)));
+        assert_eq!(write_atomic(&long, b"{}").unwrap_err(), "Rename error: file name too long or not allowed");
+        assert_eq!(names(&dir).iter().filter(|n| n.ends_with(".tmp")).count(), 0);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn simultaneous_writes_never_mix() {
+        let dir = test_dir("atomic-race");
+        let path = dir.join("x.json");
+        std::thread::scope(|scope| {
+            for i in 0..8u8 {
+                let path = &path;
+                scope.spawn(move || {
+                    for _ in 0..20 {
+                        write_atomic(path, &vec![i; 100_000 + i as usize]).unwrap();
+                        let read = fs::read(path).unwrap();
+                        assert!(read.len() == 100_000 + read[0] as usize && read.iter().all(|b| *b == read[0]));
+                    }
+                });
+            }
+        });
+        assert_eq!(names(&dir), ["x.json"]);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// Une image du dossier Verso, glissée sur la fenêtre, est ajoutée sur
+    /// elle-même.
+    #[test]
+    fn copying_a_file_onto_itself_keeps_it() {
+        let dir = test_dir("self-copy");
+        let image = dir.join("a.png");
+        fs::write(&image, vec![7; 5000]).unwrap();
+        copy_atomic(&image, &image).unwrap();
+        assert_eq!(fs::read(&image).unwrap(), vec![7; 5000]);
+        #[cfg(unix)]
+        {
+            let link = dir.join("lien.png");
+            std::os::unix::fs::symlink(&image, &link).unwrap();
+            copy_atomic(&link, &image).unwrap();
+            assert_eq!(fs::read(&image).unwrap(), vec![7; 5000]);
+        }
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn listing_keeps_visible_files_of_the_right_type() {
+        let dir = test_dir("listing");
+        for name in ["B.PNG", "a.jpeg", "é.webp", "c.gif", ".d.png", "._B.PNG", "e.png.bak", "png", "f.pdf"] {
+            fs::write(dir.join(name), "x").unwrap();
+        }
+        fs::create_dir(dir.join("dossier.png")).unwrap();
+        let mut expected = vec!["B.PNG", "a.jpeg", "é.webp"];
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(dir.join("B.PNG"), dir.join("lien.png")).unwrap();
+            std::os::unix::fs::symlink(dir.join("absent"), dir.join("casse.png")).unwrap();
+            expected.push("lien.png");
+        }
+        let mut found: Vec<_> = files_with_ext(&dir, IMAGE_EXTS).iter().map(|p| path_name(p).to_string()).collect();
+        found.sort();
+        expected.sort();
+        assert_eq!(found, expected);
+        assert!(files_with_ext(&dir.join("absent"), IMAGE_EXTS).is_empty());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn file_names_cannot_leave_their_folder() {
+        for (raw, clean) in [("../../a.png", Some("a.png")), ("/etc/passwd", Some("passwd")), ("a/..", None), ("..", None), ("", None), ("/", None)] {
+            assert_eq!(sanitize_filename(raw).as_deref(), clean, "{raw}");
+        }
+        #[cfg(windows)]
+        assert_eq!(sanitize_filename(r"..\..\a.png").as_deref(), Some("a.png"));
+        for (code, file) in [("../../X", "songbook-x.json"), ("CON", "songbook-con.json"), (" Été 2_b ", "songbook-t-2-b.json"), (r#"a/\:*?"<>|b"#, "songbook-ab.json"), ("é", "songbook-sans-recueil.json")] {
+            assert_eq!(songbook_file_name(code), file);
+        }
     }
 }
