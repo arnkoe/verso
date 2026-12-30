@@ -48,7 +48,10 @@ body {
   background: var(--slide-bg);
   overflow: hidden;
   container-type: size;
-  border: 1px solid var(--slide-line);
+  /* Pas une bordure : elle rétrécirait le slide de 2px, et un verset n'y passerait pas
+     toujours à la ligne au même mot que dans l'aperçu. */
+  outline: 1px solid var(--slide-line);
+  outline-offset: -1px;
 }
 #screen.active { display: flex; }
 </style>
