@@ -72,7 +72,7 @@ It contains four folders:
 
 It also contains the **`settings.json`** file, where Verso saves the projection screen, the default Bible (the last one chosen), the language, the layout and font of the projected text and the light or dark themes. These settings are kept when Verso is updated.
 
-The easiest way to add PDFs or images is to drag them onto the operator window, whatever tab is shown, or to click the **+** button to the right of the search field in the **PDF** and **Images** tabs. Verso copies them into the `pdf` or `images` folder, shows the tab of the first file added and selects it, without changing what is projected. Files of any other type are ignored. A file with the same name as one already present replaces it. You can also put them directly into the `pdf` or `images` folder.
+The easiest way to add PDFs or images is to drag them onto the operator window, whatever tab is shown, or to click the **+** button to the right of the search field in the **PDF** and **Images** tabs. Verso copies them into the `pdf` or `images` folder, shows the tab of the first file added and selects it, without changing what is projected. Files of any other type are ignored. A file with the same name as one already present replaces it; if it is on screen, its new version appears as soon as you project it again. You can also put them directly into the `pdf` or `images` folder.
 
 ### Content included with Verso
 
@@ -104,7 +104,7 @@ The search covers the open songbook, or all of them when none is open. Inside an
 
 Below the projection preview, **Previous** and **Next** project the verse, stanza or page before and after (**↑** and **↓** keys). **Project** opens the projection window on the screen chosen in Settings, and **Hide** temporarily replaces its content with a white screen. Their shortcuts, **Cmd/Ctrl P** and **Cmd/Ctrl M**, are shown on the buttons. They also work when the projection window is active: **Cmd/Ctrl M** clears the screen without closing or minimizing the window, and **Cmd/Ctrl P** restores the last projected content. To close the projection window, move the mouse over the preview and click the cross, or press **Esc** in that window.
 
-Song search is forgiving: it ignores accents and apostrophes, accepts several words, and finds a song by its number as well as by its opening words (incipit).
+Song search is forgiving: it ignores accents, apostrophes and punctuation, accepts several words, and finds a song by its number as well as by its opening words (incipit). In the **PDF** and **Images** tabs, it looks at file names and is just as forgiving.
 
 ### Editing a song
 
@@ -116,7 +116,7 @@ The text uses simple formatting:
 
 - Verses, choruses and other sections are separated by a **blank line**.
 - The **first line** of a block gives its type, in one or two letters: `V` for verse, `C` for chorus, `B` for bridge, `I` for intro, `O` for outro, `PC` for pre-chorus. Add a number when needed (`V2`). `Middle`, `Solo` and `Other` are written in full.
-- Without a recognised type, the block is treated as a verse and numbered automatically, so you can type the lyrics with no labels at all.
+- Without a recognised type, the block is treated as a verse, numbered after the previous one, so you can type the lyrics with no labels at all.
 - The following lines are the projected text; each line break starts a new line.
 
 Example:

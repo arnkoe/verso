@@ -71,10 +71,48 @@ function applyProjectionState(payload) {
   updateNavButtons();
 }
 
+// Rang de la strophe ou du verset projeté, ou masqué par l'opérateur, dans le
+// contenu qu'on ouvre : `isSame(projeté)` dit s'il s'agit bien de lui. -1 sinon.
+function projectedVerse(type, isSame) {
+  const shown = state.projection?.type === 'blank' ? state.projection.previous : state.projection;
+  return shown?.type === type && isSame(shown) ? shown.verse : -1;
+}
+
 async function project(payload) {
   applyProjectionState(payload);
-  // Enregistre l'état et l'émet vers la fenêtre de projection.
-  await apiSetProjectionState(payload);
+  await sendProjectionState(payload);
+}
+
+// Comparaison de deux états : le Rust renvoie les clés dans un autre ordre.
+function projectionKey(value) {
+  return JSON.stringify(value, (_, v) => (v && typeof v === 'object' && !Array.isArray(v)
+    ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)))
+    : v));
+}
+
+// États envoyés et pas encore revenus par `projection-update`, du plus ancien au
+// plus récent.
+const _sentStates = [];
+
+// Enregistre l'état et l'émet vers toutes les fenêtres, celle-ci comprise.
+async function sendProjectionState(payload) {
+  const key = projectionKey(payload);
+  _sentStates.push(key);
+  try { await apiSetProjectionState(payload); }
+  catch (err) {
+    const i = _sentStates.indexOf(key);
+    if (i >= 0) _sentStates.splice(i, 1);
+    throw err;
+  }
+}
+
+// État émis par le Rust. Ignoré s'il est déjà affiché, ou si un état plus récent de
+// cette fenêtre doit encore revenir : le rejouer ramènerait un instant l'ancien.
+function receiveProjectionState(payload) {
+  const key = projectionKey(payload);
+  _sentStates.splice(0, _sentStates.indexOf(key) + 1);
+  if (_sentStates.length || key === projectionKey(state.projection)) return;
+  applyProjectionState(payload);
 }
 
 // ─── TABS ───────────────────────────────────────────────────────────────────

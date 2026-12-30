@@ -72,7 +72,7 @@ Il contient quatre dossiers :
 
 Il contient aussi le fichier **`settings.json`**, où Verso enregistre l'écran de projection, la Bible par défaut (la dernière choisie), la langue, la disposition et la police du texte projeté et les thèmes clair ou sombre. Ces réglages sont conservés lors des mises à jour.
 
-Pour ajouter des PDF ou des images, le plus simple est de les faire glisser sur la fenêtre opérateur, quel que soit l'onglet affiché, ou de cliquer sur le bouton **+** à droite du champ de recherche des onglets **PDF** et **Images**. Verso les copie dans le dossier `pdf` ou `images`, affiche l'onglet du premier fichier ajouté et le sélectionne, sans changer ce qui est projeté. Les fichiers d'un autre type sont ignorés. Un fichier qui porte le même nom qu'un fichier déjà présent le remplace. Vous pouvez aussi les déposer directement dans le dossier `pdf` ou `images`.
+Pour ajouter des PDF ou des images, le plus simple est de les faire glisser sur la fenêtre opérateur, quel que soit l'onglet affiché, ou de cliquer sur le bouton **+** à droite du champ de recherche des onglets **PDF** et **Images**. Verso les copie dans le dossier `pdf` ou `images`, affiche l'onglet du premier fichier ajouté et le sélectionne, sans changer ce qui est projeté. Les fichiers d'un autre type sont ignorés. Un fichier qui porte le même nom qu'un fichier déjà présent le remplace ; s'il est à l'écran, sa nouvelle version s'affiche dès que vous le projetez à nouveau. Vous pouvez aussi les déposer directement dans le dossier `pdf` ou `images`.
 
 ### Les contenus fournis avec Verso
 
@@ -104,7 +104,7 @@ La recherche porte sur le recueil ouvert, ou sur tous si aucun ne l'est. Dans un
 
 Sous l'aperçu de la projection, **Précédent** et **Suivant** projettent la strophe, le verset ou la page d'avant et d'après (flèches **↑** et **↓**). **Projeter** ouvre la fenêtre de projection sur l'écran choisi dans les Réglages, et **Masquer** remplace temporairement son contenu par un écran blanc. Leurs raccourcis, **Cmd/Ctrl P** et **Cmd/Ctrl M**, sont rappelés sur les boutons. Ils fonctionnent aussi quand la fenêtre de projection est active : **Cmd/Ctrl M** vide l'écran sans fermer ni réduire la fenêtre, **Cmd/Ctrl P** réaffiche le dernier contenu projeté. Pour fermer la fenêtre de projection, passez la souris sur l'aperçu et cliquez sur la croix, ou appuyez sur **Échap** dans cette fenêtre.
 
-La recherche de chants est tolérante : elle ignore les accents et les apostrophes, accepte plusieurs mots, et trouve un chant par son numéro comme par ses premiers mots (incipit).
+La recherche de chants est tolérante : elle ignore les accents, les apostrophes et la ponctuation, accepte plusieurs mots, et trouve un chant par son numéro comme par ses premiers mots (incipit). Celle des onglets **PDF** et **Images** porte sur le nom des fichiers, avec la même tolérance.
 
 ### Modifier un chant
 
@@ -116,7 +116,7 @@ Le texte suit une mise en forme simple :
 
 - Les strophes, refrains et autres sections sont séparés par une **ligne vide**.
 - La **première ligne** d'un bloc indique son type, en une ou deux lettres : `S` pour strophe, `R` pour refrain, `P` pour pont, `I` pour introduction, `O` pour final, `PC` pour pré-refrain. Ajoutez un numéro si besoin (`S2`). `Transition`, `Solo` et `Autre` s'écrivent en entier.
-- Sans type reconnu, le bloc est traité comme une strophe et numéroté automatiquement : vous pouvez donc saisir les paroles sans aucune étiquette.
+- Sans type reconnu, le bloc est traité comme une strophe, numérotée à la suite de la précédente : vous pouvez donc saisir les paroles sans aucune étiquette.
 - Les lignes suivantes forment le texte projeté ; chaque retour à la ligne commence un nouveau vers.
 
 Exemple :

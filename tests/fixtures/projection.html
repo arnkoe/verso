@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<meta charset="UTF-8">
+<title>Verso : fixture Projection</title>
+<script>
+// Charge la vraie page de projection (src/projection.html) avec une API Tauri simulée
+// (operator-song-stub.js) injectée avant ses scripts. `?projection=<JSON>` : état
+// projeté au moment de l'ouverture. Dans projection-checks.html, les réponses sont celles
+// de la fenêtre opérateur (window.__screenHandlers de la page qui l'ouvre).
+(async () => {
+  const html = await (await fetch('../../src/projection.html')).text();
+  const inject = '<base href="../../src/">'
+    + '<script src="../tests/fixtures/operator-song-stub.js"><\/script>'
+    + '<script>Object.assign(window.__fixtureHandlers, parent.__screenHandlers)<\/script>';
+  document.open();
+  document.write(html.replace('<head>', '<head>' + inject));
+  document.close();
+})();
+</script>

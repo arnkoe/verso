@@ -81,3 +81,31 @@ l'alignement de cette ligne sur la grille des chapitres, la recherche limitée a
 recueil ou au livre ouvert, la croix d'effacement et les boutons Précédent et
 Suivant. « Projeter » y simule l'ouverture de la fenêtre de projection : la croix
 apparaît alors au survol de l'aperçu.
+
+La page de contrôles automatiques charge la fixture Parcours une fois par cas, la
+pilote au clavier et à la souris (recherche, références, éditeur, projection, réponses
+en retard, tailles de fenêtre), puis liste les réussites et les échecs :
+
+- `http://127.0.0.1:4173/tests/fixtures/operator-checks.html`
+  (ajouter `?only=éditeur` pour n'exécuter que les cas dont le nom contient ce texte)
+
+L'API simulée répond comme le Rust, erreurs comprises. `window.__fixtureDelay`
+(commande → millisecondes, ou fonction des arguments) retarde une réponse,
+`window.__fixtureThrow` (commande → message) la fait échouer, `window.__fixtureErrors`
+liste les erreurs JavaScript, et `?projection=<JSON>` simule l'état projeté laissé par
+la session précédente.
+
+La fixture Projection charge la vraie page de projection (`src/projection.html`) ;
+`?projection=<JSON>` donne l'état projeté :
+
+- `http://127.0.0.1:4173/tests/fixtures/projection.html`
+
+Une seconde page de contrôles ouvre ensemble la fenêtre opérateur et la page de
+projection, reliées comme par le Rust (textes sur six tailles d'écran, aperçu, PDF,
+images, transitions, fichiers remplacés, choix de l'écran, mémoire) :
+
+- `http://127.0.0.1:4173/tests/fixtures/projection-checks.html` (même `?only=`)
+
+Les PDF et images de
+`media/` sont recréés par `media/generer.sh` (Ghostscript et ImageMagick 7) ;
+`media-sw.js` simule un fichier remplacé sur le disque sans changer d'adresse.

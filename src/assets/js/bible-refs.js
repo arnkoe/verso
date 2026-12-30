@@ -5,25 +5,25 @@
  * Chargé avant operator.js.
  */
 
-// Retire les accents en conservant les espaces (pour la recherche multi-mots,
-// titres de chants…). La variante `stripAccents` colle les espaces : adaptée aux
-// références bibliques ("1 chr" → "1chr") mais pas aux titres.
+// Minuscules sans accents ni ligatures (« Cœur » → « coeur »).
 function foldAccents(s) {
   return s.toLowerCase()
     .normalize('NFD').replace(/[̀-ͯ]/g, '')
-    // Unifie les apostrophes typographiques (’ ‘ ʼ) avec l'apostrophe droite.
-    .replace(/[’‘ʼ]/g, "'");
+    .replace(/œ/g, 'oe').replace(/æ/g, 'ae');
 }
 
-function stripAccents(s) {
-  return foldAccents(s).replace(/\s+/g, '');
+// Forme comparée par les recherches de chants et de livres : lettres et chiffres
+// seulement. « l’ami », « l ami » et « lami » se valent, comme « 1 Chr. » et « 1chr ».
+function searchKey(s) {
+  return foldAccents(s).replace(/[^\p{L}\p{N}]/gu, '');
 }
 
 function findBooks(books, needle, requiresLeadingDigit = false) {
-  const n = stripAccents(needle);
+  const n = searchKey(needle);
+  if (!n) return [];
   const exact = [], prefix = [], contains = [];
   for (const book of books) {
-    const b = stripAccents(book);
+    const b = searchKey(book);
     if (requiresLeadingDigit && !/^\d/.test(b)) continue;
     if (b === n) exact.push(book);
     else if (b.startsWith(n)) prefix.push(book);
@@ -43,10 +43,20 @@ function bookIn(books, { name, rank, total }) {
   return findBooks(books, name)[0] ?? (books.length === total ? books[rank] : null) ?? null;
 }
 
-// Résout une saisie « livre chapitre » (l'opérateur cible toujours un chapitre,
-// jamais un verset précis ; un éventuel « :verset » est toléré mais ignoré).
+// Numéro de chapitre, suivi ou non d'un verset ou d'une plage (« 3:16-18 »,
+// « 3.16 », « 3 16 », ou « 3: » en cours de frappe) : toléré mais ignoré,
+// l'opérateur ouvre toujours un chapitre entier.
+const CHAPTER = String.raw`(\d+)(?:[\s:.,–-][\d\s:.,;–-]*)?$`;
+
+/** Chapitre désigné par un numéro seul, ou null. */
+function chapterOnly(q) {
+  const m = q.match(new RegExp(`^${CHAPTER}`));
+  return m && parseInt(m[1], 10);
+}
+
+// Résout une saisie « livre chapitre ». Le livre peut avoir plusieurs mots.
 function resolveRef(q, books) {
-  const m = q.match(/^(\d?\s*[A-Za-zÀ-ÿ]+\.?)\s*(\d+)(?::\d+(?:-\d+)?)?$/u);
+  const m = q.match(new RegExp(String.raw`^(\d?\s*\p{L}[^\d]*?)[.\s]*${CHAPTER}`, 'u'));
   if (!m) return null;
   const bookRaw = m[1].trim();
   const chapter = parseInt(m[2], 10);

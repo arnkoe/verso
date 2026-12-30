@@ -24,6 +24,26 @@ test('une saisie ambiguë propose tous les livres', () => {
   assert.deepEqual(resolve('ju 2'), { ambiguous: true, candidates: ['Jude', 'Juges'], chapter: 2 });
 });
 
+test('un livre à plusieurs mots, avec apostrophe ou abrégé avec un point', () => {
+  assert.deepEqual(resolve('cantique des cantiques 2'), { book: 'Cantique des Cantiques', chapter: 2 });
+  assert.deepEqual(resolve('Cantique des 2:3'), { book: 'Cantique des Cantiques', chapter: 2 });
+  assert.deepEqual(resolve('l’ecclésiaste 3'), { book: "L'Ecclésiaste", chapter: 3 });
+  assert.deepEqual(resolve('gen. 3'), { book: 'Genèse', chapter: 3 });
+  assert.deepEqual(resolve('1 jean. 3'), { book: '1 Jean', chapter: 3 });
+});
+
+test('le verset est ignoré, quelle que soit la ponctuation', () => {
+  const rest = [':', ': ', ' : 16', '.16', ',16', ' 16', ':16–18', ':16 - 18', ':16,18', '-4', ':16;18'];
+  for (const end of rest) {
+    assert.deepEqual(resolve(`jean 3${end}`), { book: 'Jean', chapter: 3 }, end);
+    assert.equal(run('chapterOnly(q)', { q: `3${end}` }), 3, end);
+  }
+  assert.equal(run('chapterOnly(q)', { q: 'jean 3' }), null);
+  assert.equal(run('chapterOnly(q)', { q: '1 jean' }), null);
+  assert.equal(resolve('jean 3 abc'), null);
+  for (const q of ['3', '1 3', '. 3', '!!! 3', '']) assert.equal(resolve(q), null, q);
+});
+
 test('un nom de livre seul n’est pas une référence', () => {
   assert.equal(resolve('jean'), null);
   assert.equal(resolve('inconnu 3'), null);
@@ -36,6 +56,14 @@ test('la recherche de livres ignore accents, espaces et forme des apostrophes', 
   assert.deepEqual(find('l’ecclesiaste'), ["L'Ecclésiaste"]);
   // Égalité, puis début, puis contenu.
   assert.deepEqual(find('jean'), ['Jean']);
+});
+
+test('ligatures, apostrophes et ponctuation ne comptent pas dans une recherche', () => {
+  const key = s => run('searchKey(s)', { s });
+  assert.equal(key('Ô Cœur, Ægypte !'), 'ocoeuraegypte');
+  for (const s of ["l'ami", 'l’ami', 'l ami', 'lami', 'L‘AMI']) assert.equal(key(s), 'lami', s);
+  assert.equal(key('<b>« … »</b>'), 'bb');
+  assert.deepEqual(run('findBooks(books, needle)', { books, needle: ' !' }), []);
 });
 
 test('un livre se retrouve dans une autre traduction par son nom, sinon par son rang', () => {

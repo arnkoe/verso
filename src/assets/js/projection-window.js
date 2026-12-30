@@ -11,9 +11,12 @@ const PROJ_SCREEN_KEY = 'verso.projectionMonitor'; // {x,y,width,height,name}
 // clic pendant la création de la fenêtre) qui pourraient empiler des fenêtres.
 let _openingProjection = false;
 
+// Écran mémorisé, ou null s'il n'y en a pas ou si la valeur est abîmée.
 function _savedScreen() {
-  try { return JSON.parse(localStorage.getItem(PROJ_SCREEN_KEY) || 'null'); }
-  catch (_) { return null; }
+  try {
+    const screen = JSON.parse(localStorage.getItem(PROJ_SCREEN_KEY));
+    return ['x', 'y', 'width', 'height'].every(key => Number.isFinite(screen?.[key])) ? screen : null;
+  } catch (_) { return null; }
 }
 
 function _saveScreen(m) {
@@ -53,7 +56,8 @@ async function openProjection() {
     }
 
     // Toujours en plein écran sur l'écran cible (s'adapte à sa résolution).
-    await apiOpenProjection(target.x, target.y, target.width, target.height);
+    try { await apiOpenProjection(target.x, target.y, target.width, target.height); }
+    catch (e) { alert(t('screen.openFailed', { err: String(e) })); }
   } finally {
     _openingProjection = false;
   }

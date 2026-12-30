@@ -52,27 +52,27 @@ async function _runSyncPush() {
   }
 }
 
-// Après un pull qui a modifié les recueils, les identifiants de session sont
-// recalculés côté Rust : celui du chant chargé est périmé et désignerait un
-// autre chant (sélection marquée au mauvais endroit, sauvegarde écrasant le
-// mauvais fichier). Le retrouve par son recueil et son numéro, à défaut par son
-// titre. Si le chant a disparu du dépôt, on n'a plus d'id valide : `null` évite
-// d'agir sur un homonyme, la sauvegarde échouera visiblement.
+// L'identifiant d'un chant dépend de son fichier, de son rang et de son titre : une
+// relecture des recueils peut donc avoir changé celui du chant chargé. L'ancien
+// n'est gardé que s'il désigne toujours ce chant ; sinon, le retrouve par son recueil,
+// son numéro et son titre, à défaut par son numéro. Si le chant a disparu, `null`
+// évite d'agir sur un homonyme : la sauvegarde échouera visiblement.
 function _reresolveLoadedSongId() {
   if (!state.song || !songCache) return;
   const code = state.song.songbook_code || '';
   const num = state.song.source_number;
-  const match = songCache.find(s =>
-    (s.songbook_code || '') === code &&
-    (num != null ? s.source_number === num : s.title === state.song.title)
-  );
+  const sameBook = songCache.filter(s => (s.songbook_code || '') === code);
+  // Le titre départage deux chants de même numéro ; il a aussi pu être corrigé.
+  const same = sameBook.filter(s => (s.source_number ?? null) === (num ?? null) && s.title === state.song.title);
+  const match = same.find(s => s.id === state.songId) || same[0]
+    || (num != null && sameBook.find(s => s.source_number === num));
   state.songId = match ? match.id : null;
 }
 
 // Relit les chants après un changement de recueils (synchronisation, Réglages,
-// contenus fournis avec Verso). Leurs identifiants de session sont alors recalculés côté
-// Rust : une liste déjà affichée conserverait sinon des data-song-id périmés et
-// un clic aboutirait à un panneau vide. Reconstruit immédiatement les résultats
+// contenus fournis avec Verso). Un chant déplacé, renommé ou dont le fichier a changé de
+// nom n'a plus le même identifiant : dans une liste déjà affichée, un clic dessus
+// échouerait. Reconstruit immédiatement les résultats
 // visibles ; un recueil masqué en disparaît.
 async function _reloadSongs() {
   invalidateSongCache();

@@ -72,6 +72,7 @@ function _applyRenamedCode(kind, { from, to }) {
     _scheduleSyncPush();
   } else if (kind === 'bibles') {
     if (state.bible?.bibleCode === from) state.bible.bibleCode = to;
+    if (state.bibleCode === from) state.bibleCode = to;
     if (from !== to && _savedDefaultBible() === from) _saveDefaultBible(to);
   }
 }
@@ -102,7 +103,7 @@ function _retranslateProjection() {
     ? lastActiveProjection
     : { ...current, previous: lastActiveProjection };
   updatePreview(state.projection);
-  apiSetProjectionState(state.projection);
+  sendProjectionState(state.projection);
 }
 
 // ─── CONTENUS FOURNIS AVEC VERSO ──────────────────────────────────────────────
@@ -175,10 +176,7 @@ const _settingsReady = _restoreSettings();
 
 // Une mise à jour peut aussi provenir des raccourcis de la fenêtre de projection.
 // Dans ce cas, garde l'aperçu et les indicateurs « en projection » synchronisés.
-tauriEvent.listen('projection-update', e => {
-  if (JSON.stringify(e.payload) === JSON.stringify(state.projection)) return;
-  applyProjectionState(e.payload);
-});
+tauriEvent.listen('projection-update', e => receiveProjectionState(e.payload));
 
 // Une saisie faite pendant ce chargement affiche elle-même son résultat.
 loadSongCache()
