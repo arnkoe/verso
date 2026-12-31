@@ -54,7 +54,7 @@
       <div class="feature-text">
         <h2 id="f-prep">When nothing is planned in advance</h2>
         <p>In a service that is not planned in advance, nobody knows which songs will be suggested or which verses will be quoted. With Verso, as soon as a song is suggested or a verse is quoted, you type its number or reference: it is on screen at once.</p>
-        <p>To find a song, type its number or a few words from its title or the start of a verse; accents are optional. Press Return once to select a result in the search, and again to put the verse on screen.</p>
+        <p>To find a song, type its number or a few words from its title or the start of a verse; accents and punctuation are optional. Press Return once to select a result in the search, and again to put the verse on screen.</p>
       </div>
       <ol class="timeline">
         <li><span class="moment">A first hymn is suggested</span><span class="typed"><kbd>/</kbd><kbd class="query">240</kbd><span class="pair"><kbd>Return</kbd><kbd>Return</kbd></span></span></li>
@@ -68,6 +68,7 @@
       <div class="feature-text">
         <h2 id="f-keys">Everything from the keyboard</h2>
         <p>Once a song or passage is open, the arrow keys step through the verses. To react faster during a service, your hands can stay on the keyboard: you can use the mouse, but you don't need to.</p>
+        <p>The full list is in Verso's Help menu.</p>
       </div>
       <table class="keys">
         <caption class="visually-hidden">Main keyboard shortcuts</caption>
