@@ -1,5 +1,6 @@
 // website/feedback.php, servi en local par `php -S` : rien n'est envoyé, les messages
-// sont écrits dans un dossier temporaire. Ignoré si PHP n'est pas installé.
+// sont écrits dans un dossier temporaire. Ignoré si PHP n'est pas installé, et sous
+// Windows : le faux sendmail est un script sh et le dossier temporaire passe par TMPDIR.
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -9,7 +10,8 @@ import { join } from 'node:path';
 import { after, before, beforeEach, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const skip = spawnSync('php', ['-v']).status === 0 ? false : 'PHP absent';
+const skip = process.platform === 'win32' ? 'faux sendmail en sh, Unix seulement'
+  : spawnSync('php', ['-v']).status === 0 ? false : 'PHP absent';
 const website = fileURLToPath(new URL('../../website', import.meta.url));
 const MB = 1024 * 1024;
 let dir, php, url;

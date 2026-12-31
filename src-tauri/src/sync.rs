@@ -103,7 +103,7 @@ fn state_path(data_dir: &Path) -> PathBuf {
 
 /// État de ce dépôt et de cette branche ; vide si `sync.json` en désignait d'autres.
 fn read_state(data_dir: &Path, cfg: &SyncConfig) -> SyncState {
-    fs::read(state_path(data_dir))
+    storage::read_bytes(&state_path(data_dir))
         .ok()
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())
         .filter(|state: &SyncState| state.repo_url == cfg.url() && state.branch == cfg.branch())
@@ -283,7 +283,7 @@ fn read_books(dir: &Path) -> Result<Books, String> {
         .into_iter()
         .filter_map(|path| Some((path.file_name()?.to_str()?.to_string(), path)))
         .filter(|(name, _)| is_official(name))
-        .map(|(name, path)| fs::read(&path).map(|bytes| (name, bytes)).map_err(|e| failed(&path, e)))
+        .map(|(name, path)| storage::read_bytes(&path).map(|bytes| (name, bytes)).map_err(|e| failed(&path, e)))
         .collect()
 }
 

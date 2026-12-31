@@ -324,8 +324,12 @@ mod tests {
     /// L'exemple documenté porte l'en-tête du format Verso et s'ajoute tel quel.
     #[test]
     fn examples_carry_the_verso_format_header() {
-        let songs = fs::read(manifest_path("../examples/songbook-abc.vsongs")).unwrap();
-        let bible = fs::read(manifest_path("../examples/bible-abc.vbible")).unwrap();
+        // Sous Windows, git peut livrer les exemples avec des fins de ligne CRLF.
+        let read = |rel: &str| -> Vec<u8> {
+            fs::read(manifest_path(rel)).unwrap().into_iter().filter(|b| *b != b'\r').collect()
+        };
+        let songs = read("../examples/songbook-abc.vsongs");
+        let bible = read("../examples/bible-abc.vbible");
         assert!(songs.starts_with(b"{\n  \"format\": \"verso-songbook\",\n  \"format_version\": 1,"));
         assert!(bible.starts_with(b"{\n  \"format\": \"verso-bible\",\n  \"format_version\": 1,"));
         check_format(&songs, SONGBOOK_FORMAT).unwrap();

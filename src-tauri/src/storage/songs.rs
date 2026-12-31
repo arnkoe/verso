@@ -334,7 +334,7 @@ pub(super) fn backfill_added_at(path: &Path) -> Option<String> {
     let _guard = lock_content();
     let meta = fs::metadata(path).ok()?;
     let stamp = utc_stamp(meta.created().or_else(|_| meta.modified()).ok()?);
-    let bytes = fs::read(path).ok()?;
+    let bytes = read_bytes(path).ok()?;
     let mut value: serde_json::Value = serde_json::from_slice(&json_bytes(&bytes)).ok()?;
     if value.is_array() {
         value = serde_json::json!({ "songs": value });
@@ -350,7 +350,7 @@ pub(super) fn backfill_added_at(path: &Path) -> Option<String> {
 
 /// Code et nom d'un recueil, `None` s'il est illisible ou sans code.
 pub(super) fn songbook_content_name(path: &Path) -> Option<ContentName> {
-    let book = parse_songbook(&fs::read(path).ok()?).ok()?;
+    let book = parse_songbook(&read_bytes(path).ok()?).ok()?;
     Some(ContentName { code: book.code()?, name: book.name()? })
 }
 

@@ -85,7 +85,7 @@ struct LibraryState {
 static STATE_LOCK: Mutex<()> = Mutex::new(());
 
 fn read_state(data_dir: &Path) -> LibraryState {
-    fs::read(data_dir.join("library.json"))
+    storage::read_bytes(&data_dir.join("library.json"))
         .ok()
         .and_then(|b| serde_json::from_slice(&b).ok())
         .unwrap_or_default()
@@ -257,7 +257,7 @@ fn install_bundled_in(
             // Version déjà reçue en ligne : sa date d'installation reste juste.
             if exists
                 && state.installed.contains_key(name)
-                && fs::read(&dest).is_ok_and(|b| blob_sha(&b) == sha)
+                && storage::read_bytes(&dest).is_ok_and(|b| blob_sha(&b) == sha)
             {
                 state.bundled.insert(name.to_string(), sha);
                 continue;
@@ -299,7 +299,7 @@ fn install_bundled_in(
 /// Copie `path` en `.bak`, comme une suppression dans les Réglages, si son contenu
 /// n'est pas déjà `new`.
 fn keep_aside(path: &Path, new: &[u8]) -> Result<(), String> {
-    let old = fs::read(path).map_err(storage::io_text)?;
+    let old = storage::read_bytes(path).map_err(storage::io_text)?;
     if old == new {
         return Ok(());
     }
@@ -386,7 +386,7 @@ async fn update_kind(
         let Some(entry) = remote.iter().find(|r| r.name == name) else {
             continue;
         };
-        if fs::read(&dest).is_ok_and(|b| blob_sha(&b) == entry.sha) {
+        if storage::read_bytes(&dest).is_ok_and(|b| blob_sha(&b) == entry.sha) {
             continue;
         }
         if entry.size > MAX_DOWNLOAD_BYTES {
