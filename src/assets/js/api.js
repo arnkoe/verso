@@ -283,5 +283,5 @@ async function apiCheckUpdate() {
 /** Télécharge, installe la mise à jour fournie, puis relance l'application. */
 async function apiInstallUpdate(update) {
   await update.downloadAndInstall();
-  await window.__TAURI__.process.relaunch();
+  await invoke('relaunch_app');
 }
