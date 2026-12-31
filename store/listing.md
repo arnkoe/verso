@@ -21,8 +21,9 @@ Points à garder en tête :
   SmartScreen.
 - La version Store télécharge en revanche au lancement, comme les autres, les
   corrections des recueils et Bibles fournis avec Verso (`src-tauri/src/library.rs`).
-- « Nouveautés de cette version » vaut pour la 0.12.0, par rapport à la 0.11.0,
-  présente sur le Store au 2026-12-30 ; à réécrire pour chaque nouvelle version soumise.
+- « Nouveautés de cette version » vaut pour la 0.12.1 (la 0.12.0 n'a pas été soumise),
+  par rapport à la 0.11.0, présente sur le Store au 2026-12-31 ; à réécrire pour chaque
+  nouvelle version soumise.
 
 ---
 
