@@ -178,6 +178,5 @@
         return version ? { available: true, version, downloadAndInstall: async () => { throw 'Simulée'; } } : null;
       },
     },
-    process: { relaunch: async () => {} },
   };
 })();

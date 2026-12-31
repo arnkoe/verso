@@ -561,6 +561,36 @@ fn store_managed_updates() -> bool {
     cfg!(feature = "store")
 }
 
+/// Relance Verso après l'installation d'une mise à jour.
+///
+/// Sous macOS, `request_restart` lance directement le nouveau binaire : le
+/// système ne lui accorde pas le premier plan si une autre app l'a pris entre
+/// temps, et Verso reste derrière. On passe donc par `open`, une fois cette
+/// instance fermée (sinon `open` se contenterait de réactiver celle-ci).
+#[tauri::command]
+fn relaunch_app(app: AppHandle) {
+    #[cfg(target_os = "macos")]
+    if let Some(bundle) = tauri::process::current_binary(&app.env()).ok().as_deref().and_then(bundle_of) {
+        // Attente bornée à 10 s, au cas où la fermeture resterait bloquée.
+        let script = "i=0; while kill -0 \"$0\" 2>/dev/null && [ $i -lt 100 ]; do sleep 0.1; i=$((i+1)); done; exec /usr/bin/open \"$1\"";
+        let waiter = std::process::Command::new("/bin/sh")
+            .args(["-c", script, &std::process::id().to_string()])
+            .arg(bundle)
+            .spawn();
+        if waiter.is_ok() {
+            return app.exit(0);
+        }
+    }
+    app.request_restart();
+}
+
+/// Bundle `.app` qui contient ce binaire ; aucun en développement (`tauri dev`).
+#[cfg(target_os = "macos")]
+fn bundle_of(binary: &std::path::Path) -> Option<&std::path::Path> {
+    let bundle = binary.ancestors().nth(3)?;
+    (binary.parent()?.ends_with("Contents/MacOS") && bundle.extension()? == "app").then_some(bundle)
+}
+
 /// Renvoie une fausse version suivante uniquement pour le profil de
 /// développement lancé avec la feature `simulate-update`.
 #[tauri::command]
@@ -623,7 +653,6 @@ fn context() -> tauri::Context {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
         .manage(AppState::default())
@@ -673,6 +702,7 @@ pub fn run() {
             app_version,
             simulated_update_version,
             store_managed_updates,
+            relaunch_app,
             menu::set_menu_language,
         ])
         // Fermer l'opérateur ferme aussi la projection.
@@ -780,8 +810,6 @@ mod tests {
             ("operator", "plugin:dialog|message", true),
             ("operator", "plugin:updater|check", true),
             ("operator", "plugin:updater|download_and_install", true),
-            ("operator", "plugin:process|restart", true),
-            ("operator", "plugin:process|exit", false),
             ("operator", "plugin:webview|create_webview_window", false),
             ("projection", "plugin:event|listen", true),
             ("projection", "plugin:window|close", true),
@@ -792,6 +820,18 @@ mod tests {
         .filter(|(window, command, expected)| allowed(window, command) != *expected)
         .collect();
         assert!(wrong.is_empty(), "{wrong:?}");
+    }
+
+    /// Hors d'un bundle, `open` n'a rien à lancer : la relance reste directe.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn relaunch_finds_the_bundle_only_when_there_is_one() {
+        let bundle = |path: &'static str| bundle_of(std::path::Path::new(path)).and_then(|p| p.to_str());
+        assert_eq!(bundle("/Applications/Verso.app/Contents/MacOS/verso"), Some("/Applications/Verso.app"));
+        assert_eq!(bundle("/Mes apps/Verso 2.app/Contents/MacOS/verso"), Some("/Mes apps/Verso 2.app"));
+        assert_eq!(bundle("/projet/src-tauri/target/debug/verso"), None);
+        assert_eq!(bundle("/projet/Contents/MacOS/verso"), None);
+        assert_eq!(bundle("verso"), None);
     }
 
     /// Le numéro de version se change à la main dans trois fichiers.

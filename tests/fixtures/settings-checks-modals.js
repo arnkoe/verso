@@ -497,10 +497,12 @@ check('mise à jour : vérification en retard pendant l’installation', { query
   await until(() => p.text('aboutUpdateBtn') === "Réessayer l'installation");
 });
 
-check('mise à jour : installée puis relancée', { query: 'lang=fr&update=1' }, async p => {
-  const order = [];
+const order = [];
+check('mise à jour : installée puis relancée', { query: 'lang=fr&update=1', setup: (w, h) => {
+  order.length = 0;
+  h.relaunch_app = () => { order.push('relaunch'); };
+} }, async p => {
   p.w.__TAURI__.updater.check = async () => fakeUpdate(async () => { order.push('install'); });
-  p.w.__TAURI__.process.relaunch = async () => { order.push('relaunch'); };
   await until(() => update(p).btn === 'Installer et redémarrer');
   await p.w.checkUpdate(true);
   p.click(p.$('btnCheckUpdate'));

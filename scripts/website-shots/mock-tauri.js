@@ -158,6 +158,7 @@
     async list_monitors() { return []; },
     async app_version() { return cfg.version || '0.0.0'; },
     async simulated_update_version() { return null; },
+    async relaunch_app() {},
     async sync_status() { return false; },
     async update_library() { return []; },
   };
@@ -182,7 +183,6 @@
       emit: async (name, payload) => emit(name, payload),
     },
     updater: { check: async () => null },
-    process: { relaunch: async () => {} },
     window: { getCurrentWindow: () => win },
     webviewWindow: { getCurrentWebviewWindow: () => win },
     dialog: { open: async () => null },
