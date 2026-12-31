@@ -81,6 +81,9 @@ jobs:
               owner: context.repo.owner,
               repo: context.repo.repo,
               tag_name: `verso-v${version}`,
+              // Sans cible, GitHub pose le tag sur la pointe de la branche par
+              // défaut (master), qui n'est pas toujours le commit publié.
+              target_commitish: context.sha,
               name: `Verso v${version}`,
               draft: true,
               prerelease: false,
