@@ -129,7 +129,7 @@ pub fn file_name(code: &str) -> String {
 
 /// Déchiffre en mémoire la Bible sous licence `path`.
 pub fn read(path: &Path) -> Result<Bible, String> {
-    let bytes = fs::read(path).map_err(|e| msg!("Lecture : {e}", "Read error: {e}"))?;
+    let bytes = storage::read_bytes(path).map_err(|e| msg!("Lecture : {e}", "Read error: {e}"))?;
     decode(path.file_name().and_then(|n| n.to_str()).unwrap_or_default(), &bytes)
 }
 

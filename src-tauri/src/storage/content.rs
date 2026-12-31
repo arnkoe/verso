@@ -133,7 +133,7 @@ pub(super) fn list_content_in(
         let visible = !(official && hidden.contains(&name));
         let installed_at = if official { installed_at(&path) } else { None };
         if kind == "songbooks" {
-            let book = fs::read(&path).ok().and_then(|b| parse_songbook(&b).ok());
+            let book = read_bytes(&path).ok().and_then(|b| parse_songbook(&b).ok());
             let code = book.as_ref().and_then(Songbook::code);
             let label = book.as_ref().and_then(Songbook::name).unwrap_or_else(|| name.clone());
             let added_at = match book.as_ref().and_then(|b| b.songbook_added_at.clone()) {

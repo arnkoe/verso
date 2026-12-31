@@ -1,6 +1,5 @@
 //! Réglages choisis par l'utilisateur (`settings.json`).
 
-use std::fs;
 use std::path::{Path, PathBuf};
 
 use tauri::AppHandle;
@@ -30,7 +29,7 @@ fn settings_path(app: &AppHandle) -> PathBuf {
 /// complète avec sa copie locale. Une erreur de lecture est remontée, pour ne
 /// pas remplacer un fichier valide mais momentanément inaccessible.
 fn read_settings_file(path: &Path) -> Result<Settings, String> {
-    match fs::read(path) {
+    match read_bytes(path) {
         Ok(bytes) => Ok(from_user_json(&bytes).unwrap_or_default()),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Settings::new()),
         Err(e) => Err(msg!("Lecture des réglages : {e}", "Settings read error: {e}")),

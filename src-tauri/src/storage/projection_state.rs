@@ -1,6 +1,5 @@
 //! Dernier état projeté (`projection_state.json`).
 
-use std::fs;
 use std::path::{Path, PathBuf};
 
 use tauri::AppHandle;
@@ -20,7 +19,7 @@ pub fn read_projection_state(app: &AppHandle, state: &AppState) -> serde_json::V
 
 /// Fichier absent, illisible ou d'une autre forme : aucun état à reprendre.
 fn read_projection_state_in(path: &Path) -> serde_json::Value {
-    fs::read(path)
+    read_bytes(path)
         .ok()
         .and_then(|b| serde_json::from_slice(&b).ok())
         .filter(serde_json::Value::is_object)

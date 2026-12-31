@@ -247,8 +247,26 @@ pub(crate) fn io_text(e: std::io::Error) -> String {
     }
 }
 
+/// Lit un fichier que `replace_atomic` peut remplacer au même moment. Windows refuse
+/// alors parfois de l'ouvrir, un court instant (« accès refusé ») : sans nouvel essai,
+/// un contenu valide passerait pour absent ou illisible. Un vrai refus est rendu après
+/// un dixième de seconde. Le renommage n'en a pas besoin : `fs::rename` remplace aussi
+/// un fichier en cours de lecture.
+pub(crate) fn read_bytes(path: &Path) -> std::io::Result<Vec<u8>> {
+    const RETRIES: u32 = if cfg!(windows) { 20 } else { 0 };
+    for _ in 0..RETRIES {
+        match fs::read(path) {
+            Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => {
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            done => return done,
+        }
+    }
+    fs::read(path)
+}
+
 fn read_file(path: &Path) -> Result<Vec<u8>, String> {
-    fs::read(path).map_err(io_text).map_err(|e| msg!("Lecture : {e}", "Read error: {e}"))
+    read_bytes(path).map_err(io_text).map_err(|e| msg!("Lecture : {e}", "Read error: {e}"))
 }
 
 /// Octets JSON d'un fichier tapé à la main : le Bloc-notes de Windows y ajoute un
@@ -408,7 +426,8 @@ mod tests {
                 scope.spawn(move || {
                     for _ in 0..20 {
                         write_atomic(path, &vec![i; 100_000 + i as usize]).unwrap();
-                        let read = fs::read(path).unwrap();
+                        // Comme l'app : Windows peut refuser la lecture pendant un remplacement.
+                        let read = read_bytes(path).unwrap();
                         assert!(read.len() == 100_000 + read[0] as usize && read.iter().all(|b| *b == read[0]));
                     }
                 });
