@@ -1,6 +1,6 @@
 # Verso website
 
-Static download page for Verso, meant for https://verso.akurba.com.
+Static download page for Verso, meant for https://versoprojection.app.
 
 No build step: `style.css`, `app.js`, `guide.js`, `contact.js`, `sitemap.xml`,
 `robots.txt`, the images and the icons are served as is. The user guide page
@@ -132,7 +132,7 @@ dependency.
 ## Bug reports, suggestions and contact form
 
 The **Report a Problem…** and **Suggest an Idea…** entries of the app's Help
-menu post a form to `https://verso.akurba.com/feedback.php`
+menu post a form to `https://versoprojection.app/feedback.php`
 (`apiSendFeedback` in `src/assets/js/api.js`; the URL is also allowed in the
 CSP `connect-src` of `src-tauri/tauri.conf.json`). The script e-mails it to
 `verso@akurba.com` with PHP `mail()`, sender `verso@akurba.com` (covered by the
@@ -174,10 +174,19 @@ Then post to `http://127.0.0.1:4190/feedback.php`, for example
 
 ## Deploy
 
-`verso.akurba.com` is a cPanel subdomain on the `akurba` host (SSH alias),
-with its document root in `~/projects/verso`, like the other akurba.com
-projects. HTTPS uses the `*.akurba.com` certificate (AutoSSL) and HTTP
-redirects to HTTPS (cPanel "Force HTTPS Redirect").
+`versoprojection.app` is a cPanel addon domain on the `akurba` host (SSH
+alias), with its document root in `~/projects/verso`. The domain is registered
+at Cloudflare, which also hosts its DNS: `versoprojection.app` and `www` are
+`A` records to the server, "DNS only" (not proxied). HTTPS uses an AutoSSL
+certificate: this host adds every new domain to the AutoSSL exclusion list,
+so `versoprojection.app` and `www.versoprojection.app` were taken out of it
+(cPanel, SSL/TLS Status).
+
+The site used to live at `verso.akurba.com`, a cPanel subdomain that still
+shares the same document root. `.htaccess` redirects it to
+`versoprojection.app`, except `feedback.php`: Verso up to 0.12.1 posts its
+bug reports to `https://verso.akurba.com/feedback.php` and its CSP allows no
+other host, so that URL must keep answering without a redirect.
 
 To publish a change to the site, from the repository root:
 

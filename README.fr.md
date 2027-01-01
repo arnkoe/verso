@@ -14,7 +14,7 @@ L'interface existe en **anglais** (par défaut) et en **français** ; vous pouve
 
 ## Installer Verso
 
-Le plus simple : allez sur **[verso.akurba.com](https://verso.akurba.com/fr/)** et cliquez sur le bouton de téléchargement, qui choisit la bonne option pour votre ordinateur. Sur Windows, il ouvre le **[Microsoft Store](https://apps.microsoft.com/detail/9NWQB0RHD7SQ)**, où Verso s'appelle **Verso Projection** : aucun avertissement, et le Store s'occupe des mises à jour. Sur Mac, il télécharge le bon fichier : passez ensuite directement à l'étape 3.
+Le plus simple : allez sur **[versoprojection.app](https://versoprojection.app/fr/)** et cliquez sur le bouton de téléchargement, qui choisit la bonne option pour votre ordinateur. Sur Windows, il ouvre le **[Microsoft Store](https://apps.microsoft.com/detail/9NWQB0RHD7SQ)**, où Verso s'appelle **Verso Projection** : aucun avertissement, et le Store s'occupe des mises à jour. Sur Mac, il télécharge le bon fichier : passez ensuite directement à l'étape 3.
 
 Vous pouvez aussi télécharger les fichiers depuis GitHub :
 
@@ -355,7 +355,7 @@ Mise en place, une seule fois :
 
 À chaque version, télécharger l'artefact `verso-msix` du workflow et envoyer le `.msix` dans une nouvelle soumission Partner Center. Le paquet déclare le français et l'anglais : la fiche Store doit exister dans les deux langues. La version du paquet est celle de l'app suivie de `.0` (`0.8.0` → `0.8.0.0`). WebView2 n'est pas embarqué : il est fourni avec Windows 11 et Windows 10 à jour.
 
-Le contenu de la fiche (descriptions, fonctionnalités, mots-clés, réponses au questionnaire d'âge, justification de `runFullTrust`) est dans `store/listing.md` et `store/age-rating.md`, les captures dans `store/screenshots/` (régénérées par `node store/shoot-store.mjs`). L'URL de politique de confidentialité à indiquer est https://verso.akurba.com/fr/privacy.html (https://verso.akurba.com/privacy.html en anglais).
+Le contenu de la fiche (descriptions, fonctionnalités, mots-clés, réponses au questionnaire d'âge, justification de `runFullTrust`) est dans `store/listing.md` et `store/age-rating.md`, les captures dans `store/screenshots/` (régénérées par `node store/shoot-store.mjs`). L'URL de politique de confidentialité à indiquer est https://versoprojection.app/fr/privacy.html (https://versoprojection.app/privacy.html en anglais).
 
 Build local sous Windows :
 
@@ -364,7 +364,7 @@ npm run build -- --no-bundle --features store
 ./scripts/build-msix.ps1 -IdentityName "<Name>" -Publisher "CN=<...>" -PublisherDisplayName "<nom>"
 ```
 
-Le mode d'emploi du site (https://verso.akurba.com/fr/guide.html) reprend le texte de ce README situé entre les marqueurs `<!-- website:start -->` et `<!-- website:end -->`. Le site le relit depuis GitHub à chaque visite : il suffit de modifier ce passage et de le pousser sur `master`. Voir `website/README.md`.
+Le mode d'emploi du site (https://versoprojection.app/fr/guide.html) reprend le texte de ce README situé entre les marqueurs `<!-- website:start -->` et `<!-- website:end -->`. Le site le relit depuis GitHub à chaque visite : il suffit de modifier ce passage et de le pousser sur `master`. Voir `website/README.md`.
 
 ### Structure du code
 
@@ -400,6 +400,6 @@ src-tauri/                 backend Rust
   resources/               recueils et Bibles fournis avec Verso + images empaquetées
   tauri.conf.json          config (fenêtres, CSP, bundle)
 
-website/                   site https://verso.akurba.com (sans étape de build)
+website/                   site https://versoprojection.app (sans étape de build)
   feedback.php             relaie « Signaler un problème » / « Suggérer une idée » par e-mail
 ```

@@ -10,10 +10,10 @@
   <meta name="theme-color" content="#0e1116" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <link rel="canonical" href="https://verso.akurba.com/privacy.html">
-  <link rel="alternate" hreflang="en" href="https://verso.akurba.com/privacy.html">
-  <link rel="alternate" hreflang="fr" href="https://verso.akurba.com/fr/privacy.html">
-  <link rel="alternate" hreflang="x-default" href="https://verso.akurba.com/privacy.html">
+  <link rel="canonical" href="https://versoprojection.app/privacy.html">
+  <link rel="alternate" hreflang="en" href="https://versoprojection.app/privacy.html">
+  <link rel="alternate" hreflang="fr" href="https://versoprojection.app/fr/privacy.html">
+  <link rel="alternate" hreflang="x-default" href="https://versoprojection.app/privacy.html">
   <link rel="preload" href="fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -38,7 +38,7 @@
 
     <article class="guide">
       <p>Last updated: December 29, 2026.</p>
-      <p>This policy covers Verso, the free song and Bible projection software for macOS and Windows (published on the Microsoft Store as “Verso Projection”), and the website verso.akurba.com. Verso is published by AKurba.</p>
+      <p>This policy covers Verso, the free song and Bible projection software for macOS and Windows (published on the Microsoft Store as “Verso Projection”), and the website versoprojection.app. Verso is published by AKurba.</p>
 
       <h2 id="summary">In short</h2>
       <ul>
@@ -61,7 +61,7 @@
       <p>Each time it starts, Verso, including the Microsoft Store version, asks GitHub (<code>api.github.com</code>) whether the songbooks and Bibles included with Verso have been corrected, and automatically downloads the files that have changed. The request only states the Verso version number: it contains no information about the user or their content. As with the update check, GitHub receives the IP address and standard connection details. Without an Internet connection, Verso keeps the files already installed.</p>
 
       <h2 id="feedback">Reports and suggestions</h2>
-      <p>The <strong>Report a Problem…</strong> and <strong>Suggest an Idea…</strong> entries of the Help menu open a form, as does the <strong>Report an error</strong> button of a song included with Verso, which fills in the song’s reference. Nothing is sent until Send is clicked. The form is then sent over HTTPS to <code>verso.akurba.com</code>, which forwards it by e-mail to the Verso developer. It contains:</p>
+      <p>The <strong>Report a Problem…</strong> and <strong>Suggest an Idea…</strong> entries of the Help menu open a form, as does the <strong>Report an error</strong> button of a song included with Verso, which fills in the song’s reference. Nothing is sent until Send is clicked. The form is then sent over HTTPS to <code>versoprojection.app</code>, which forwards it by e-mail to the Verso developer. It contains:</p>
       <ul>
         <li>whether it is a problem or an idea, and the message;</li>
         <li>the e-mail address, only if one is entered (it is optional and used only to send a reply);</li>
@@ -76,7 +76,7 @@
       <p>Verso can share songbooks through a Git repository, but only on computers where this has been set up by hand with a <code>sync.json</code> file. It is off otherwise. When set up, Verso uses the Git program installed on the computer to download and publish songbooks to the repository named in that file, with the credentials stored by the system; published changes are labeled with the computer’s name. Verso itself never stores these credentials.</p>
 
       <h2 id="website">This website</h2>
-      <p>verso.akurba.com sets no cookies and uses no analytics. Its font is served by this website itself. To work, its pages also make these requests:</p>
+      <p>versoprojection.app sets no cookies and uses no analytics. Its font is served by this website itself. To work, its pages also make these requests:</p>
       <ul>
         <li>the home page asks the GitHub API for the latest release, to link the download buttons;</li>
         <li>the user guide loads two libraries from cdnjs (Cloudflare) and the guide text from GitHub;</li>

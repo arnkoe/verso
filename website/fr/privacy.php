@@ -10,10 +10,10 @@
   <meta name="theme-color" content="#0e1116" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
-  <link rel="canonical" href="https://verso.akurba.com/fr/privacy.html">
-  <link rel="alternate" hreflang="en" href="https://verso.akurba.com/privacy.html">
-  <link rel="alternate" hreflang="fr" href="https://verso.akurba.com/fr/privacy.html">
-  <link rel="alternate" hreflang="x-default" href="https://verso.akurba.com/privacy.html">
+  <link rel="canonical" href="https://versoprojection.app/fr/privacy.html">
+  <link rel="alternate" hreflang="en" href="https://versoprojection.app/privacy.html">
+  <link rel="alternate" hreflang="fr" href="https://versoprojection.app/fr/privacy.html">
+  <link rel="alternate" hreflang="x-default" href="https://versoprojection.app/privacy.html">
   <link rel="preload" href="../fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="../style.css">
 </head>
@@ -38,7 +38,7 @@
 
     <article class="guide">
       <p>Dernière mise à jour&nbsp;: 29 décembre 2026.</p>
-      <p>Cette politique concerne Verso, le logiciel gratuit de projection de chants et de textes de la Bible pour macOS et Windows (publié sur le Microsoft Store sous le nom «&nbsp;Verso Projection&nbsp;»), ainsi que le site verso.akurba.com. Verso est édité par AKurba.</p>
+      <p>Cette politique concerne Verso, le logiciel gratuit de projection de chants et de textes de la Bible pour macOS et Windows (publié sur le Microsoft Store sous le nom «&nbsp;Verso Projection&nbsp;»), ainsi que le site versoprojection.app. Verso est édité par AKurba.</p>
 
       <h2 id="en-bref">En bref</h2>
       <ul>
@@ -61,7 +61,7 @@
       <p>À chaque lancement, Verso, y compris dans sa version Microsoft Store, demande à GitHub (<code>api.github.com</code>) si les recueils et Bibles fournis avec Verso ont été corrigés, et télécharge automatiquement les fichiers qui ont changé. La requête indique seulement le numéro de version de Verso&nbsp;: elle ne contient aucune information sur l'utilisateur ni sur ses contenus. Comme pour la recherche de mises à jour, GitHub reçoit l'adresse IP et les informations de connexion habituelles. Sans connexion Internet, Verso garde les fichiers déjà installés.</p>
 
       <h2 id="signalements">Signalements et suggestions</h2>
-      <p>Les entrées <strong>Signaler un problème…</strong> et <strong>Suggérer une idée…</strong> du menu Aide ouvrent un formulaire, de même que le bouton <strong>Signaler une erreur</strong> d'un chant fourni avec Verso, qui y inscrit la référence du chant. Rien n'est envoyé avant un clic sur Envoyer. Le formulaire est alors transmis en HTTPS à <code>verso.akurba.com</code>, qui le fait suivre par e-mail au développeur de Verso. Il contient&nbsp;:</p>
+      <p>Les entrées <strong>Signaler un problème…</strong> et <strong>Suggérer une idée…</strong> du menu Aide ouvrent un formulaire, de même que le bouton <strong>Signaler une erreur</strong> d'un chant fourni avec Verso, qui y inscrit la référence du chant. Rien n'est envoyé avant un clic sur Envoyer. Le formulaire est alors transmis en HTTPS à <code>versoprojection.app</code>, qui le fait suivre par e-mail au développeur de Verso. Il contient&nbsp;:</p>
       <ul>
         <li>le type (problème ou idée) et le message&nbsp;;</li>
         <li>l'adresse e-mail, seulement si elle est saisie (facultative, elle ne sert qu'à permettre une réponse)&nbsp;;</li>
@@ -76,7 +76,7 @@
       <p>Verso peut partager des recueils par un dépôt Git, mais uniquement sur les ordinateurs où cela a été configuré à la main avec un fichier <code>sync.json</code>. Sinon, cette fonction est inactive. Une fois configurée, Verso utilise le programme Git installé sur l'ordinateur pour télécharger et publier les recueils vers le dépôt indiqué dans ce fichier, avec les identifiants enregistrés par le système&nbsp;; les modifications publiées portent le nom de l'ordinateur. Verso n'enregistre jamais lui-même ces identifiants.</p>
 
       <h2 id="site">Ce site</h2>
-      <p>verso.akurba.com ne dépose aucun cookie et n'utilise aucune mesure d'audience. Sa police est servie par le site lui-même. Pour fonctionner, ses pages font aussi ces requêtes&nbsp;:</p>
+      <p>versoprojection.app ne dépose aucun cookie et n'utilise aucune mesure d'audience. Sa police est servie par le site lui-même. Pour fonctionner, ses pages font aussi ces requêtes&nbsp;:</p>
       <ul>
         <li>la page d'accueil interroge l'API de GitHub pour connaître la dernière version et relier les boutons de téléchargement&nbsp;;</li>
         <li>le mode d'emploi charge deux bibliothèques depuis cdnjs (Cloudflare) et son texte depuis GitHub&nbsp;;</li>

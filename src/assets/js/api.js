@@ -188,7 +188,7 @@ async function apiAppVersion() {
 
 // ─── SIGNALEMENTS ET SUGGESTIONS ──────────────────────────────────────────────
 // Script du site (website/feedback.php) qui relaie le message par e-mail.
-const FEEDBACK_URL = 'https://verso.akurba.com/feedback.php';
+const FEEDBACK_URL = 'https://versoprojection.app/feedback.php';
 // Attente maximale : une minute, plus dix secondes par Mo joint (connexion lente).
 const FEEDBACK_TIMEOUT_MS = 60000;
 const FEEDBACK_TIMEOUT_MS_PER_MB = 10000;

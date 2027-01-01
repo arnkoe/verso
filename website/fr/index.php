@@ -10,14 +10,14 @@
   <meta name="theme-color" content="#0e1116" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
-  <link rel="canonical" href="https://verso.akurba.com/fr/">
-  <link rel="alternate" hreflang="en" href="https://verso.akurba.com/">
-  <link rel="alternate" hreflang="fr" href="https://verso.akurba.com/fr/">
-  <link rel="alternate" hreflang="x-default" href="https://verso.akurba.com/">
+  <link rel="canonical" href="https://versoprojection.app/fr/">
+  <link rel="alternate" hreflang="en" href="https://versoprojection.app/">
+  <link rel="alternate" hreflang="fr" href="https://versoprojection.app/fr/">
+  <link rel="alternate" hreflang="x-default" href="https://versoprojection.app/">
   <meta property="og:title" content="Verso">
   <meta property="og:description" content="Projeter chants, Bible et PDF pendant le culte. Gratuit, pour Windows et Mac.">
-  <meta property="og:image" content="https://verso.akurba.com/img/songs-fr.webp">
-  <meta property="og:url" content="https://verso.akurba.com/fr/">
+  <meta property="og:image" content="https://versoprojection.app/img/songs-fr.webp">
+  <meta property="og:url" content="https://versoprojection.app/fr/">
   <meta property="og:locale" content="fr_FR">
   <meta property="og:locale:alternate" content="en_US">
   <link rel="preload" href="../fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -54,7 +54,7 @@
       <div class="feature-text">
         <h2 id="f-prep">Quand rien n'est prévu à l'avance</h2>
         <p>Dans un culte qui n'est pas préparé à l'avance, personne ne sait quels chants seront proposés ni quels versets seront cités. Avec Verso, dès qu'un chant est proposé ou qu'un verset est cité, vous tapez son numéro ou sa référence&nbsp;: il s'affiche aussitôt.</p>
-        <p>Pour retrouver un chant, tapez son numéro ou quelques mots du titre ou du début d'une strophe&nbsp;; les accents sont facultatifs. Une première pression sur Entrée sélectionne un résultat dans la recherche, une seconde affiche le verset ou la strophe à l'écran.</p>
+        <p>Pour retrouver un chant, tapez son numéro ou quelques mots du titre ou du début d'une strophe&nbsp;; les accents et la ponctuation sont facultatifs. Une première pression sur Entrée sélectionne un résultat dans la recherche, une seconde affiche le verset ou la strophe à l'écran.</p>
       </div>
       <ol class="timeline">
         <li><span class="moment">Un premier chant est proposé</span><span class="typed"><kbd>/</kbd><kbd class="query">240</kbd><span class="pair"><kbd>Entrée</kbd><kbd>Entrée</kbd></span></span></li>
@@ -68,6 +68,7 @@
       <div class="feature-text">
         <h2 id="f-keys">Tout se fait au clavier</h2>
         <p>Une fois le chant ou le passage ouvert, les flèches font défiler les strophes et les versets. Pour plus de réactivité pendant un culte, vos mains peuvent rester sur le clavier&nbsp;: l'utilisation de la souris est possible, mais pas nécessaire.</p>
+        <p>La liste complète se trouve dans le menu Aide de Verso.</p>
       </div>
       <table class="keys">
         <caption class="visually-hidden">Principaux raccourcis clavier</caption>

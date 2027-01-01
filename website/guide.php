@@ -10,10 +10,10 @@
   <meta name="theme-color" content="#0e1116" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <link rel="canonical" href="https://verso.akurba.com/guide.html">
-  <link rel="alternate" hreflang="en" href="https://verso.akurba.com/guide.html">
-  <link rel="alternate" hreflang="fr" href="https://verso.akurba.com/fr/guide.html">
-  <link rel="alternate" hreflang="x-default" href="https://verso.akurba.com/guide.html">
+  <link rel="canonical" href="https://versoprojection.app/guide.html">
+  <link rel="alternate" hreflang="en" href="https://versoprojection.app/guide.html">
+  <link rel="alternate" hreflang="fr" href="https://versoprojection.app/fr/guide.html">
+  <link rel="alternate" hreflang="x-default" href="https://versoprojection.app/guide.html">
   <link rel="preload" href="fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
 </head>
