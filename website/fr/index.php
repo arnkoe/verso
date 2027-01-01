@@ -10,14 +10,14 @@
   <meta name="theme-color" content="#0e1116" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
-  <link rel="canonical" href="https://verso.akurba.com/fr/">
-  <link rel="alternate" hreflang="en" href="https://verso.akurba.com/">
-  <link rel="alternate" hreflang="fr" href="https://verso.akurba.com/fr/">
-  <link rel="alternate" hreflang="x-default" href="https://verso.akurba.com/">
+  <link rel="canonical" href="https://versoprojection.app/fr/">
+  <link rel="alternate" hreflang="en" href="https://versoprojection.app/">
+  <link rel="alternate" hreflang="fr" href="https://versoprojection.app/fr/">
+  <link rel="alternate" hreflang="x-default" href="https://versoprojection.app/">
   <meta property="og:title" content="Verso">
   <meta property="og:description" content="Projeter chants, Bible et PDF pendant le culte. Gratuit, pour Windows et Mac.">
-  <meta property="og:image" content="https://verso.akurba.com/img/songs-fr.webp">
-  <meta property="og:url" content="https://verso.akurba.com/fr/">
+  <meta property="og:image" content="https://versoprojection.app/img/songs-fr.webp">
+  <meta property="og:url" content="https://versoprojection.app/fr/">
   <meta property="og:locale" content="fr_FR">
   <meta property="og:locale:alternate" content="en_US">
   <link rel="preload" href="../fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>

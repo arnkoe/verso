@@ -32,7 +32,7 @@ ESRB Everyone, USK 0, etc.).
     de l'auteur. Aucune information sur l'utilisateur n'est envoyée.
   - Formulaire **Signaler un problème** / **Suggérer une idée** (menu Aide) :
     envoi, à l'initiative de l'utilisateur, vers
-    `https://verso.akurba.com/feedback.php` (`src/assets/js/api.js`), qui le
+    `https://versoprojection.app/feedback.php` (`src/assets/js/api.js`), qui le
     transmet **à l'auteur seul** par e-mail. Contenu : message, adresse e-mail
     facultative (utilisée comme adresse de réponse), jusqu'à 5 fichiers joints,
     version de Verso et nom du système. Aucune réponse n'est affichée dans l'app ;
