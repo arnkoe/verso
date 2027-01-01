@@ -142,9 +142,19 @@ const HELPERS = `
   document.body.appendChild(lights);
 `;
 
+// Projection settings of every shot (Settings > Projection): serif text,
+// centered both ways. Read by the projection page and by the operator's preview.
+const LAYOUT = {
+  'verso.projectionFont': 'serif',
+  'verso.projectionAlign': 'center',
+  'verso.projectionValign': 'center',
+};
+const LAYOUT_SETUP = `try { for (const [k, v] of Object.entries(${JSON.stringify(LAYOUT)})) localStorage.setItem(k, v); } catch (_) {}`;
+
 const opSetup = (lang, extra = {}) =>
   `window.__SHOT__ = ${JSON.stringify({ version: VERSION, ...extra })};
    try { localStorage.setItem('verso.lang', ${JSON.stringify(lang)}); localStorage.setItem('verso.defaultBible', 'LSG'); } catch (_) {}
+   ${LAYOUT_SETUP}
    ${MOCK}`;
 
 const opPage = (lang, extra) => openPage({
@@ -154,7 +164,7 @@ const opPage = (lang, extra) => openPage({
 const slide = async (file, projection) => {
   const page = await openPage({
     url: ORIGIN + '/src/projection.html', width: 1600, height: 900, scale: 1,
-    setup: `window.__SHOT__ = ${JSON.stringify({ projection })}; ${MOCK}`,
+    setup: `window.__SHOT__ = ${JSON.stringify({ projection })}; ${LAYOUT_SETUP} ${MOCK}`,
   });
   await page.eval(`
     const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -190,16 +200,16 @@ for (const lang of ['fr', 'en']) {
 
   let page;
 
-  // Songs: search by words, open "À toi la gloire", project the first verse.
+  // Songs: search by words, open "Compte les bienfaits de Dieu", project the chorus.
   if (want('songs') || want('slides')) {
   page = await opPage(lang, { pdfs });
   songSlide = await page.eval(HELPERS + `
     const input = $('#songSearchInput');
-    const hit = () => $$('#songList .content-item').find(e => e.textContent.includes('À toi la gloire'));
-    await until(() => { type(input, 'toi la gloire'); return hit(); });
+    const hit = () => $$('#songList .content-item').find(e => e.textContent.includes('Compte les bienfaits de Dieu'));
+    await until(() => { type(input, 'bienfaits'); return hit(); });
     hit().click();
     await until(() => $$('#verseList .strophe-item').length);
-    $$('#verseList .strophe-item')[0].click();
+    $$('#verseList .strophe-item')[1].click(); // verse 1, then the chorus
     await until(() => $('#previewContent').textContent.trim());
     input.focus();
     return state.projection;`);

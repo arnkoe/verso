@@ -40,11 +40,11 @@
 
       <div class="stage">
         <figure class="stage-operator">
-          <img class="shot" src="img/songs-en.webp" width="2560" height="1640" alt="The Verso window: a search for “toi la gloire”, hymn 240 of Hymnes et Cantiques open, its first verse on screen.">
+          <img class="shot" src="img/songs-en.webp" width="2560" height="1640" alt="The Verso window: a search for “bienfaits”, song 102 of Reflets 4 open, its chorus on screen.">
           <figcaption>What you see</figcaption>
         </figure>
         <figure class="stage-screen">
-          <img class="slide" src="img/slide-song-en.webp" width="1600" height="900" alt="The same verse shown in large type on the projection screen.">
+          <img class="slide" src="img/slide-song-en.webp" width="1600" height="900" alt="The same chorus shown in large type on the projection screen.">
           <figcaption>What the congregation sees</figcaption>
         </figure>
       </div>
