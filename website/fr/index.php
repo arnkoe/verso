@@ -40,11 +40,11 @@
 
       <div class="stage">
         <figure class="stage-operator">
-          <img class="shot" src="../img/songs-fr.webp" width="2560" height="1640" alt="La fenêtre de Verso&nbsp;: recherche «&nbsp;toi la gloire&nbsp;», le chant 240 des Hymnes et Cantiques ouvert, première strophe en projection.">
+          <img class="shot" src="../img/songs-fr.webp" width="2560" height="1640" alt="La fenêtre de Verso&nbsp;: recherche «&nbsp;bienfaits&nbsp;», le chant 102 de Reflets 4 ouvert, son refrain en projection.">
           <figcaption>Ce que vous voyez</figcaption>
         </figure>
         <figure class="stage-screen">
-          <img class="slide" src="../img/slide-song-fr.webp" width="1600" height="900" alt="La même strophe affichée en grand sur l'écran de projection.">
+          <img class="slide" src="../img/slide-song-fr.webp" width="1600" height="900" alt="Le même refrain affiché en grand sur l'écran de projection.">
           <figcaption>Ce que voit l'assemblée</figcaption>
         </figure>
       </div>
