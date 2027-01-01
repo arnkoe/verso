@@ -5,7 +5,7 @@ DirectoryIndex index.php index.html
 RewriteEngine On
 # The site moved from verso.akurba.com to versoprojection.app: the old host,
 # the cPanel subdomain of the addon domain and www all redirect to it.
-# feedback.php stays reachable on the old host, because Verso up to 0.12.0
+# feedback.php stays reachable on the old host, because Verso up to 0.12.1
 # posts to it and its CSP only allows that host. .well-known is left alone
 # for the certificate checks (AutoSSL).
 RewriteCond %{HTTP_HOST} \.akurba\.com$ [NC,OR]

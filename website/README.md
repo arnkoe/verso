@@ -184,7 +184,7 @@ so `versoprojection.app` and `www.versoprojection.app` were taken out of it
 
 The site used to live at `verso.akurba.com`, a cPanel subdomain that still
 shares the same document root. `.htaccess` redirects it to
-`versoprojection.app`, except `feedback.php`: Verso up to 0.12.0 posts its
+`versoprojection.app`, except `feedback.php`: Verso up to 0.12.1 posts its
 bug reports to `https://verso.akurba.com/feedback.php` and its CSP allows no
 other host, so that URL must keep answering without a redirect.
 
